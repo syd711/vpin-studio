@@ -306,12 +306,12 @@ public class VpxSettingsService implements org.springframework.beans.factory.Ini
   /**
    * @return true if the given plugin is enabled in the VPinballX.ini of the emulator, see
    * {@link VpxPluginFolders#isPluginEnabled(Map, String, String)} (VPX 10.9 enables its core plugins by default, also
-   * without an ini). The values are cached until the ini changes. The backglass plugins that are not part of VPX must
+   * without an ini). The values are cached until the ini changes. The plugins that are not part of VPX must
    * be installed too, their section stays in the ini if they are removed.
    */
   public boolean isPluginEnabled(@NonNull GameEmulator emulator, @NonNull String pluginId) {
     return VpxPluginFolders.isPluginEnabled(getCachedIniValues(emulator), pluginId, emulator.getEmulatorVersion())
-        && (!VpxPlugins.isExternalBackglassPlugin(pluginId) || isPluginFolderInstalled(emulator, pluginId));
+        && (!VpxPlugins.isExternalPlugin(pluginId) || isPluginFolderInstalled(emulator, pluginId));
   }
 
   /**

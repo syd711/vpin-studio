@@ -17,11 +17,14 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -59,6 +62,24 @@ public class AltColorServiceFoldersTest {
     when(game.getEmulator()).thenReturn(mock(GameEmulator.class));
     when(game.getRom()).thenReturn("twst_405");
     when(folderLookupService.getAltColorFolders(game, "twst_405")).thenReturn(List.of(serumFolder, vniFolder));
+  }
+
+  @Test
+  void serumV1_isReadFromTheFileThePluginLoads() throws Exception {
+    assertThat(altColorService.isSerumV1(game)).isFalse();
+
+    // the plugin only loads <rom>.cROMc
+    Files.createDirectories(serumFolder.toPath());
+    Files.write(serumFolder.toPath().resolve("other.cROMc"), CROMcFileTest.cROMc(5, 1));
+    assertThat(altColorService.isSerumV1(game)).isFalse();
+
+    Files.createDirectories(vniFolder.toPath());
+    Files.write(vniFolder.toPath().resolve("TWST_405.cromc"), CROMcFileTest.cROMc(5, 1));
+    assertThat(altColorService.isSerumV1(game)).isTrue();
+
+    // the first folder wins
+    Files.write(serumFolder.toPath().resolve("twst_405.cROMc"), CROMcFileTest.cROMc(5, 2));
+    assertThat(altColorService.isSerumV1(game)).isFalse();
   }
 
   @Test
@@ -117,6 +138,36 @@ public class AltColorServiceFoldersTest {
     AltColor altColor = altColorService.getAltColor(game);
 
     assertThat(altColor.getAltColorType()).isEqualTo(AltColorTypes.cROMc);
+  }
+
+  @Test
+  void palWinsOverPacOnlyWithTheVpxPlugins() throws Exception {
+    create(vniFolder, "pin2dmd.pac");
+    create(vniFolder, "pin2dmd.pal");
+    create(vniFolder, "pin2dmd.vni");
+    assertThat(altColorService.getAltColor(game).getAltColorType()).isEqualTo(AltColorTypes.pac);
+
+    when(folderLookupService.isVniPluginUsed(game)).thenReturn(true);
+    assertThat(altColorService.getAltColor(game).getAltColorType()).isEqualTo(AltColorTypes.pal);
+  }
+
+  @Test
+  void palOfTheTableWinsOverPacOfTheSharedFolder() throws Exception {
+    File shared = tempDir.resolve("altcolor/twst_405").toFile();
+    create(shared, "pin2dmd.pac");
+    create(vniFolder, "pin2dmd.pal");
+    when(folderLookupService.getAltColorFolders(game, "twst_405")).thenReturn(List.of(shared, vniFolder));
+    when(folderLookupService.isVniPluginUsed(game)).thenReturn(true);
+
+    assertThat(altColorService.getAltColor(game).getAltColorType()).isEqualTo(AltColorTypes.pal);
+  }
+
+  @Test
+  void pacWithoutPalIsStillPacWithTheVpxPlugins() throws Exception {
+    create(vniFolder, "pin2dmd.pac");
+    create(vniFolder, "pin2dmd.vni");
+
+    assertThat(altColorService.getAltColor(game).getAltColorType()).isEqualTo(AltColorTypes.pac);
   }
 
   @Test
@@ -212,6 +263,116 @@ public class AltColorServiceFoldersTest {
     assertThat(altColorService.restore(game, "other[2026-01-01-10-00-00].pal")).isFalse();
     assertThat(altColorService.deleteBackup(game, "pin2dmd[2026-01-01-10-00-00].pal")).isTrue();
     assertThat(new File(shared, "backups").list()).isEmpty();
+  }
+
+  private void useVniPlugin() {
+    when(folderLookupService.isVniPluginUsed(game)).thenReturn(true);
+    when(game.getGameFolder()).thenReturn(tempDir.toFile());
+    when(folderLookupService.getVniInstallFolder(game, "twst_405")).thenReturn(vniFolder);
+    lenient().when(folderLookupService.getSerumInstallFolder(game, "twst_405")).thenReturn(serumFolder);
+  }
+
+  private static File writePac(File file) throws Exception {
+    file.getParentFile().mkdirs();
+    return Files.write(file.toPath(), PacFileTest.create(1, PacFile.KEY, PacFileTest.PAL, PacFileTest.VNI)).toFile();
+  }
+
+  private void assertConverted() {
+    assertThat(new File(vniFolder, "pin2dmd.pal")).hasBinaryContent(PacFileTest.PAL);
+    assertThat(new File(vniFolder, "pin2dmd.vni")).hasBinaryContent(PacFileTest.VNI);
+    assertThat(vniFolder.list()).doesNotContain("pin2dmd.pac");
+    assertThat(altColorService.getAltColor(game).getAltColorType()).isEqualTo(AltColorTypes.pal);
+  }
+
+  @Test
+  void uploadedPacFileIsConvertedForTheVniPlugin() throws Exception {
+    useVniPlugin();
+    create(serumFolder, "twst_405.cRZ");
+    create(vniFolder, "twst_405.pal");
+
+    altColorService.installAltColorFromFile(game, writePac(tempDir.resolve("download/colors.PAC").toFile()));
+
+    assertConverted();
+    // the plugin would prefer the file with the name of the ROM
+    assertThat(vniFolder.list()).containsExactlyInAnyOrder("pin2dmd.pal", "pin2dmd.vni", "backups");
+    assertThat(new File(vniFolder, "backups").list()).hasSize(2).anyMatch(name -> name.endsWith(".pac"));
+    assertThat(serumFolder.list()).containsExactly("backups");
+  }
+
+  @Test
+  void damagedPacFileKeepsTheColorization() throws Exception {
+    when(folderLookupService.isVniPluginUsed(game)).thenReturn(true);
+    create(vniFolder, "pin2dmd.pal");
+    File download = tempDir.resolve("colors.pac").toFile();
+    Files.writeString(download.toPath(), "damaged");
+
+    assertThat(altColorService.installAltColorFromFile(game, download).getError()).isNotEmpty();
+    assertThat(vniFolder.list()).containsExactly("pin2dmd.pal");
+  }
+
+  @Test
+  void pacFileIsKeptWithoutTheVniPlugin() throws Exception {
+    when(folderLookupService.getVniInstallFolder(game, "twst_405")).thenReturn(vniFolder);
+    when(folderLookupService.getSerumInstallFolder(game, "twst_405")).thenReturn(serumFolder);
+
+    altColorService.installAltColorFromFile(game, writePac(tempDir.resolve("colors.pac").toFile()));
+
+    assertThat(vniFolder.list()).containsExactly("pin2dmd.pac");
+    assertThatThrownBy(() -> altColorService.convertPacFile(game)).isInstanceOf(IOException.class);
+    assertThat(vniFolder.list()).containsExactly("pin2dmd.pac");
+  }
+
+  @Test
+  void installedPacFileIsConverted() throws Exception {
+    useVniPlugin();
+    writePac(new File(vniFolder, "pin2dmd.pac"));
+
+    altColorService.convertPacFile(game);
+
+    assertConverted();
+    String[] backups = new File(vniFolder, "backups").list();
+    assertThat(backups).hasSize(1).allMatch(name -> name.endsWith(".pac"));
+
+    // the backup is converted again
+    Files.delete(new File(vniFolder, "pin2dmd.pal").toPath());
+    assertThat(altColorService.restore(game, backups[0])).isTrue();
+    assertConverted();
+  }
+
+  @Test
+  void sharedPacFileIsNotTouched() throws Exception {
+    File shared = tempDir.resolve("altcolor/twst_405").toFile();
+    File pac = writePac(new File(shared, "pin2dmd.pac"));
+    useVniPlugin();
+    when(folderLookupService.getAltColorFolders(game, "twst_405")).thenReturn(List.of(serumFolder, vniFolder, shared));
+
+    altColorService.convertPacFile(game);
+
+    assertConverted();
+    assertThat(pac).exists();
+    assertThat(shared.list()).containsExactly("pin2dmd.pac");
+  }
+
+  @Test
+  void copiedPacFileIsConvertedForTheVniPlugin() throws Exception {
+    File shared = tempDir.resolve("altcolor/twst_405").toFile();
+    writePac(new File(shared, "pin2dmd.pac"));
+    useVniPlugin();
+    Game original = mock(Game.class);
+    when(original.getEmulator()).thenReturn(mock(GameEmulator.class));
+    when(original.getRom()).thenReturn("original");
+    when(folderLookupService.getAltColorFolders(original, "original")).thenReturn(List.of(shared));
+
+    altColorService.copyAltColor(original, game);
+    assertConverted();
+    assertThat(shared.list()).containsExactly("pin2dmd.pac");
+
+    // Serum wins, the .pac file was not used
+    org.apache.commons.io.FileUtils.deleteDirectory(vniFolder);
+    create(shared, "twst_405.cRZ");
+    altColorService.copyAltColor(original, game);
+    assertThat(serumFolder.list()).containsExactly("twst_405.cRZ");
+    assertThat(vniFolder.list()).containsExactly("backups");
   }
 
   @Test

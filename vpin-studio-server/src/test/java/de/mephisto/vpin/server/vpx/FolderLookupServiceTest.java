@@ -1063,4 +1063,28 @@ public class FolderLookupServiceTest {
     assertThat(folderLookupService.copySharedRomToTableFolder(game)).isNull();
     assertThat(new File(existing.getParentFile(), "twst_404.zip")).exists();
   }
+
+  // ---- getTablePupPackFolder ----
+
+  @Test
+  void getTablePupPackFolder_prefersThePinmameSubfolder() {
+    File table = tempDir.resolve("Tables/Apollo 13").toFile();
+    GameEmulator emulator = mock(GameEmulator.class);
+    when(emulator.getGamesFolder()).thenReturn(tempDir.resolve("Tables").toFile());
+    Game game = mock(Game.class);
+    when(game.isVpxGame()).thenReturn(true);
+    when(game.getEmulator()).thenReturn(emulator);
+    when(game.getGameFolder()).thenReturn(table);
+    when(game.getGameFile()).thenReturn(new File(table, "Apollo 13.vpx"));
+    when(game.getRom()).thenReturn("apollo13");
+    assertThat(folderLookupService.getTablePupPackFolder(game)).isNull();
+
+    File pack = new File(table, "pupvideos/apollo13");
+    assertThat(pack.mkdirs()).isTrue();
+    assertThat(folderLookupService.getTablePupPackFolder(game)).isEqualTo(pack);
+
+    File pinMamePack = new File(table, "pupvideos/pinmame/apollo13");
+    assertThat(pinMamePack.mkdirs()).isTrue();
+    assertThat(folderLookupService.getTablePupPackFolder(game)).isEqualTo(pinMamePack);
+  }
 }

@@ -78,7 +78,7 @@ public class VpxPluginsSection {
     @Nullable
     Button createFixButton(FolderCheck folder, VpxSettingsCheck check);
 
-    /** installs or updates a backglass plugin that is not part of VPX */
+    /** installs or updates a plugin that is not part of VPX */
     void installBackglassPlugin(BackglassPluginStatus status);
 
     void uninstallBackglassPlugin(BackglassPluginStatus status);
@@ -255,6 +255,11 @@ public class VpxPluginsSection {
     String section = "[Plugin." + plugin.getId() + "]";
     Label id = VpxSettingsCheckController.small(StringUtils.isBlank(plugin.getVersion()) ? section : plugin.getVersion() + " · " + section);
     HBox nameRow = new HBox(8, name, id);
+    if (VpxPlugins.PINVOL_LINK.equalsIgnoreCase(plugin.getId())) {
+      Label experimental = VpxSettingsCheckController.pill(Messages.get("common.experimental"), "sm-pill-warn");
+      experimental.setMinWidth(Region.USE_PREF_SIZE);
+      nameRow.getChildren().add(1, experimental);
+    }
     nameRow.setAlignment(Pos.BASELINE_LEFT);
     VBox title = new VBox(2, nameRow);
     title.setMinWidth(0);
@@ -483,7 +488,7 @@ public class VpxPluginsSection {
     return checkBox;
   }
 
-  /** the name of a backglass plugin */
+  /** the name of a plugin that is not part of VPX */
   public static String getBackglassPluginName(String pluginId) {
     return VpxPlugins.B2S_PRO.equalsIgnoreCase(pluginId) ? "B2S Pro" : pluginId;
   }
@@ -498,7 +503,7 @@ public class VpxPluginsSection {
   }
 
   /**
-   * The latest version and the buttons to install, update and uninstall a backglass plugin that is not part of VPX.
+   * The latest version and the buttons to install, update and uninstall a plugin that is not part of VPX.
    */
   private List<Node> backglassPluginButtons(BackglassPluginStatus status) {
     List<Node> nodes = new ArrayList<>();

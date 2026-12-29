@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.dmd;
 
+import de.mephisto.vpin.server.altcolor.PacFile;
 import de.mephisto.vpin.server.util.ServerMessages;
 import de.mephisto.vpin.restclient.components.ComponentSummary;
 import de.mephisto.vpin.restclient.components.ComponentType;
@@ -29,7 +30,7 @@ public class FreezySummarizer {
       if (StringUtils.isEmpty(vniKey)) {
         summary.addEntry(ServerMessages.msg("freezy.vni_key"), null, false, ServerMessages.msg("freezy.vni_key_not_set", iniFile.getAbsolutePath()), ServerMessages.msg("freezy.vni_key_hint"));
       }
-      else if (!vniKey.equals("f0ad135937ffa111c60b24d88ebb2e59")) {
+      else if (!vniKey.equals(PacFile.KEY)) {
         summary.addEntry(ServerMessages.msg("freezy.vni_key"), ServerMessages.msg("freezy.vni_key_invalid", vniKey), false, null, ServerMessages.msg("freezy.vni_key_hint"));
       }
       else {

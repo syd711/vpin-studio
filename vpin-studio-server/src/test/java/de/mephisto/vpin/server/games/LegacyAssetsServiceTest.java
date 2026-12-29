@@ -197,6 +197,22 @@ public class LegacyAssetsServiceTest {
   }
 
   @Test
+  void pacFile_isConverted() throws IOException {
+    File pac = write(new File(mame, "altcolor/tz_94h/pin2dmd.pac"), "pac");
+    doReturn(false).when(folderLookupService).isVniPluginUsed(game);
+    assertThat(missing()).isEmpty();
+
+    doReturn(true).when(folderLookupService).isVniPluginUsed(game);
+    assertThat(missing()).containsExactly("ALT_COLOR");
+    service.copyAsset(game, "ALT_COLOR");
+    verify(altColorService).installPacFile(game, pac, true);
+
+    // the one of the table is converted by the user
+    write(new File(game.getGameFolder(), "vni/tz_94h/pin2dmd.pac"), "pac");
+    assertThat(missing()).isEmpty();
+  }
+
+  @Test
   void sharedPinMameFiles_notReportedWithoutPinmameFolder() throws IOException {
     new File(game.getGameFolder(), "pinmame").delete();
     write(new File(mame, "roms/tz_94h.zip"), "rom");

@@ -56,6 +56,8 @@ public interface GameValidationCode {
   int CODE_ALT_COLOR_DMDDEVICE_FILES_MISSING = 84;
   /** the plugins of VPX 10.9 do not load the installed colorization, options: {@link AltColorIssue}, folder or plugin */
   int CODE_ALT_COLOR_VPX109_UNUSED = 85;
+  /** VPX 10.9: the Serum plugin does not play the Serum v1 colorization of a .cROMc file, option: file name */
+  int CODE_ALT_COLOR_SERUM_V1_UNSUPPORTED = 86;
 
   int CODE_SCRIPT_CONTROLLER_STOP_MISSING = 90;
   int CODE_SCRIPT_FILES_MISSING = 91;
@@ -107,6 +109,7 @@ public interface GameValidationCode {
           case CODE_ALT_COLOR_SERUM_CROMC_REQUIRED -> "Serum colorization needs a .cROMc file for VPX 10.9";
           case CODE_ALT_COLOR_DMDDEVICE_FILES_MISSING -> "DMD device files missing";
           case CODE_ALT_COLOR_VPX109_UNUSED -> "ALT color is not shown by VPX 10.9";
+          case CODE_ALT_COLOR_SERUM_V1_UNSUPPORTED -> "Serum v1 colorization is not supported by VPX 10.9";
           case CODE_SCRIPT_CONTROLLER_STOP_MISSING -> "Controller.stop call missing";
           case CODE_SCRIPT_FILES_MISSING -> "Included script missing";
           case CODE_VPX109_UNSUPPORTED -> "Not fully supported by VPX 10.9";

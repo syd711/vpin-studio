@@ -5,6 +5,8 @@ import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.frontend.Frontend;
+import de.mephisto.vpin.restclient.pinvol.PinVolExtendedSettings;
+import de.mephisto.vpin.restclient.pinvol.PinVolExtendedStatus;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
 import de.mephisto.vpin.restclient.preferences.UISettings;
 import de.mephisto.vpin.restclient.representations.PreferenceEntryRepresentation;
@@ -94,6 +96,37 @@ public class PinVolPreferencesController implements Initializable {
   @FXML
   private Spinner<Integer> volumeSpinner;
 
+  /** the experimental PinVol (Ltek) */
+  @FXML
+  private VBox extendedCard;
+
+  @FXML
+  private Button extendedInstallBtn;
+
+  @FXML
+  private Label extendedVersionLabel;
+
+  @FXML
+  private VBox extendedSettingsPane;
+
+  @FXML
+  private Spinner<Integer> fadeSpinner;
+
+  @FXML
+  private CheckBox nightCheckbox;
+
+  @FXML
+  private TextField nightFromText;
+
+  @FXML
+  private TextField nightToText;
+
+  @FXML
+  private CheckBox measureCheckbox;
+
+  @FXML
+  private Button extendedSaveBtn;
+
   private PinVolSettingsController pinVolController;
 
   private BooleanProperty notvalid = new SimpleBooleanProperty(false);
@@ -103,6 +136,15 @@ public class PinVolPreferencesController implements Initializable {
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     errorContainer.managedProperty().bindBidirectional(errorContainer.visibleProperty());
+    extendedCard.managedProperty().bind(extendedCard.visibleProperty());
+    extendedCard.setVisible(false);
+    extendedSettingsPane.managedProperty().bind(extendedSettingsPane.visibleProperty());
+    extendedSettingsPane.setVisible(false);
+    extendedInstallBtn.managedProperty().bind(extendedInstallBtn.visibleProperty());
+    fadeSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(0, PinVolExtendedSettings.MAX_FADE_MS, new PinVolExtendedSettings().getFadeMs(), 100));
+    addIntegerValidation(fadeSpinner);
+    nightFromText.disableProperty().bind(nightCheckbox.selectedProperty().not());
+    nightToText.disableProperty().bind(nightCheckbox.selectedProperty().not());
 
     try {
       FXMLLoader loader = new FXMLLoader(PinVolSettingsController.class.getResource("pinvol-settings.fxml"));
@@ -205,6 +247,98 @@ public class PinVolPreferencesController implements Initializable {
       });
 
     pinVolController.reload(clearCache);
+    refreshExtended();
+  }
+
+  /**
+   * The server may have to wait for GitHub, so the card is shown later.
+   */
+  private void refreshExtended() {
+    JFXFuture.supplyAsync(() -> client.getPinVolService().getExtendedStatus())
+      .thenAcceptLater(this::showExtended)
+      .onErrorLater(e -> LOG.warn("Failed to load the state of PinVol (Ltek): {}", e.getMessage(), e));
+  }
+
+  private void showExtended(PinVolExtendedStatus status) {
+    extendedCard.setVisible(status.isSupported());
+
+    String latest = status.getLatestVersion();
+    String version = latest != null ? Messages.get("components.vpx.plugins.backglass_plugin.latest", latest)
+        : Messages.get("components.vpx.plugins.backglass_plugin.latest_unknown");
+    if (status.isActive()) {
+      String installed = Messages.get("pref.pinvol.extended.installed", status.getInstalledVersion() != null ? status.getInstalledVersion() : "?");
+      version = installed + " · " + (latest != null && !status.isUpdateAvailable() ? Messages.get("components.vpx.plugins.backglass_plugin.up_to_date") : version);
+    }
+    extendedVersionLabel.setText(version);
+    extendedVersionLabel.setTooltip(status.getLatestVersionError() != null ? new Tooltip(status.getLatestVersionError()) : null);
+    extendedInstallBtn.setText(Messages.get(status.isActive() ? "common.update" : "components.vpx.plugins.backglass_plugin.install"));
+    extendedInstallBtn.setVisible(latest != null && (!status.isActive() || status.isUpdateAvailable()));
+
+    extendedSettingsPane.setVisible(status.isActive());
+    showExtendedSettings(status.getSettings());
+  }
+
+  private void showExtendedSettings(PinVolExtendedSettings settings) {
+    fadeSpinner.getValueFactory().setValue(settings.getFadeMs());
+    nightCheckbox.setSelected(settings.isNightSchedule());
+    nightFromText.setText(settings.getNightFrom());
+    nightToText.setText(settings.getNightTo());
+    measureCheckbox.setSelected(settings.isMeasureNewTables());
+  }
+
+  @FXML
+  private void onExtendedLink() {
+    Studio.browse("https://github.com/Ltek/PinVol");
+  }
+
+  @FXML
+  private void onExtendedInstall() {
+    Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("pref.pinvol.extended.install_confirm"),
+        Messages.get("pref.pinvol.extended.install_confirm_hint"));
+    if (result.isEmpty() || !result.get().equals(ButtonType.OK)) {
+      return;
+    }
+    extendedCard.setDisable(true);
+    extendedVersionLabel.setText(Messages.get("pref.pinvol.extended.installing"));
+    JFXFuture.supplyAsync(() -> client.getPinVolService().installExtended())
+      .thenAcceptLater(status -> {
+        extendedCard.setDisable(false);
+        // the folder is already saved by the server
+        useDefaultFolderCheckBox.setSelected(false);
+        installationFolderText.setText(status.getFolder());
+        showExtended(status);
+        refresh(true);
+        if (!status.getPluginErrors().isEmpty()) {
+          WidgetFactory.showAlert(Studio.stage, Messages.get("pref.pinvol.extended.plugin_failed"), String.join("\n", status.getPluginErrors()),
+              Messages.get("pref.pinvol.extended.plugin_failed_hint"));
+        }
+      })
+      .onErrorLater(e -> {
+        LOG.error("Failed to install PinVol (Ltek): {}", e.getMessage(), e);
+        extendedCard.setDisable(false);
+        refresh(true);
+        WidgetFactory.showAlert(Studio.stage, Messages.get("pref.pinvol.extended.install_failed"), e.getMessage());
+      });
+  }
+
+  @FXML
+  private void onExtendedSave() {
+    PinVolExtendedSettings settings = new PinVolExtendedSettings();
+    settings.setFadeMs(fadeSpinner.getValue());
+    settings.setNightSchedule(nightCheckbox.isSelected());
+    settings.setNightFrom(nightFromText.getText().trim());
+    settings.setNightTo(nightToText.getText().trim());
+    settings.setMeasureNewTables(measureCheckbox.isSelected());
+    extendedSaveBtn.setDisable(true);
+    JFXFuture.supplyAsync(() -> client.getPinVolService().saveExtendedSettings(settings))
+      .thenAcceptLater(saved -> {
+        extendedSaveBtn.setDisable(false);
+        showExtendedSettings(saved);
+      })
+      .onErrorLater(e -> {
+        extendedSaveBtn.setDisable(false);
+        WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), e.getMessage());
+      });
   }
 
   @FXML

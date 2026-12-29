@@ -23,6 +23,11 @@ public class VpxPlugins {
 
   /** the backglass plugins that are not part of VPX, the folder of a plugin is its id in lowercase */
   public static final List<String> EXTERNAL_BACKGLASS_PLUGINS = List.of(B2S_PRO, B2S_LEGACY);
+  /**
+   * github.com/Ltek/PinVol, tells PinVol (Ltek) which table is running. Experimental and not part of VPX, the folder of the
+   * plugin is its id in lowercase.
+   */
+  public static final String PINVOL_LINK = "PinVolLink";
   /** only one of them can show the backglass */
   public static final List<String> BACKGLASS_PLUGINS = List.of(B2S, B2S_PRO, B2S_LEGACY);
 
@@ -86,6 +91,13 @@ public class VpxPlugins {
    */
   public static boolean isExternalBackglassPlugin(String id) {
     return EXTERNAL_BACKGLASS_PLUGINS.stream().anyMatch(p -> p.equalsIgnoreCase(id));
+  }
+
+  /**
+   * @return true for a plugin that is not part of VPX and can be installed by the Studio, ids are case-insensitive
+   */
+  public static boolean isExternalPlugin(String id) {
+    return isExternalBackglassPlugin(id) || PINVOL_LINK.equalsIgnoreCase(id);
   }
 
   /**

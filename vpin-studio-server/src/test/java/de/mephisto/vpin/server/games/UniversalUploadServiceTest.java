@@ -306,6 +306,12 @@ public class UniversalUploadServiceTest {
 
     when(emulator.getEmulatorVersion()).thenReturn("10.8.1.3788");
     assertThat(universalUploadService.getTablePupVideosFolder(game)).isNull();
+
+    // VPX prefers an existing folder next to the table, the old pack in it has to be replaced
+    when(emulator.getEmulatorVersion()).thenReturn("10.9.0.7267");
+    File existing = new File(tables, "Twister/pupvideos");
+    assertThat(existing.mkdirs()).isTrue();
+    assertThat(universalUploadService.getTablePupVideosFolder(game)).isEqualTo(existing);
   }
 
   @Test

@@ -1,9 +1,7 @@
-## Release Notes 6.3.1
+## Release Notes 6.4.0
 
-- **.info Files**: The `.info` file of VPX 10.9 tables also gets the rating, favorite flag, tags, notes and play statistics of
-  PinUP Popper, PinballX and PinballY when the table is saved, moved or copied. The frontend of VPX 10.9 shows the rating,
-  favorites, tags and description. Values that were set there are kept, except the rating if the table has another one in
-  the frontend.
+### Table Checks
+
 - **ROM Check**: The table validation reports ROMs with missing files, e.g. because the parent ROM does not exist, and names the
   missing ROM or files. This also works for the ROMs in the table folders and on Linux. "Find ROM Files" in the popover of
   the status icon searches the ROM folders of all tables for the missing files and copies them. A complete ROM with another
@@ -13,25 +11,51 @@
   changed or deleted.
 - **Table Issues**: The issues in the "Tables" tab of "System Manager → Visual Pinball" are shown expanded. Issues you collapse stay
   collapsed when the tab is refreshed.
+
+### VPX 10.9 Colorizations
+
+- **PAC Colorizations for VPX 10.9**: VPX 10.9 does not read `.pac` files. They are converted to `.pal` and `.vni` files now when
+  they are uploaded for a VPX 10.9 table, copied from a VPX 10.8 table or restored. "Convert to VNI" in the popover of the
+  status icon converts the ones that are already installed. The original file is kept.
+- **Serum v1 Colorizations**: The table validation reports `.cROMc` files with a Serum v1 colorization for VPX 10.9 tables. VPX 10.9
+  only plays Serum v2, these tables run without colors.
+
+### VPX 10.9 Table Folders
+
+- **.info Files**: The `.info` file of VPX 10.9 tables also gets the rating, favorite flag, tags, notes and play statistics of
+  PinUP Popper, PinballX and PinballY when the table is saved, moved or copied. The frontend of VPX 10.9 shows the rating,
+  favorites, tags and description. Values that were set there are kept, except the rating if the table has another one in
+  the frontend.
 - **Media of vpx_migrator**: The `(Flyer)` and `(Help)` files of `medias` folders created with vpx_migrator are recognized as game
   info and game help media.
 - **VPX 10.9 Plugins**: The "Table folders only" status in the "Plugins" tab of "Visual Pinball" has a tooltip that explains it.
 
-- **Fixes**:
-  - The `.ini` file of a table could be lost when a setting like the backglass plugin was changed while another program, e.g. a
-    virus scanner, had opened the file ("The process cannot access the file…"). The same applied to `.res`, `.directb2s` and
-    `VPReg.stg` files.
-  - The `.res` editor and "Change Resolution of all .res Files…" were hidden in the backglass manager for all VPX 10.9 backglasses.
-    They are available again if the backglass plugin is disabled, because the B2S server still reads `.res` files.
-  - Copying a table into an existing folder with other tables replaced the `.info` file and other files named after the folder.
-    The copied table gets its own files now, and its media in the `medias` folder is named after the table file.
-  - Tables whose script has been changed outside VPin Studio, e.g. with the VPX editor, are scanned again on the next reload.
-    Before, validations like the VPX 10.9 warning for the NVOffset were still shown after the line had been commented out.
-  - Switching to another table in the "Table Data" dialog could keep the ROM name of the previous table in the "Score Data" tab or
-    clear it, and the wrong value was saved.
-  - The play button could be enabled with the launch options of the previously selected table after the selection had changed.
-  - The emulator option "Also copy the media into the medias folder of the tables" could be lost if several Studio clients were
-    used, or if another view was opened before saving. It is saved immediately now.
+### Fixes
+
+- **Backglass Manager**: The `.res` editor and "Change Resolution of all .res Files…" were hidden in the backglass
+  manager for all VPX 10.9 backglasses. They are available again if the backglass plugin is disabled, because the B2S
+  server still reads `.res` files.
+- **Colorizations**: VPX 10.9 tables with a `.pal` colorization the VNI plugin can load were still marked because of an
+  additional `.pac` file or another `.pal` file in the shared `altcolor` folder.
+- **Emulator Options**: The emulator option "Also copy the media into the medias folder of the tables" could be lost if
+  several Studio clients were used, or if another view was opened before saving. It is saved immediately now.
+- **Move/Copy**: Copying a table into an existing folder with other tables replaced the `.info` file and other files
+  named after the folder. The copied table gets its own files now, and its media in the `medias` folder is named after
+  the table file.
+- **Play Button**: The play button could be enabled with the launch options of the previously selected table after the
+  selection had changed.
+- **PUP Packs**: An uploaded PUP pack was only installed into the `PUPVideos` folder of the PinUP Player if `PUPFolder`
+  is set in the `VPinballX.ini`, although VPX still used the old pack in the `pupvideos` folder next to the table. Both
+  are replaced now and the upload dialog shows both folders.
+- **PUP Packs**: PUP packs in the `pupvideos/pinmame` folder next to a VPX 10.9 table were not found.
+- **Table Data**: Switching to another table in the "Table Data" dialog could keep the ROM name of the previous table in
+  the "Score Data" tab or clear it, and the wrong value was saved.
+- **Table Scan**: Tables whose script has been changed outside VPin Studio, e.g. with the VPX editor, are scanned again
+  on the next reload. Before, validations like the VPX 10.9 warning for the NVOffset were still shown after the line had
+  been commented out.
+- **Table Settings**: The `.ini` file of a table could be lost when a setting like the backglass plugin was changed
+  while another program, e.g. a virus scanner, had opened the file ("The process cannot access the file…"). The same
+  applied to `.res`, `.directb2s` and `VPReg.stg` files.
 
 ---
 

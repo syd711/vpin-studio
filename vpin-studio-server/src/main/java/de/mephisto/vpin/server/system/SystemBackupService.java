@@ -140,6 +140,11 @@ public class SystemBackupService implements InitializingBean {
       backup.put("pinVolTablesIni", FileUtils.readFileToString(pinVolTablesIni, StandardCharsets.UTF_8));
     }
 
+    File pinVolExtrasIni = pinVolService.getPinVolExtrasIniFile();
+    if (pinVolExtrasIni.exists()) {
+      backup.put("pinVolExtrasIni", FileUtils.readFileToString(pinVolExtrasIni, StandardCharsets.UTF_8));
+    }
+
     return objectMapper.writeValueAsString(backup);
   }
 
@@ -236,7 +241,7 @@ public class SystemBackupService implements InitializingBean {
       }
 
       if (backupDescriptor.isPinvol()) {
-        pinVolService.restoreFiles((String) map.get("pinVolVolIni"), (String) map.get("pinVolSettingsIni"), (String) map.get("pinVolTablesIni"));
+        pinVolService.restoreFiles((String) map.get("pinVolVolIni"), (String) map.get("pinVolSettingsIni"), (String) map.get("pinVolTablesIni"), (String) map.get("pinVolExtrasIni"));
       }
 
       return true;

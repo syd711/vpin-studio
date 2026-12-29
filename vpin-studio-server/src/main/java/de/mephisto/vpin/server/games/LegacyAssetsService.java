@@ -74,7 +74,7 @@ public class LegacyAssetsService {
   private static final long LEGACY_GAMES_TTL_MILLIS = 30 * 1000;
 
   /**
-   * The colorizations VPX 10.9 has plugins for, there is none for .pac files.
+   * The colorizations VPX 10.9 has plugins for. There is none for .pac files, they are converted.
    */
   private static final Set<String> COLORIZATION_SUFFIXES = Set.of(UploaderAnalysis.SERUM_SUFFIX.toLowerCase(Locale.ROOT),
       UploaderAnalysis.CROMC_SUFFIX.toLowerCase(Locale.ROOT), UploaderAnalysis.VNI_SUFFIX.toLowerCase(Locale.ROOT),
@@ -159,7 +159,12 @@ public class LegacyAssetsService {
 
     try {
       for (Map.Entry<File, File> copy : candidate.copies().entrySet()) {
-        copy(copy.getKey(), copy.getValue());
+        if (candidate.type() == LegacyAssetType.ALT_COLOR && isPacFile(copy.getKey())) {
+          altColorService.installPacFile(game, copy.getKey(), true);
+        }
+        else {
+          copy(copy.getKey(), copy.getValue());
+        }
       }
       if (candidate.type() == LegacyAssetType.ROM) {
         // the plugin does not read the VPMAlias.txt of VPinMAME
@@ -371,7 +376,25 @@ public class LegacyAssetsService {
         copies.put(file, new File(folder, file.getName()));
       }
     }
+    File[] pacFiles = getPacFiles(source);
+    if (copies.isEmpty() && pacFiles.length > 0 && folderLookupService.isVniPluginUsed(game)
+        // the one next to the table is converted by the validation of the unsupported assets
+        && roots.stream().noneMatch(root -> names.stream().anyMatch(name -> getPacFiles(new File(root, name)).length > 0))) {
+      File folder = altColorService.getInstallFolder(game, UploaderAnalysis.PAC_SUFFIX);
+      if (folder != null && FileUtils.isStrictlyBelow(game.getGameFolder(), folder)) {
+        copies.put(AltColorService.getLatest(pacFiles), new File(folder, "pin2dmd." + UploaderAnalysis.PAL_SUFFIX));
+      }
+    }
     addFiles(LegacyAssetType.ALT_COLOR, null, copies, result);
+  }
+
+  private static boolean isPacFile(@NonNull File file) {
+    return UploaderAnalysis.PAC_SUFFIX.equalsIgnoreCase(FilenameUtils.getExtension(file.getName()));
+  }
+
+  private static File[] getPacFiles(@NonNull File folder) {
+    File[] files = folder.listFiles(file -> file.isFile() && isPacFile(file));
+    return files != null ? files : new File[0];
   }
 
   private static File[] getColorizationFiles(@NonNull File folder) {

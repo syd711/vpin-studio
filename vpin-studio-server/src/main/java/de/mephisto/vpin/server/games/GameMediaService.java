@@ -58,6 +58,7 @@ import de.mephisto.vpin.server.vpx.FolderLookupService;
 import de.mephisto.vpin.server.vpx.VpxMediasFolder;
 import de.mephisto.vpin.restclient.frontend.VpxMediaFiles;
 import de.mephisto.vpin.server.vpx.VpxTableInfoFile;
+import de.mephisto.vpin.restclient.altcolor.AltColorTypes;
 import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.server.pinvol.PinVolService;
 import de.mephisto.vpin.server.preferences.PreferencesService;
@@ -453,6 +454,14 @@ public class GameMediaService extends MediaService {
 
     List<File> altColor = folderLookupService.copySharedAltColorToTableFolder(game);
     if (!altColor.isEmpty()) {
+      if (altColorService.getAltColorType(game) == AltColorTypes.pac && folderLookupService.isVniPluginUsed(game)) {
+        try {
+          altColorService.convertPacFile(game);
+        }
+        catch (IOException e) {
+          LOG.error("Failed to convert the .pac file of \"{}\": {}", game.getGameDisplayName(), e.getMessage(), e);
+        }
+      }
       gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.ALT_COLOR, altColor.get(0).getName());
     }
 

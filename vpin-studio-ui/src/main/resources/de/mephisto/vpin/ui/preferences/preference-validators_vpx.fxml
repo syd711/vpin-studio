@@ -24,6 +24,8 @@
                         <Label styleClass="checkbox-description" text="%pref.validators_vpx.checks_if_files_for_alt_color_folders_are" wrapText="true" />
                         <CheckBox fx:id="pref_83" mnemonicParsing="false" onAction="#onPreferenceChange" styleClass="preference-checkbox" text="%pref.validators_vpx.serum_cromc_required" />
                         <Label styleClass="checkbox-description" text="%pref.validators_vpx.checks_if_serum_colorizations_have_a_cromc" wrapText="true" />
+                        <CheckBox fx:id="pref_86" mnemonicParsing="false" onAction="#onPreferenceChange" styleClass="preference-checkbox" text="%pref.validators_vpx.serum_v1_unsupported" />
+                        <Label styleClass="checkbox-description" text="%pref.validators_vpx.checks_if_cromc_files_have_serum_v1" wrapText="true" />
                         <CheckBox fx:id="pref_85" mnemonicParsing="false" onAction="#onPreferenceChange" styleClass="preference-checkbox" text="%pref.validators_vpx.alt_color_vpx109_unused" />
                         <Label styleClass="checkbox-description" text="%pref.validators_vpx.checks_if_vpx109_finds_the_alt_color" wrapText="true" />
                         <CheckBox fx:id="pref_53" mnemonicParsing="false" onAction="#onPreferenceChange" styleClass="preference-checkbox" text="%pref.validators_vpx.alt_sound_vpx109_unused" />

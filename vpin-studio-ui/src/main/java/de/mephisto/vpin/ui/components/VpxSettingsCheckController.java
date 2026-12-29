@@ -384,7 +384,7 @@ public class VpxSettingsCheckController {
       return;
     }
     Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("components.vpx.plugins.backglass_plugin.uninstall_confirm", target.getName(), VpxPluginsSection.getBackglassPluginName(status.getPluginId())),
-        Messages.get("components.vpx.plugins.backglass_plugin.uninstall_hint"), status.getFolder(), Messages.get("components.vpx.plugins.backglass_plugin.uninstall"));
+        getPluginText(status, "uninstall_hint"), status.getFolder(), Messages.get("components.vpx.plugins.backglass_plugin.uninstall"));
     if (result.isPresent() && result.get().equals(ButtonType.OK)) {
       changeBackglassPlugin(target, status.getPluginId(), "uninstall_failed", () -> {
         client.getVpxService().uninstallBackglassPlugin(target.getId(), status.getPluginId());
@@ -394,19 +394,24 @@ public class VpxSettingsCheckController {
     }
   }
 
+  private static String getPluginText(BackglassPluginStatus status, String key) {
+    return Messages.get("components.vpx.plugins." + (VpxPlugins.isBackglassPlugin(status.getPluginId()) ? "backglass_plugin." : "pinvollink.") + key);
+  }
+
   /**
    * The plugin is off after its installation. Not asked for an update of a plugin that has been disabled.
    *
    * @param status the status before the installation
    */
   private void offerBackglassPlugin(GameEmulatorRepresentation target, BackglassPluginStatus status, @Nullable VpxPlugins plugins) {
-    boolean used = plugins == null || !plugins.isIniCreated() || (!plugins.hasBackglassPluginConflict()
+    boolean conflict = plugins != null && VpxPlugins.isBackglassPlugin(status.getPluginId()) && plugins.hasBackglassPluginConflict();
+    boolean used = plugins == null || !plugins.isIniCreated() || (!conflict
         && plugins.getPlugins().stream().anyMatch(p -> status.getPluginId().equalsIgnoreCase(p.getId()) && p.isEnabled()));
     if (used || status.isInstalled()) {
       return;
     }
     Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("components.vpx.plugins.backglass_plugin.enable_confirm", target.getName(), VpxPluginsSection.getBackglassPluginName(status.getPluginId())),
-        Messages.get("components.vpx.plugins.backglass_plugin.enable_hint"));
+        getPluginText(status, "enable_hint"));
     if (result.isPresent() && result.get().equals(ButtonType.OK)) {
       changeBackglassPlugin(target, status.getPluginId(), "enable_failed", () -> client.getVpxService().setPluginEnabled(target.getId(), status.getPluginId(), true), p -> {
       });

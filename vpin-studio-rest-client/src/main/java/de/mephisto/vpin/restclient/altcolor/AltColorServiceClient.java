@@ -3,6 +3,7 @@ package de.mephisto.vpin.restclient.altcolor;
 import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.client.VPinStudioClient;
 import de.mephisto.vpin.restclient.client.VPinStudioClientService;
+import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.system.FileInfo;
 import de.mephisto.vpin.restclient.util.FileUploadProgressListener;
@@ -37,6 +38,13 @@ public class AltColorServiceClient extends VPinStudioClientService {
 
   public boolean delete(int gameId) {
     return getRestClient().delete(API + "altcolor/" + gameId);
+  }
+
+  /**
+   * Unpacks the .pac file for the VNI plugin of VPX 10.9, the result has an error if this failed.
+   */
+  public JobDescriptor convertPacFile(int gameId) {
+    return getRestClient().post(API + "altcolor/" + gameId + "/convertpac", new HashMap<>(), JobDescriptor.class);
   }
 
   public boolean restore(int gameId, String filename) throws Exception {

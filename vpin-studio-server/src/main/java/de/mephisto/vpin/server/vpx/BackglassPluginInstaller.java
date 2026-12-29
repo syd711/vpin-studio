@@ -7,6 +7,7 @@ import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.server.games.GameEmulator;
+import de.mephisto.vpin.server.pinvol.PinVolReleases;
 import org.apache.commons.io.FileUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -44,8 +45,8 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
- * Installs, updates and removes the backglass plugins of a VPX 10.9 emulator that are not part of VPX: B2S Pro and
- * B2SLegacy. They are no components of the component management: every VPX installation has its own plugins folder.
+ * Installs, updates and removes the plugins of a VPX 10.9 emulator that are not part of VPX: the backglass plugins B2S Pro
+ * and B2SLegacy, and PinVolLink. They are no components of the component management: every VPX installation has its own plugins folder.
  */
 @Service
 public class BackglassPluginInstaller {
@@ -56,7 +57,9 @@ public class BackglassPluginInstaller {
     /** the latest release, never a pre-release */
     PRO(VpxPlugins.B2S_PRO, "B2S Pro", "https://api.github.com/repos/KWildman69/B2S-Pro-Plugin/releases/latest"),
     /** all releases: until the first version is released, there is only the pre-release "latest" of the last build */
-    LEGACY(VpxPlugins.B2S_LEGACY, "B2SLegacy", "https://api.github.com/repos/vpinball/vpx-b2slegacy-plugin/releases?per_page=20");
+    LEGACY(VpxPlugins.B2S_LEGACY, "B2SLegacy", "https://api.github.com/repos/vpinball/vpx-b2slegacy-plugin/releases?per_page=20"),
+    /** released together with PinVol (Ltek) */
+    PINVOL_LINK(VpxPlugins.PINVOL_LINK, "PinVolLink", PinVolReleases.URL);
 
     final String id;
     final String title;
@@ -75,7 +78,7 @@ public class BackglassPluginInstaller {
     @NonNull
     static ExternalPlugin of(@NonNull String id) {
       return Stream.of(values()).filter(p -> p.id.equalsIgnoreCase(id)).findFirst()
-          .orElseThrow(() -> new IllegalArgumentException("Unknown backglass plugin \"" + id + "\"."));
+          .orElseThrow(() -> new IllegalArgumentException("Unknown plugin \"" + id + "\"."));
     }
   }
 
@@ -90,9 +93,9 @@ public class BackglassPluginInstaller {
   private static final Duration ERROR_CACHE_TIME = Duration.ofMinutes(2);
 
   /**
-   * @param sha256 the checksum of the archive, or the URL of the file with it
+   * @param checksum the SHA-256 checksum of the archive, the URL of the file with it, or the git hash of the archive
    */
-  record Release(@NonNull String version, @NonNull String zipUrl, @NonNull String sha256) {
+  record Release(@NonNull String version, @NonNull String zipUrl, @NonNull String checksum) {
   }
 
   private record CachedRelease(@Nullable Release release, @Nullable String error, long time) {
@@ -116,15 +119,15 @@ public class BackglassPluginInstaller {
   private final Map<ExternalPlugin, CachedRelease> cachedReleases = new EnumMap<>(ExternalPlugin.class);
 
   /**
-   * @return the status of all backglass plugins that are not part of VPX
+   * @return the status of all plugins that are not part of VPX
    */
   @NonNull
   public List<BackglassPluginStatus> getStatus(@NonNull GameEmulator emulator) {
-    return VpxPlugins.EXTERNAL_BACKGLASS_PLUGINS.stream().map(id -> getStatus(emulator, id)).toList();
+    return Stream.of(ExternalPlugin.values()).map(p -> getStatus(emulator, p.id)).toList();
   }
 
   /**
-   * @throws IllegalArgumentException if the plugin is none of {@link VpxPlugins#EXTERNAL_BACKGLASS_PLUGINS}
+   * @throws IllegalArgumentException if the plugin is part of VPX or unknown, see {@link VpxPlugins#isExternalPlugin(String)}
    */
   @NonNull
   public synchronized BackglassPluginStatus getStatus(@NonNull GameEmulator emulator, @NonNull String pluginId) {
@@ -167,19 +170,8 @@ public class BackglassPluginInstaller {
       throw new IllegalStateException("The " + plugin.title + " plugin needs the 64-bit version of VPX 10.9 on Windows.");
     }
     checkVpxNotRunning();
-    CachedRelease latest = getLatestRelease(plugin);
-    Release release = latest.release();
-    if (release == null) {
-      throw new IOException("The latest release of the " + plugin.title + " plugin could not be loaded: " + latest.error());
-    }
-
-    LOG.info("Downloading the {} plugin {}", plugin.title, release.version());
-    byte[] zip = get(release.zipUrl());
-    String expected = release.sha256().matches("[0-9a-fA-F]{64}")
-        ? release.sha256() : new String(get(release.sha256()), StandardCharsets.UTF_8).strip().split("\\s+")[0];
-    if (!sha256(zip).equalsIgnoreCase(expected)) {
-      throw new IOException("The download of the " + plugin.title + " plugin " + release.version() + " is damaged, its checksum is wrong.");
-    }
+    Release release = requireLatestRelease(plugin);
+    byte[] zip = download(plugin, release);
 
     File installed = findPluginFolder(emulator, plugin);
     File target = installed != null ? installed : getDefaultFolder(emulator, plugin);
@@ -227,7 +219,50 @@ public class BackglassPluginInstaller {
   }
 
   /**
-   * Deletes the plugin. If it is used, the B2S plugin of VPX is enabled again first, for all emulators that load the
+   * @throws IOException if the release could not be loaded
+   */
+  @NonNull
+  public synchronized String getLatestVersion(@NonNull String pluginId) throws IOException {
+    return requireLatestRelease(ExternalPlugin.of(pluginId)).version();
+  }
+
+  /**
+   * @return the verified archive of the latest release, the one of PinVolLink also contains PinVol (Ltek)
+   */
+  public synchronized byte @NonNull [] downloadArchive(@NonNull String pluginId) throws IOException {
+    ExternalPlugin plugin = ExternalPlugin.of(pluginId);
+    return download(plugin, requireLatestRelease(plugin));
+  }
+
+  @NonNull
+  private Release requireLatestRelease(@NonNull ExternalPlugin plugin) throws IOException {
+    CachedRelease latest = getLatestRelease(plugin);
+    if (latest.release() == null) {
+      throw new IOException("The latest release of the " + plugin.title + " plugin could not be loaded: " + latest.error());
+    }
+    return latest.release();
+  }
+
+  private byte @NonNull [] download(@NonNull ExternalPlugin plugin, @NonNull Release release) throws IOException {
+    LOG.info("Downloading the {} plugin {}", plugin.title, release.version());
+    byte[] zip = get(release.zipUrl());
+    String checksum = release.checksum();
+    boolean valid;
+    if (plugin == ExternalPlugin.PINVOL_LINK) {
+      valid = PinVolReleases.gitSha(zip).equalsIgnoreCase(checksum);
+    }
+    else {
+      String expected = checksum.matches("[0-9a-fA-F]{64}") ? checksum : new String(get(checksum), StandardCharsets.UTF_8).strip().split("\\s+")[0];
+      valid = sha256(zip).equalsIgnoreCase(expected);
+    }
+    if (!valid) {
+      throw new IOException("The download of the " + plugin.title + " plugin " + release.version() + " is damaged, its checksum is wrong.");
+    }
+    return zip;
+  }
+
+  /**
+   * Deletes the plugin. If a backglass plugin is used, the B2S plugin of VPX is enabled again first, for all emulators that load the
    * plugin from this folder. The tables it has been selected for use the plugin of their emulator again.
    *
    * @throws IllegalStateException if VPX is running
@@ -242,11 +277,9 @@ public class BackglassPluginInstaller {
     for (GameEmulator e : emulatorService.getVpxGameEmulators()) {
       if (e.getId() != emulator.getId() && isVpx109(e) && folder.equals(findPluginFolder(e, plugin))) {
         disable(e, plugin);
-        vpxSettingsService.resetTableBackglassPlugin(e, plugin.id);
       }
     }
     disable(emulator, plugin);
-    vpxSettingsService.resetTableBackglassPlugin(emulator, plugin.id);
 
     // fails without deleting single files if one is locked
     File removed = new File(folder.getParentFile().getParentFile(), plugin.folder + ".studio-old");
@@ -259,11 +292,18 @@ public class BackglassPluginInstaller {
   }
 
   private void disable(@NonNull GameEmulator emulator, @NonNull ExternalPlugin plugin) throws IOException {
+    disableInIni(emulator, plugin);
+    if (VpxPlugins.isBackglassPlugin(plugin.id)) {
+      vpxSettingsService.resetTableBackglassPlugin(emulator, plugin.id);
+    }
+  }
+
+  private void disableInIni(@NonNull GameEmulator emulator, @NonNull ExternalPlugin plugin) throws IOException {
     // the ini of an older VPX version is not changed, the plugin is not in use then
     if (!vpxSettingsService.isIniCreated(emulator) || !vpxSettingsService.isPluginEnabled(emulator, plugin.id)) {
       return;
     }
-    boolean b2sInstalled = vpxPluginsService.getPlugins(emulator).getPlugins().stream()
+    boolean b2sInstalled = VpxPlugins.isBackglassPlugin(plugin.id) && vpxPluginsService.getPlugins(emulator).getPlugins().stream()
         .anyMatch(p -> p.isInstalled() && VpxPlugins.B2S.equalsIgnoreCase(p.getId()));
     if (b2sInstalled) {
       // disables the plugin
@@ -382,7 +422,17 @@ public class BackglassPluginInstaller {
 
   @NonNull
   private static Release parseRelease(@NonNull ExternalPlugin plugin, @NonNull JsonNode json) throws IOException {
-    return plugin == ExternalPlugin.PRO ? parseProRelease(json) : parseLegacyRelease(json);
+    return switch (plugin) {
+      case PRO -> parseProRelease(json);
+      case LEGACY -> parseLegacyRelease(json);
+      case PINVOL_LINK -> {
+        PinVolReleases.Release release = PinVolReleases.findLatest(json);
+        if (release == null) {
+          throw new IOException("There is no release of PinVol (Ltek).");
+        }
+        yield new Release(release.version(), release.zipUrl(), release.gitSha());
+      }
+    };
   }
 
   /**

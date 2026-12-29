@@ -208,7 +208,7 @@ public class PinVolServiceFilesTest {
   @Test
   void restoresFiles() throws Exception {
     tables(SYSTEM);
-    pinVolService.restoreFiles("Default = 20\r\n", null, "VP.A\t1\t1\t0\t0\t0\r\n");
+    pinVolService.restoreFiles("Default = 20\r\n", null, "VP.A\t1\t1\t0\t0\t0\r\n", null);
 
     assertThat(tables()).containsExactly("VP.A\t1\t1\t0\t0\t0");
     assertThat(pinVolService.getPinVolTablePreferences().getDefaultVol()).isEqualTo(20);

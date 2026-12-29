@@ -365,6 +365,40 @@ public class GameValidationServiceTest {
     assertFalse(hasCode(service.validateAltColor(game), CODE_ALT_COLOR_SERUM_CROMC_REQUIRED));
   }
 
+  private Game serumV1GameOn(String vpxVersion) {
+    Game game = serumGameOn(vpxVersion);
+    lenient().when(game.getAltColorType()).thenReturn(AltColorTypes.cROMc);
+    AltColor altColor = new AltColor();
+    altColor.setAltColorType(AltColorTypes.cROMc);
+    altColor.setFiles(List.of("rom.cROMc"));
+    lenient().when(altColorService.getAltColor(game)).thenReturn(altColor);
+    lenient().when(altColorService.isSerumV1(game)).thenReturn(true);
+    return game;
+  }
+
+  @Test
+  void serumV1_onVpx109_isReported() {
+    Game game = serumV1GameOn("10.9.0");
+    lenient().when(game.isVpxGame()).thenReturn(true);
+
+    List<ValidationState> result = service.validateAltColor(game);
+    assertEquals("rom.cROMc", result.stream().filter(s -> s.getCode() == CODE_ALT_COLOR_SERUM_V1_UNSUPPORTED).findFirst().orElseThrow().getOption());
+    assertTrue(service.getUnusedAssets(game).contains(AssetType.ALT_COLOR));
+
+    when(altColorService.isSerumV1(game)).thenReturn(false);
+    assertFalse(hasCode(service.validateAltColor(game), CODE_ALT_COLOR_SERUM_V1_UNSUPPORTED));
+    assertFalse(service.getUnusedAssets(game).contains(AssetType.ALT_COLOR));
+  }
+
+  @Test
+  void serumV1_withoutTheSerumPlugin_isFine() {
+    assertFalse(hasCode(service.validateAltColor(serumV1GameOn("10.8.1.3000")), CODE_ALT_COLOR_SERUM_V1_UNSUPPORTED));
+
+    Game game = serumV1GameOn("10.9.0");
+    when(vpxSettingsService.isPluginEnabled(game.getEmulator(), "Serum")).thenReturn(false);
+    assertFalse(hasCode(service.validateAltColor(game), CODE_ALT_COLOR_SERUM_V1_UNSUPPORTED));
+  }
+
   // ---- VPinMAME checks, not used by the plugins of VPX 10.9 ----
 
   private void assertVPinMameColorChecks(Game game, boolean expected) {
@@ -623,6 +657,33 @@ public class GameValidationServiceTest {
 
     when(emulator.getEmulatorVersion()).thenReturn("10.8.1");
     assertEquals(List.of(), altColorIssue(game, AltColorTypes.cROMc, new File(dir, "other/rom"), "rom.cROMc"));
+  }
+
+  @Test
+  void altColor_onVpx109_filesOfTheTableAreFoundNextToSharedOnes(@org.junit.jupiter.api.io.TempDir File dir) throws Exception {
+    Game game = serumGameOn("10.9.0");
+    File table = new File(dir, "Tables/Twister");
+    when(game.getGameFolder()).thenReturn(table);
+    // only SerumPath is set, to a folder that also has a .pal file
+    File shared = new File(dir, "VPinMAME/altcolor/rom");
+    shared.mkdirs();
+    new File(shared, "pin2dmd.pal").createNewFile();
+    File vni = new File(table, "vni/rom");
+    vni.mkdirs();
+    new File(vni, "pin2dmd.pal").createNewFile();
+    when(vpxSettingsService.getPluginFolders(game.getEmulator())).thenReturn(
+        new de.mephisto.vpin.server.vpx.VpxPluginFolders(null, null, shared.getParentFile(), null, null, null, List.of()));
+    AltColor altColor = new AltColor();
+    altColor.setAltColorType(AltColorTypes.pal);
+    altColor.setFiles(List.of("pin2dmd.pal"));
+    when(altColorService.getAltColor(game)).thenReturn(altColor);
+    lenient().when(game.getAltColorType()).thenReturn(AltColorTypes.pal);
+
+    when(altColorService.getAltColorFolders(game)).thenReturn(List.of(shared, vni));
+    assertFalse(hasCode(service.validateAltColor(game), CODE_ALT_COLOR_VPX109_UNUSED));
+
+    when(altColorService.getAltColorFolders(game)).thenReturn(List.of(shared));
+    assertTrue(hasCode(service.validateAltColor(game), CODE_ALT_COLOR_VPX109_UNUSED));
   }
 
   @Test

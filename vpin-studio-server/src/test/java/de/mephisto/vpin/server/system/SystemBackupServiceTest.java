@@ -77,6 +77,7 @@ public class SystemBackupServiceTest {
     when(pinVolService.getPinVolVolIniFile()).thenReturn(new File(tempDir.toFile(), "nonexistent.ini"));
     when(pinVolService.getPinVolSettingsIniFile()).thenReturn(new File(tempDir.toFile(), "settings.ini"));
     when(pinVolService.getPinVolTablesIniFile()).thenReturn(new File(tempDir.toFile(), "tables.ini"));
+    when(pinVolService.getPinVolExtrasIniFile()).thenReturn(new File(tempDir.toFile(), "extras.ini"));
 
     String json = systemBackupService.create();
 
@@ -105,6 +106,7 @@ public class SystemBackupServiceTest {
     when(pinVolService.getPinVolVolIniFile()).thenReturn(new File(tempDir.toFile(), "nonexistent.ini"));
     when(pinVolService.getPinVolSettingsIniFile()).thenReturn(new File(tempDir.toFile(), "settings.ini"));
     when(pinVolService.getPinVolTablesIniFile()).thenReturn(new File(tempDir.toFile(), "tables.ini"));
+    when(pinVolService.getPinVolExtrasIniFile()).thenReturn(new File(tempDir.toFile(), "extras.ini"));
 
     String json = systemBackupService.create();
 

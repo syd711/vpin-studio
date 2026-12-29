@@ -100,11 +100,11 @@ public record VpxPluginFolders(@Nullable File pinMamePath,
   }
 
   /**
-   * VPX 10.9 enables its core plugins unless {@code Enable = 0}, DOF and the backglass plugins that are not part of VPX always
+   * VPX 10.9 enables its core plugins unless {@code Enable = 0}, DOF and the plugins that are not part of VPX always
    * need {@code Enable = 1}, older versions need it for all plugins.
    */
   public static boolean isPluginEnabled(@NonNull Map<String, Map<String, String>> values, @NonNull String pluginId, @Nullable String vpxVersion) {
-    boolean byDefault = !"DOF".equalsIgnoreCase(pluginId) && !VpxPlugins.isExternalBackglassPlugin(pluginId) && EmulatorVersion.isVpx109CommandLine(vpxVersion);
+    boolean byDefault = !"DOF".equalsIgnoreCase(pluginId) && !VpxPlugins.isExternalPlugin(pluginId) && EmulatorVersion.isVpx109CommandLine(vpxVersion);
     return isPluginEnabled(values, pluginId, byDefault);
   }
 

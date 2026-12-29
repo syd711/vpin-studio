@@ -29,6 +29,7 @@ import org.springframework.stereotype.Service;
 import java.io.File;
 import java.io.IOException;
 import java.lang.invoke.MethodHandles;
+import java.nio.file.Files;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -36,7 +37,9 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -151,6 +154,20 @@ public class AltColorService implements InitializingBean {
   }
 
   /**
+   * Whether the .cROMc file the Serum plugin of VPX 10.9 loads for the game, the first one with the name of the alias or
+   * the ROM, has a Serum v1 colorization.
+   */
+  public boolean isSerumV1(@NonNull Game game) {
+    String fileName = getRomName(game) + "." + UploaderAnalysis.CROMC_SUFFIX;
+    return getAltColorFolders(game).stream()
+        .map(folder -> folder.listFiles(file -> file.isFile() && fileName.equalsIgnoreCase(file.getName())))
+        .filter(files -> files != null && files.length > 0)
+        .findFirst()
+        .map(files -> CROMcFile.readSerumVersion(files[0]) == CROMcFile.SERUM_V1)
+        .orElse(false);
+  }
+
+  /**
    * The folder to write a file of the given type to. The legacy layout has one folder for all types. It can differ from the
    * folder of the existing colorization, see {@link FolderLookupService#getSerumInstallFolder(Game, String)}.
    */
@@ -186,16 +203,36 @@ public class AltColorService implements InitializingBean {
    * distributed by type, since the target may keep the Serum and the VNI files apart while the source does not.
    */
   public void copyAltColor(@NonNull Game original, @NonNull Game target) {
+    // the VNI plugin does not read .pac files, one that is not used next to another colorization is only kept as backup
+    boolean vniPlugin = folderLookupService.isVniPluginUsed(target);
+    boolean convertPac = vniPlugin && getAltColorType(original) == AltColorTypes.pac;
     for (File source : getAltColorFolders(original)) {
-      copyAltColorFiles(source, target, false);
-      copyAltColorFiles(new File(source, "backups"), target, true);
+      copyAltColorFiles(source, target, false, vniPlugin, convertPac);
+      copyAltColorFiles(new File(source, "backups"), target, true, false, false);
     }
   }
 
-  private void copyAltColorFiles(@NonNull File source, @NonNull Game target, boolean backups) {
+  private void copyAltColorFiles(@NonNull File source, @NonNull Game target, boolean backups, boolean vniPlugin, boolean convertPac) {
     File[] files = source.listFiles(File::isFile);
     if (files == null) {
       return;
+    }
+
+    File pacFile = null;
+    if (vniPlugin) {
+      File[] pacFiles = Arrays.stream(files).filter(f -> hasSuffix(f, UploaderAnalysis.PAC_SUFFIX)).toArray(File[]::new);
+      boolean unpacked = Arrays.stream(files).anyMatch(f -> hasSuffix(f, UploaderAnalysis.PAL_SUFFIX));
+      pacFile = convertPac && !unpacked && pacFiles.length > 0 ? getLatest(pacFiles) : null;
+    }
+    if (pacFile != null) {
+      try {
+        installPacFile(target, pacFile, true);
+      }
+      catch (IOException e) {
+        LOG.error("Failed to convert \"{}\", it is copied as it is: {}", pacFile.getAbsolutePath(), e.getMessage());
+        pacFile = null;
+        vniPlugin = false;
+      }
     }
 
     for (File file : files) {
@@ -206,6 +243,15 @@ public class AltColorService implements InitializingBean {
 
       File targetFile = new File(backups ? new File(folder, "backups") : folder, file.getName());
       if (targetFile.getAbsoluteFile().equals(file.getAbsoluteFile())) {
+        continue;
+      }
+
+      if (file.equals(pacFile) || (pacFile != null && hasSuffix(file, UploaderAnalysis.VNI_SUFFIX))) {
+        // a .vni file without a .pal file is not used, it must not replace the converted one
+        continue;
+      }
+      if (vniPlugin && hasSuffix(file, UploaderAnalysis.PAC_SUFFIX)) {
+        copyToBackups(file, folder);
         continue;
       }
 
@@ -255,7 +301,8 @@ public class AltColorService implements InitializingBean {
         altColor.setModificationDate(OffsetDateTime.ofInstant(Instant.ofEpochMilli(crzFile.get().lastModified()), ZoneId.systemDefault()));
         type = AltColorTypes.serum;
       }
-      else if (pacFile.isPresent()) {
+      // the VNI plugin reads the .pal file next to a .pac file, DmdDevice prefers the .pac file
+      else if (pacFile.isPresent() && !(palFile.isPresent() && folderLookupService.isVniPluginUsed(game))) {
         altColor.setModificationDate(OffsetDateTime.ofInstant(Instant.ofEpochMilli(pacFile.get().lastModified()), ZoneId.systemDefault()));
         type = AltColorTypes.pac;
       }
@@ -283,7 +330,98 @@ public class AltColorService implements InitializingBean {
     return altColor;
   }
 
-  public void installAltColorFromArchive(@NonNull UploaderAnalysis analysis, Game game, File out) {
+  /**
+   * Unpacks the .pac file of a table that is colorized by the VNI plugin of VPX 10.9, which only reads the .pal and .vni
+   * files. The files are written to the folder next to the table, a .pac file of the table is moved to the backups. A
+   * .pac file in a shared folder is kept, other tables or VPinMAME may use it.
+   *
+   * @throws IOException with a localized message if there is nothing to convert or the file can not be decoded
+   */
+  public void convertPacFile(@NonNull Game game) throws IOException {
+    if (!folderLookupService.isVniPluginUsed(game)) {
+      throw new IOException(ServerMessages.msg("altcolor.error.pac_plugin_disabled"));
+    }
+    File pacFile = getAltColorFolders(game).stream()
+        .map(folder -> folder.listFiles(file -> file.isFile() && hasSuffix(file, UploaderAnalysis.PAC_SUFFIX)))
+        .filter(files -> files != null && files.length > 0)
+        .findFirst()
+        .map(AltColorService::getLatest)
+        .orElseThrow(() -> new IOException(ServerMessages.msg("altcolor.error.pac_missing")));
+    installPacFile(game, pacFile, false);
+    gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.ALT_COLOR, null);
+  }
+
+  /**
+   * DmdDevice uses the latest file if there are several ones.
+   */
+  @NonNull
+  public static File getLatest(@NonNull File... files) {
+    return Arrays.stream(files).max(Comparator.comparingLong(File::lastModified)).orElseThrow();
+  }
+
+  /**
+   * Installs the .pal and .vni file of a .pac file, replacing the existing colorization of the table.
+   *
+   * @param keepOriginal true to copy the .pac file into the backups of the table
+   */
+  public void installPacFile(@NonNull Game game, @NonNull File pacFile, boolean keepOriginal) throws IOException {
+    // nothing is replaced if the file can not be decoded
+    PacFile content = PacFile.read(pacFile);
+    File folder = getInstallFolder(game, UploaderAnalysis.PAC_SUFFIX);
+    if (folder == null) {
+      throw new IOException(ServerMessages.msg("altcolor.error.pac_plugin_disabled"));
+    }
+
+    File palFile = new File(folder, "pin2dmd." + UploaderAnalysis.PAL_SUFFIX);
+    File vniFile = new File(folder, "pin2dmd." + UploaderAnalysis.VNI_SUFFIX);
+    boolean shared = game.getGameFolder() == null || !de.mephisto.vpin.restclient.util.FileUtils.isStrictlyBelow(game.getGameFolder(), folder);
+    if (!shared || keepOriginal) {
+      backupCounterpartFolder(game, UploaderAnalysis.PAC_SUFFIX);
+      backupFolder(folder, UploaderAnalysis.PAC_SUFFIX);
+    }
+    else if (vniFile.isFile()) {
+      copyToBackups(vniFile, folder);
+    }
+    if (keepOriginal) {
+      copyToBackups(pacFile, folder);
+    }
+
+    Files.createDirectories(folder.toPath());
+    if (content.vni() != null) {
+      Files.write(vniFile.toPath(), content.vni());
+    }
+    else {
+      // it would not belong to the new palettes
+      Files.deleteIfExists(vniFile.toPath());
+    }
+    Files.write(palFile.toPath(), content.pal());
+    LOG.info("Converted \"{}\" to \"{}\"{}", pacFile.getAbsolutePath(), palFile.getAbsolutePath(), content.vni() != null ? " and " + vniFile.getName() : "");
+  }
+
+  private static void copyToBackups(@NonNull File file, @NonNull File folder) {
+    DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd-HH-mm-ss");
+    OffsetDateTime time = OffsetDateTime.now();
+    File backup;
+    do {
+      backup = new File(folder, "backups/pin2dmd[" + time.format(formatter) + "]." + FilenameUtils.getExtension(file.getName()).toLowerCase(Locale.ROOT));
+      time = time.plusSeconds(1);
+    }
+    while (backup.exists());
+
+    try {
+      FileUtils.copyFile(file, backup);
+      LOG.info("Copied \"{}\" to \"{}\"", file.getAbsolutePath(), backup.getAbsolutePath());
+    }
+    catch (IOException e) {
+      LOG.error("Failed to copy \"{}\" to the backups: {}", file.getAbsolutePath(), e.getMessage(), e);
+    }
+  }
+
+  /**
+   * @return the error message, null if the colorization has been installed
+   */
+  @Nullable
+  public String installAltColorFromArchive(@NonNull UploaderAnalysis analysis, Game game, File out) {
     boolean serum = containsAltColorFile(analysis, AssetType.CRZ) || containsAltColorFile(analysis, AssetType.CROMC);
     boolean vni = containsAltColorFile(analysis, AssetType.PAC) || containsAltColorFile(analysis, AssetType.PAL) || containsAltColorFile(analysis, AssetType.VNI);
     if (serum != vni) {
@@ -291,6 +429,17 @@ public class AltColorService implements InitializingBean {
     }
 
     installAltColorFromArchive(analysis, game, out, AssetType.PAC, "pin2dmd.pac");
+    String error = null;
+    if (containsAltColorFile(analysis, AssetType.PAC) && !containsAltColorFile(analysis, AssetType.PAL)
+        && folderLookupService.isVniPluginUsed(game)) {
+      try {
+        convertPacFile(game);
+      }
+      catch (IOException e) {
+        LOG.error("Failed to convert the .pac file of \"{}\": {}", out.getAbsolutePath(), e.getMessage(), e);
+        error = e.getMessage();
+      }
+    }
     installAltColorFromArchive(analysis, game, out, AssetType.PAL, "pin2dmd.pal");
     installAltColorFromArchive(analysis, game, out, AssetType.VNI, "pin2dmd.vni");
 
@@ -306,6 +455,7 @@ public class AltColorService implements InitializingBean {
     }
 
     setAltColorEnabled(game, true);
+    return error;
   }
 
   private void installAltColorFromArchive(@NonNull UploaderAnalysis analysis, @NonNull Game game, @NonNull File out, @NonNull AssetType assetType, @NonNull String fileName) {
@@ -337,7 +487,12 @@ public class AltColorService implements InitializingBean {
           altColorName = dofLinxService.getGameNameForAltColor(game);
         }
 
-        installAltColorFromFile(game, name, out, altColorName + ".pac");
+        if (UploaderAnalysis.PAC_SUFFIX.equalsIgnoreCase(FilenameUtils.getExtension(name)) && folderLookupService.isVniPluginUsed(game)) {
+          installPacFile(game, out, true);
+        }
+        else {
+          installAltColorFromFile(game, name, out, altColorName + ".pac");
+        }
         installAltColorFromFile(game, name, out, altColorName + ".vni");
         installAltColorFromFile(game, name, out, altColorName + ".pal");
         if (game.isZenGame()) {
@@ -453,6 +608,10 @@ public class AltColorService implements InitializingBean {
 
     try {
       String suffix = FilenameUtils.getExtension(filename);
+      if (UploaderAnalysis.PAC_SUFFIX.equalsIgnoreCase(suffix) && folderLookupService.isVniPluginUsed(game)) {
+        installPacFile(game, backupFile, false);
+        return true;
+      }
       File folder = getInstallFolder(game, suffix);
       backupCounterpartFolder(game, suffix);
       backupFolder(folder, suffix);

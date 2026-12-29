@@ -21,6 +21,7 @@ import de.mephisto.vpin.restclient.vpx.VpxPlugins;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.games.GameEmulator;
+import de.mephisto.vpin.server.pinvol.PinVolService;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameCachingService;
 import de.mephisto.vpin.server.games.GameService;
@@ -90,6 +91,9 @@ public class VPXResource {
 
   @Autowired
   private BackglassPluginInstaller backglassPluginInstaller;
+
+  @Autowired
+  private PinVolService pinVolService;
 
   @Autowired
   private VpxPluginSettingsService vpxPluginSettingsService;
@@ -219,6 +223,9 @@ public class VPXResource {
                                      @PathVariable("enabled") boolean enabled) {
     try {
       vpxPluginsService.setPluginEnabled(getVpxEmulator(emulatorId), pluginId, enabled);
+      if (!enabled) {
+        keepPinVolLinkDisabled(pluginId);
+      }
     }
     catch (IOException | RuntimeException e) {
       throw settingsError(e);
@@ -227,7 +234,16 @@ public class VPXResource {
   }
 
   /**
-   * The installed and the latest versions of the backglass plugins that are not part of VPX (B2S Pro, B2SLegacy).
+   * PinVol (Ltek) would enable and install its plugin again with its next start.
+   */
+  private void keepPinVolLinkDisabled(String pluginId) {
+    if (VpxPlugins.PINVOL_LINK.equalsIgnoreCase(pluginId)) {
+      pinVolService.disablePluginRepair(true);
+    }
+  }
+
+  /**
+   * The installed and the latest versions of the plugins that are not part of VPX (B2S Pro, B2SLegacy, PinVolLink).
    */
   @GetMapping("/backglassplugins/{emulatorId}")
   public List<BackglassPluginStatus> getBackglassPlugins(@PathVariable("emulatorId") int emulatorId) {
@@ -254,6 +270,7 @@ public class VPXResource {
     GameEmulator emulator = getVpxEmulator(emulatorId);
     try {
       backglassPluginInstaller.uninstall(emulator, pluginId);
+      keepPinVolLinkDisabled(pluginId);
       return backglassPluginInstaller.getStatus(emulator, pluginId);
     }
     catch (IOException | RuntimeException e) {

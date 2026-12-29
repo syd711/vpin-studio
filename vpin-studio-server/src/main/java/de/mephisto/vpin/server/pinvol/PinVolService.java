@@ -1,15 +1,18 @@
 package de.mephisto.vpin.server.pinvol;
 
 import de.mephisto.vpin.commons.fx.Debouncer;
+import de.mephisto.vpin.commons.utils.AtomicFileWriter;
 import de.mephisto.vpin.commons.utils.NirCmd;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.assets.AssetType;
+import de.mephisto.vpin.restclient.pinvol.PinVolExtendedSettings;
 import de.mephisto.vpin.restclient.pinvol.PinVolPreferences;
 import de.mephisto.vpin.restclient.pinvol.PinVolTableEntry;
 import de.mephisto.vpin.restclient.pinvol.PinVolUpdate;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
 import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.restclient.util.SystemCommandExecutor;
+import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameLifecycleService;
 import de.mephisto.vpin.server.games.GameService;
@@ -35,7 +38,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.DateTimeException;
 import java.time.Instant;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -49,9 +54,15 @@ import java.util.concurrent.Callable;
 public class PinVolService implements InitializingBean {
   private final static Logger LOG = LoggerFactory.getLogger(PinVolService.class);
 
+  static final String PIN_VOL_EXE = "PinVol.exe";
   private static final String PIN_VOL_TABLES_INI = "PinVolTables.ini";
   private static final String PIN_VOL_SETTINGS_INI = "PinVolSettings.ini";
   private static final String PIN_VOL_VOL_INI = "PinVolVol.ini";
+  /** only used by PinVol (Ltek) */
+  private static final String PIN_VOL_EXTRAS_INI = "PinVolExtras.ini";
+  private static final String EXTRAS_SECTION = "Settings";
+  /** PinVol (Ltek) installs and enables its VPX plugin again on every start, unless this is off */
+  private static final String EXTRAS_PLUGIN_REPAIR = "PluginAutoRepair";
 
   /**
    * PinVol only knows the title "Visual Pinball - [&lt;table&gt;]" of the VPX editor, which is not opened anymore when a
@@ -87,6 +98,10 @@ public class PinVolService implements InitializingBean {
   private String preferencesState = null;
   private boolean restartPending = false;
   private volatile File cachedPinVolExe = null;
+  private volatile ExtendedCheck cachedExtendedCheck = null;
+
+  private record ExtendedCheck(File exe, long lastModified, long length, boolean extended) {
+  }
 
   public boolean isRunning() {
     return systemService.isProcessRunning("PinVol");
@@ -104,13 +119,50 @@ public class PinVolService implements InitializingBean {
   }
 
   /**
-   * PinVol saves its changes with a delay of 5 seconds, so it is closed regularly first.
+   * PinVol saves its changes with a delay of 5 seconds, so it is closed regularly first. PinVol (Ltek) has a message for
+   * this, because its window can not be closed while it is in the tray.
    */
   private boolean stopPinVol() {
+    if (isExtendedRunning() && sendMessage("quit") && waitForExit()) {
+      return true;
+    }
     if (isRunning() && systemService.closeProcess("PinVol.exe", CLOSE_TIMEOUT_MS)) {
       return true;
     }
     return systemService.killProcesses("PinVol");
+  }
+
+  private boolean waitForExit() {
+    try {
+      long deadline = System.currentTimeMillis() + CLOSE_TIMEOUT_MS;
+      while (isRunning()) {
+        if (System.currentTimeMillis() >= deadline) {
+          return false;
+        }
+        Thread.sleep(100);
+      }
+      return true;
+    }
+    catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      return false;
+    }
+  }
+
+  /**
+   * Runs an action that only writes the table volumes. PinVol (Ltek) reads them again without a restart and keeps the
+   * changes of others when it saves its own ones.
+   */
+  private void writeTableFile(@NonNull Callable<?> action) throws Exception {
+    if (!isExtendedRunning()) {
+      writeFiles(action);
+      return;
+    }
+    action.call();
+    if (!sendMessage("reload") && stopPinVol()) {
+      restartPending = true;
+      debouncer.debounce("pinVolRestart", this::restartAfterWrite, RESTART_DELAY_MS);
+    }
   }
 
   /**
@@ -150,6 +202,9 @@ public class PinVolService implements InitializingBean {
       File pinVolExe = getPinVolExe();
       if (pinVolExe.exists()) {
         addVpxProgram();
+        if (!isRunning()) {
+          disablePluginRepair(false);
+        }
         String pinVolDir = pinVolExe.getParentFile().getAbsolutePath();
         // launch PinVol directly minimized: going through an intermediate batch file opened an extra
         // (non-minimized) console window and PinVol did not reliably receive the minimized show state
@@ -194,6 +249,205 @@ public class PinVolService implements InitializingBean {
         LOG.error("Failed to add the VPX 10.9 window title to {}: {}", settingsIni.getAbsolutePath(), e.getMessage(), e);
       }
     }
+  }
+
+  //------------------------------------------- PinVol (Ltek) ---------------------------------------------------------
+
+  /**
+   * @return true if the used PinVol.exe is PinVol (Ltek), https://github.com/Ltek/PinVol
+   */
+  public boolean isExtended() {
+    File exe = getPinVolExe();
+    ExtendedCheck check = cachedExtendedCheck;
+    if (check == null || !check.exe().equals(exe) || check.lastModified() != exe.lastModified() || check.length() != exe.length()) {
+      check = new ExtendedCheck(exe, exe.lastModified(), exe.length(), isExtended(exe));
+      cachedExtendedCheck = check;
+    }
+    return check.extended();
+  }
+
+  /**
+   * The name is part of the version information of the executable.
+   */
+  static boolean isExtended(@NonNull File exe) {
+    if (!exe.isFile()) {
+      return false;
+    }
+    try {
+      String content = new String(Files.readAllBytes(exe.toPath()), StandardCharsets.ISO_8859_1);
+      return content.contains(new String("PinVol (Ltek)".getBytes(StandardCharsets.UTF_16LE), StandardCharsets.ISO_8859_1));
+    }
+    catch (IOException e) {
+      LOG.warn("Failed to read {}: {}", exe.getAbsolutePath(), e.getMessage());
+      return false;
+    }
+  }
+
+  /**
+   * @return true if PinVol (Ltek) is used by the Studio and is running, and not another PinVol.exe
+   */
+  public boolean isExtendedRunning() {
+    return isExtended() && isExeRunning(getPinVolExe());
+  }
+
+  /** package visible for tests */
+  boolean isExeRunning(@NonNull File exe) {
+    String path = exe.toPath().toAbsolutePath().normalize().toString();
+    return ProcessHandle.allProcesses().anyMatch(p -> p.info().command().map(path::equalsIgnoreCase).orElse(false));
+  }
+
+  /**
+   * Only PinVol (Ltek) processes the messages, see {@link #isExtendedRunning()}.
+   *
+   * @return false if PinVol does not listen
+   */
+  boolean sendMessage(@NonNull String message) {
+    return OSUtil.isWindows() && PinVolMailslot.send(PinVolMailslot.PINVOL, message);
+  }
+
+  @NonNull
+  public PinVolExtendedSettings getExtendedSettings() {
+    PinVolExtendedSettings settings = new PinVolExtendedSettings();
+    Map<String, String> values = readExtras();
+    try {
+      settings.setFadeMs(limitFade(Integer.parseInt(values.getOrDefault("fadems", String.valueOf(settings.getFadeMs())))));
+    }
+    catch (NumberFormatException e) {
+      LOG.warn("Invalid fade time in {}: {}", PIN_VOL_EXTRAS_INI, e.getMessage());
+    }
+    settings.setNightSchedule(Boolean.parseBoolean(values.get("nightschedule")));
+    settings.setNightFrom(values.getOrDefault("nightfrom", settings.getNightFrom()));
+    settings.setNightTo(values.getOrDefault("nightto", settings.getNightTo()));
+    settings.setMeasureNewTables(Boolean.parseBoolean(values.get("measurenewtables")));
+    return settings;
+  }
+
+  /**
+   * @throws IllegalArgumentException if a time is invalid
+   */
+  public void saveExtendedSettings(@NonNull PinVolExtendedSettings settings) throws Exception {
+    if (!isExtended()) {
+      throw new IllegalStateException("PinVol (Ltek) is not installed.");
+    }
+    Map<String, String> values = new LinkedHashMap<>();
+    values.put("FadeMs", String.valueOf(limitFade(settings.getFadeMs())));
+    values.put("NightSchedule", settings.isNightSchedule() ? "True" : "False");
+    values.put("NightFrom", checkTime(settings.getNightFrom()));
+    values.put("NightTo", checkTime(settings.getNightTo()));
+    values.put("MeasureNewTables", settings.isMeasureNewTables() ? "True" : "False");
+    synchronized (lock) {
+      writeFiles(() -> writeExtras(values));
+    }
+  }
+
+  private static int limitFade(int fadeMs) {
+    return Math.clamp(fadeMs, 0, PinVolExtendedSettings.MAX_FADE_MS);
+  }
+
+  @NonNull
+  private static String checkTime(@Nullable String time) {
+    try {
+      return LocalTime.parse(String.valueOf(time)).format(DateTimeFormatter.ofPattern("HH:mm"));
+    }
+    catch (DateTimeException e) {
+      throw new IllegalArgumentException("Invalid time \"" + time + "\", expected HH:mm.");
+    }
+  }
+
+  /**
+   * PinVol (Ltek) installs its VPX plugin again if it is missing and enables it if it is disabled. The Studio manages the
+   * plugin, so this is switched off.
+   *
+   * @param force false to keep the setting if it has been set in PinVol, true if the plugin has been disabled in the Studio
+   */
+  public void disablePluginRepair(boolean force) {
+    synchronized (lock) {
+      try {
+        String value = isExtended() ? readExtras().get(EXTRAS_PLUGIN_REPAIR.toLowerCase()) : "false";
+        if ("false".equalsIgnoreCase(value) || (value != null && !force)) {
+          return;
+        }
+        writeFiles(() -> writeExtras(Map.of(EXTRAS_PLUGIN_REPAIR, "False")));
+        LOG.info("Switched off the automatic installation of the PinVolLink plugin by PinVol.");
+      }
+      catch (Exception e) {
+        LOG.error("Failed to switch off the plugin repair of PinVol: {}", e.getMessage(), e);
+      }
+    }
+  }
+
+  @NonNull
+  private Map<String, String> readExtras() {
+    File file = getPinVolExtrasIniFile();
+    try {
+      return file.isFile() ? VpxIni.readValues(file).getOrDefault(EXTRAS_SECTION.toLowerCase(), Map.of()) : Map.of();
+    }
+    catch (IOException e) {
+      LOG.error("Failed to read {}: {}", file.getAbsolutePath(), e.getMessage(), e);
+      return Map.of();
+    }
+  }
+
+  private boolean writeExtras(@NonNull Map<String, String> values) throws IOException {
+    File file = getPinVolExtrasIniFile();
+    if (!file.exists()) {
+      Files.writeString(file.toPath(), "[" + EXTRAS_SECTION + "]\r\n", StandardCharsets.UTF_8);
+    }
+    return VpxIni.setValues(file, EXTRAS_SECTION, values);
+  }
+
+  /**
+   * Copies PinVol (Ltek) into the target folder and uses it from now on. The volumes and settings of the current PinVol are
+   * taken over if it is another folder.
+   *
+   * @param source the files to copy
+   */
+  void installExtended(@NonNull File source, @NonNull File target) throws IOException {
+    synchronized (lock) {
+      boolean start = isRunning() || restartPending || preferencesService.getPreferences().getPinVolAutoStartEnabled();
+      restartPending = false;
+      if (isRunning() && !stopPinVol()) {
+        throw new IllegalStateException("PinVol is running and could not be stopped. Close it first.");
+      }
+      try {
+        Files.createDirectories(target.toPath());
+        File current = getPinVolFolder();
+        if (!target.getCanonicalFile().equals(current.getCanonicalFile())) {
+          for (String name : List.of(PIN_VOL_TABLES_INI, PIN_VOL_VOL_INI, PIN_VOL_SETTINGS_INI)) {
+            File ini = new File(current, name);
+            File copy = new File(target, name);
+            if (ini.isFile()) {
+              if (copy.isFile()) {
+                FileUtils.copyFile(copy, new File(target, name + ".bak"));
+              }
+              FileUtils.copyFile(ini, copy);
+            }
+          }
+        }
+        // the executable is the last one and is replaced in one step
+        FileUtils.copyDirectory(source, target, f -> !PIN_VOL_EXE.equalsIgnoreCase(f.getName()));
+        AtomicFileWriter.write(new File(target, PIN_VOL_EXE), Files.readAllBytes(new File(source, PIN_VOL_EXE).toPath()));
+        savePinVolFolder(target);
+        disablePluginRepair(false);
+      }
+      finally {
+        // also the previous version if this failed
+        if (start) {
+          startPinVol();
+        }
+      }
+    }
+  }
+
+  private void savePinVolFolder(@NonNull File folder) throws IOException {
+    try {
+      preferencesService.savePreference(PreferenceNames.PINVOL_FOLDER, folder.getAbsolutePath(), false);
+    }
+    catch (Exception e) {
+      throw new IOException("Failed to save the PinVol folder: " + e.getMessage(), e);
+    }
+    cachedPinVolExe = null;
+    preferences = null;
   }
 
   private void setInitialMute() {
@@ -322,8 +576,20 @@ public class PinVolService implements InitializingBean {
     }
   }
 
+  @NonNull
+  public File getPinVolFolder() {
+    return getPinVolExe().getParentFile();
+  }
+
   public File getPinVolTablesIniFile() {
-    return new File(getPinVolExe().getParentFile(), PIN_VOL_TABLES_INI);
+    return new File(getPinVolFolder(), PIN_VOL_TABLES_INI);
+  }
+
+  /**
+   * The additional settings of PinVol (Ltek), may not exist.
+   */
+  public File getPinVolExtrasIniFile() {
+    return new File(getPinVolFolder(), PIN_VOL_EXTRAS_INI);
   }
 
   public File getPinVolSettingsIniFile() {
@@ -344,8 +610,8 @@ public class PinVolService implements InitializingBean {
   private File resolvePinVolExe() {
     String installFolderPreferences = (String) preferencesService.getPreferenceValue(PreferenceNames.PINVOL_FOLDER);
     return StringUtils.isEmpty(installFolderPreferences) ?
-        new File(SystemService.RESOURCES, "PinVol.exe") :
-        new File(installFolderPreferences, "PinVol.exe");
+        new File(SystemService.RESOURCES, PIN_VOL_EXE) :
+        new File(installFolderPreferences, PIN_VOL_EXE);
   }
 
   public PinVolPreferences save(@NonNull PinVolUpdate update) throws Exception {
@@ -366,7 +632,7 @@ public class PinVolService implements InitializingBean {
     }
 
     synchronized (lock) {
-      writeFiles(() -> {
+      writeTableFile(() -> {
         PinVolPreferences current = readPreferences();
         if (update.getSystemVolume() != null) {
           applyValues(current, PinVolPreferences.SYSTEM, update.getSystemVolume());
@@ -392,7 +658,7 @@ public class PinVolService implements InitializingBean {
         return;
       }
       try {
-        writeFiles(() -> {
+        writeTableFile(() -> {
           PinVolPreferences current = readPreferences();
           current.getTableEntries().removeIf(e -> key.equals(e.getName()));
           writeTables(current);
@@ -420,7 +686,7 @@ public class PinVolService implements InitializingBean {
         return;
       }
       try {
-        writeFiles(() -> {
+        writeTableFile(() -> {
           PinVolPreferences current = readPreferences();
           PinVolTableEntry entry = current.getTableEntry(oldKey);
           if (entry != null) {
@@ -443,12 +709,13 @@ public class PinVolService implements InitializingBean {
   /**
    * Restores the content of the PinVol files from a backup, empty values are skipped.
    */
-  public void restoreFiles(@Nullable String volIni, @Nullable String settingsIni, @Nullable String tablesIni) throws Exception {
+  public void restoreFiles(@Nullable String volIni, @Nullable String settingsIni, @Nullable String tablesIni, @Nullable String extrasIni) throws Exception {
     synchronized (lock) {
       writeFiles(() -> {
         writeFile(getPinVolVolIniFile(), volIni);
         writeFile(getPinVolSettingsIniFile(), settingsIni);
         writeFile(getPinVolTablesIniFile(), tablesIni);
+        writeFile(getPinVolExtrasIniFile(), extrasIni);
         return null;
       });
     }

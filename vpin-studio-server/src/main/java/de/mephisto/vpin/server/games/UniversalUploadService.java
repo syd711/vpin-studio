@@ -511,7 +511,10 @@ public class UniversalUploadService {
 
           String suffix = FilenameUtils.getExtension(tempFile.getName());
           if (PackageUtil.isSupportedArchive(suffix)) {
-            altColorService.installAltColorFromArchive(analysis, game, tempFile);
+            String error = altColorService.installAltColorFromArchive(analysis, game, tempFile);
+            if (error != null) {
+              uploadDescriptor.setError(error);
+            }
             gameLifecycleService.notifyGameAssetsChanged(game.getId(), assetType, updatedAssetName);
             break;
           }
@@ -909,7 +912,11 @@ public class UniversalUploadService {
       return targets;
     }
     File pupVideosFolder = pupPacksService.getPupVideosFolder(emulator);
-    targets.setPupPackFolder(toPath(pupVideosFolder != null ? pupVideosFolder : getTablePupVideosFolder(game)));
+    File tablePupVideosFolder = getTablePupVideosFolder(game);
+    // the pack is installed into both folders, VPX reads the one next to the table
+    targets.setPupPackFolder(pupVideosFolder != null && tablePupVideosFolder != null
+        ? toPath(tablePupVideosFolder) + ", " + toPath(pupVideosFolder)
+        : toPath(pupVideosFolder != null ? pupVideosFolder : tablePupVideosFolder));
     if (game.isVpxGame()) {
       targets.setAltSoundFolder(toPath(altSoundService.getAltSoundInstallFolder(game)));
       targets.setSerumFolder(toPath(altColorService.getInstallFolder(game, UploaderAnalysis.SERUM_SUFFIX)));
@@ -1440,21 +1447,26 @@ public class UniversalUploadService {
    * folder of the PinUP system only when {@code [Plugin.PUP] PUPFolder} points to it. An uploaded or restored PUP pack is
    * installed into the PinUP system (PinUP Popper still uses it there) and also copied next to a table that has its own
    * folder on VPX 10.9 if that setting is empty, like the move does. VPX 10.8.1 reads this folder too, it is only used if
-   * there is no shared folder (Standalone mode).
+   * there is no shared folder (Standalone mode). A table that already has a pupvideos folder always gets the pack there: it
+   * wins over the PUPFolder, so VPX would keep on playing the old pack.
    *
    * @return the pupvideos folder next to the table, null if the pack is not copied there
    */
   @Nullable
   File getTablePupVideosFolder(@NonNull Game game) {
     GameEmulator emulator = game.getEmulator();
-    boolean supported = isVpx109(emulator)
-        || (emulator != null && emulator.isVpxEmulator() && emulator.isPerTableFileStructureSupported() && pupPacksService.getPupVideosFolder(emulator) == null);
-    if (!supported || game.getGameFile() == null
-        || !FolderLookupService.isOwnTableFolder(game.getGameFile().getParentFile(), emulator.getGamesFolder())
-        || vpxSettingsService.getPluginFolders(emulator).pupFolder() != null) {
+    boolean vpx109 = isVpx109(emulator);
+    if (emulator == null || game.getGameFile() == null
+        || !(vpx109 || (emulator.isVpxEmulator() && emulator.isPerTableFileStructureSupported()))
+        || !FolderLookupService.isOwnTableFolder(game.getGameFile().getParentFile(), emulator.getGamesFolder())) {
       return null;
     }
-    return new File(game.getGameFile().getParentFile(), "pupvideos");
+    File tablePupVideosFolder = new File(game.getGameFile().getParentFile(), "pupvideos");
+    if (tablePupVideosFolder.isDirectory()) {
+      return tablePupVideosFolder;
+    }
+    boolean supported = vpx109 || pupPacksService.getPupVideosFolder(emulator) == null;
+    return supported && vpxSettingsService.getPluginFolders(emulator).pupFolder() == null ? tablePupVideosFolder : null;
   }
 
   private static boolean isVpx109(@Nullable GameEmulator emulator) {

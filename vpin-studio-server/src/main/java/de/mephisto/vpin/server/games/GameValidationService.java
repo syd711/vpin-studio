@@ -678,6 +678,7 @@ public class GameValidationService implements InitializingBean, PreferenceChange
             }
             case cROMc: {
                 validateSerumFile(game, altColor, UploaderAnalysis.CROMC_SUFFIX, result);
+                validateSerumV1(game, result);
                 if (!legacyVPinMame) {
                     validateColorizationPlugin(game, "Serum", UploaderAnalysis.CROMC_SUFFIX, result);
                 }
@@ -760,6 +761,21 @@ public class GameValidationService implements InitializingBean, PreferenceChange
     }
 
     /**
+     * The Serum plugin of VPX 10.9 does not play Serum v1 colorizations, also if they are in a .cROMc file (libserum
+     * "Serum v1 colorizations are not supported").
+     */
+    private void validateSerumV1(Game game, List<ValidationState> result) {
+        if (!isValidationEnabled(game, CODE_ALT_COLOR_SERUM_V1_UNSUPPORTED)) {
+            return;
+        }
+        if (!isVpx109PinMamePluginUsed(game) || !isPluginEnabled(game, game.getEmulator(), "Serum") || !altColorService.isSerumV1(game)) {
+            return;
+        }
+        String name = !StringUtils.isEmpty(game.getRomAlias()) ? game.getRomAlias() : game.getRom();
+        result.add(ValidationStateFactory.create(CODE_ALT_COLOR_SERUM_V1_UNSUPPORTED, StringUtils.defaultString(name) + "." + UploaderAnalysis.CROMC_SUFFIX));
+    }
+
+    /**
      * Whether the Serum or VNI plugin of VPX 10.9 is enabled and finds the colorization: next to the table or in the folder
      * set for the plugin, in a subfolder with the name of the alias or the ROM (vpinball serum.cpp, vni.cpp GetColorization).
      */
@@ -772,11 +788,11 @@ public class GameValidationService implements InitializingBean, PreferenceChange
             return;
         }
 
-        File folder = altColorService.getAltColorFolders(game).stream().filter(f -> {
+        List<File> folders = altColorService.getAltColorFolders(game).stream().filter(f -> {
             String[] names = f.list();
             return names != null && Arrays.stream(names).anyMatch(n -> suffix.equalsIgnoreCase(FilenameUtils.getExtension(n)));
-        }).findFirst().orElse(null);
-        if (folder == null) {
+        }).toList();
+        if (folders.isEmpty()) {
             return;
         }
 
@@ -791,7 +807,10 @@ public class GameValidationService implements InitializingBean, PreferenceChange
         if (pluginFolder != null) {
             roots.add(pluginFolder);
         }
-        if (roots.stream().noneMatch(root -> FileUtils.isStrictlyBelow(root, folder))) {
+        // the folder of the other plugin may have such files too, they do not matter if this plugin finds its own
+        File folder = folders.stream().filter(f -> roots.stream().anyMatch(root -> FileUtils.isStrictlyBelow(root, f))).findFirst().orElse(null);
+        if (folder == null) {
+            folder = folders.get(0);
             result.add(ValidationStateFactory.create(CODE_ALT_COLOR_VPX109_UNUSED, AltColorIssue.SHARED_FOLDER.name(), folder.getParentFile().getAbsolutePath()));
             return;
         }
@@ -879,7 +898,8 @@ public class GameValidationService implements InitializingBean, PreferenceChange
         if (game.getAltColorType() != null) {
             boolean unusedPac = AltColorTypes.pac.equals(game.getAltColorType()) && unsupportedEnabled && isVpx109PinMamePluginUsed(game);
             if (unusedPac || validateAltColor(game).stream()
-                    .anyMatch(s -> s.getCode() == CODE_ALT_COLOR_VPX109_UNUSED || s.getCode() == CODE_ALT_COLOR_SERUM_CROMC_REQUIRED)) {
+                    .anyMatch(s -> s.getCode() == CODE_ALT_COLOR_VPX109_UNUSED || s.getCode() == CODE_ALT_COLOR_SERUM_CROMC_REQUIRED
+                            || s.getCode() == CODE_ALT_COLOR_SERUM_V1_UNSUPPORTED)) {
                 result.add(AssetType.ALT_COLOR);
             }
         }

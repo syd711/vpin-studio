@@ -169,6 +169,60 @@
                         <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
                      </padding>
                   </VBox>
+                  <VBox fx:id="extendedCard" spacing="6.0" styleClass="sm-tile">
+                     <children>
+                        <HBox alignment="CENTER_LEFT" spacing="8.0">
+                           <children>
+                              <Label styleClass="preference-subtitle" text="%pref.pinvol.extended.title" />
+                              <Label styleClass="sm-pill, sm-pill-warn" text="%common.experimental" />
+                           </children>
+                        </HBox>
+                        <Label styleClass="preference-description" text="%pref.pinvol.extended.description" wrapText="true" />
+                        <Label styleClass="preference-description" text="%pref.pinvol.extended.install_hint" wrapText="true" />
+                        <Hyperlink styleClass="sm-link" onAction="#onExtendedLink" text="https://github.com/Ltek/PinVol" />
+                        <HBox alignment="CENTER_LEFT" spacing="12.0">
+                           <children>
+                              <Button fx:id="extendedInstallBtn" mnemonicParsing="false" onAction="#onExtendedInstall" styleClass="sm-button" text="%components.vpx.plugins.backglass_plugin.install">
+                                 <graphic>
+                                    <FontIcon styleClass="c-icon-white" iconLiteral="mdi2d-download" iconSize="18" />
+                                 </graphic>
+                              </Button>
+                              <Label fx:id="extendedVersionLabel" styleClass="sm-hint" wrapText="true" />
+                           </children>
+                           <VBox.margin>
+                              <Insets top="6.0" />
+                           </VBox.margin>
+                        </HBox>
+                        <VBox fx:id="extendedSettingsPane" spacing="6.0">
+                           <children>
+                              <HBox alignment="CENTER_LEFT" spacing="6.0">
+                                 <children>
+                                    <Label styleClass="sm-text" minWidth="220.0" text="%pref.pinvol.extended.fade" />
+                                    <Spinner fx:id="fadeSpinner" editable="true" prefWidth="100.0" />
+                                    <Label styleClass="sm-hint" text="%pref.pinvol.extended.fade_hint" />
+                                 </children>
+                              </HBox>
+                              <HBox alignment="CENTER_LEFT" spacing="6.0">
+                                 <children>
+                                    <CheckBox fx:id="nightCheckbox" minWidth="220.0" mnemonicParsing="false" styleClass="sm-text" text="%pref.pinvol.extended.night" />
+                                    <TextField fx:id="nightFromText" prefWidth="70.0" promptText="22:00" />
+                                    <Label styleClass="sm-text" text="–" />
+                                    <TextField fx:id="nightToText" prefWidth="70.0" promptText="08:00" />
+                                 </children>
+                              </HBox>
+                              <CheckBox fx:id="measureCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%pref.pinvol.extended.measure" />
+                              <Label styleClass="checkbox-description" text="%pref.pinvol.extended.measure_hint" wrapText="true" />
+                              <Button fx:id="extendedSaveBtn" mnemonicParsing="false" onAction="#onExtendedSave" styleClass="sm-button" text="%tables.pinvol_settings.save_settings" />
+                           </children>
+                           <VBox.margin>
+                              <Insets top="12.0" />
+                           </VBox.margin>
+                        </VBox>
+                     </children>
+                     <padding>
+                        <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                     </padding>
+                  </VBox>
                   <VBox spacing="6.0" styleClass="sm-tile">
                      <children>
                         <Label styleClass="preference-subtitle" text="%pref.pinvol.system_volume_settings" wrapText="true" />

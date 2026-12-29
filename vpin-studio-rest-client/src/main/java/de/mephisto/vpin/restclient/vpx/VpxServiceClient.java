@@ -142,7 +142,7 @@ public class VpxServiceClient extends VPinStudioClientService {
   }
 
   /**
-   * The installed and the latest versions of the {@link VpxPlugins#EXTERNAL_BACKGLASS_PLUGINS}, may wait for GitHub.
+   * The installed and the latest versions of the plugins that are not part of VPX, may wait for GitHub.
    */
   public List<BackglassPluginStatus> getBackglassPlugins(int emulatorId) {
     return Arrays.asList(getRestClient().get(API + "vpx/backglassplugins/" + emulatorId, BackglassPluginStatus[].class));

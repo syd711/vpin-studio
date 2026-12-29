@@ -42,6 +42,7 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Screen;
 import org.controlsfx.control.PopOver;
+import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.kordamp.ikonli.javafx.FontIcon;
@@ -572,7 +573,8 @@ public class TableValidationPopover {
         addSection(actions, Section.Mame);
         addSection(actions, Section.AltColor);
       }
-      case CODE_ALT_COLOR_FILES_MISSING, CODE_ALT_COLOR_SERUM_CROMC_REQUIRED, CODE_ALT_COLOR_VPX109_UNUSED -> addSection(actions, Section.AltColor);
+      case CODE_ALT_COLOR_FILES_MISSING, CODE_ALT_COLOR_SERUM_CROMC_REQUIRED, CODE_ALT_COLOR_SERUM_V1_UNSUPPORTED,
+           CODE_ALT_COLOR_VPX109_UNUSED -> addSection(actions, Section.AltColor);
       case CODE_ALT_COLOR_DMDDEVICE_FILES_MISSING -> {
         addSection(actions, Section.AltColor);
         addPreferences(actions, "mame", "preferences.nav.mame");
@@ -615,10 +617,32 @@ public class TableValidationPopover {
     if (issues.contains(Vpx109Issue.NVOFFSET)) {
       addScriptEditor(actions);
     }
+    if (issues.contains(Vpx109Issue.PAC)) {
+      Button button = createButton(Messages.get("validation.action.convert_pac"), "mdi2p-palette-outline", this::convertPacFile);
+      button.setTooltip(new Tooltip(Messages.get("validation.action.convert_pac_tooltip")));
+      actions.addFirst(button);
+    }
     // the "ROM / PinMAME" section does not show the VPinMAME options of these tables
     if (issues.contains(Vpx109Issue.PINSOUND)) {
       actions.add(createButton(Messages.get("validation.action.reset_sound_mode"), "mdi2v-volume-high", this::resetSoundMode));
     }
+  }
+
+  private void convertPacFile() {
+    hide();
+    JFXFuture.supplyAsync(() -> client.getAltColorService().convertPacFile(game.getId()))
+        .thenAcceptLater(result -> {
+          if (!StringUtils.isEmpty(result.getError())) {
+            WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.pac_conversion_failed", result.getError()));
+            return;
+          }
+          EventManager.getInstance().notifyTableChange(game.getId(), game.getRom());
+          WidgetFactory.showInformation(Studio.stage, Messages.get("msg.pac_converted", game.getGameDisplayName()), null);
+        })
+        .onErrorLater(e -> {
+          LOG.error("Failed to convert the .pac file of {}: {}", game.getGameDisplayName(), e.getMessage(), e);
+          WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.pac_conversion_failed", e.getMessage()));
+        });
   }
 
   private void resetSoundMode() {
@@ -804,6 +828,7 @@ public class TableValidationPopover {
       case CODE_ALT_COLOR_EXTERNAL_DMD_NOT_ENABLED -> "alt_color_external_dmd_not_enabled";
       case CODE_ALT_COLOR_FILES_MISSING -> "alt_color_files_missing";
       case CODE_ALT_COLOR_SERUM_CROMC_REQUIRED -> "alt_color_serum_cromc_required";
+      case CODE_ALT_COLOR_SERUM_V1_UNSUPPORTED -> "alt_color_serum_v1_unsupported";
       case CODE_ALT_COLOR_VPX109_UNUSED -> "alt_color_vpx109_unused";
       case CODE_ALT_COLOR_DMDDEVICE_FILES_MISSING -> "alt_color_dmddevice_files_missing";
       case CODE_SCRIPT_CONTROLLER_STOP_MISSING -> "script_controller_stop_missing";

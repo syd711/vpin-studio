@@ -149,6 +149,14 @@ public class FolderLookupService {
     return emulator != null && vpxSettingsService != null && isPinMamePluginUsed(game, emulator);
   }
 
+  /**
+   * @return true if the VNI plugin of VPX 10.9 colorizes the table, it reads .pal and .vni but no .pac files
+   */
+  public boolean isVniPluginUsed(@NonNull Game game) {
+    GameEmulator emulator = game.getEmulator();
+    return isPluginUsed(emulator, "PinMAME") && isPinMamePluginUsed(game, emulator) && isTablePluginEnabled(game, emulator, "VNI");
+  }
+
   private boolean isTablePluginEnabled(@NonNull Game game, @NonNull GameEmulator emulator, @NonNull String pluginId) {
     Boolean enabled = VpxIni.parseBool(vpxSettingsService.getTableIniValue(game, "Plugin." + pluginId, "Enable"));
     return enabled != null ? vpxSettingsService.isTablePluginEnabled(emulator, pluginId, enabled) : vpxSettingsService.isPluginEnabled(emulator, pluginId);
@@ -1442,7 +1450,8 @@ public class FolderLookupService {
 
   /**
    * The PUP pack in the pupvideos folder next to a table that lives in a folder of its own, which VPX 10.8.1 and newer
-   * prefer over the PUPVideos folder of the PinUP Player installation.
+   * prefer over the PUPVideos folder of the PinUP Player installation. Packs of PinMAME games may be in a "pinmame"
+   * subfolder, which VPX searches first.
    *
    * @return the existing PUP pack folder, or null if the table has none next to it
    */
@@ -1459,6 +1468,10 @@ public class FolderLookupService {
     }
     for (String name : new String[]{game.getPupPackName(), game.getScannedPupPackName(), game.getRomAlias(), game.getRom()}) {
       if (!StringUtils.isEmpty(name)) {
+        File pinMameFolder = findIgnoreCase(findIgnoreCase(pupVideos, PINMAME_FOLDER), name);
+        if (pinMameFolder.isDirectory()) {
+          return pinMameFolder;
+        }
         File folder = findIgnoreCase(pupVideos, name);
         if (folder.isDirectory()) {
           return folder;

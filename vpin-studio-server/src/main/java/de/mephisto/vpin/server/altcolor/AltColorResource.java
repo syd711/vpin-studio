@@ -3,7 +3,9 @@ package de.mephisto.vpin.server.altcolor;
 import de.mephisto.vpin.connectors.vps.model.VpsDiffTypes;
 import de.mephisto.vpin.restclient.altcolor.AltColor;
 import de.mephisto.vpin.restclient.assets.AssetType;
+import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
+import de.mephisto.vpin.restclient.jobs.JobDescriptorFactory;
 import de.mephisto.vpin.restclient.system.FileInfo;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameFileInfoService;
@@ -23,6 +25,7 @@ import java.lang.invoke.MethodHandles;
 
 import static de.mephisto.vpin.server.VPinStudioServer.API_SEGMENT;
 import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
+import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 @RestController
 @RequestMapping(API_SEGMENT + "altcolor")
@@ -79,6 +82,25 @@ public class AltColorResource {
       return altColorService.restore(game, filename);
     }
     return false;
+  }
+
+  /**
+   * Unpacks the .pac file for the VNI plugin of VPX 10.9.
+   */
+  @PostMapping("{id}/convertpac")
+  public JobDescriptor convertPacFile(@PathVariable("id") int id) {
+    Game game = gameService.getGame(id);
+    if (game == null) {
+      throw new ResponseStatusException(NOT_FOUND);
+    }
+    try {
+      altColorService.convertPacFile(game);
+      return JobDescriptorFactory.ok(id);
+    }
+    catch (Exception e) {
+      LOG.error("Failed to convert the .pac file of \"{}\": {}", game.getGameDisplayName(), e.getMessage(), e);
+      return JobDescriptorFactory.error(e.getMessage(), id);
+    }
   }
 
   @DeleteMapping("{id}")

@@ -6,7 +6,7 @@ package de.mephisto.vpin.restclient.validation;
  * {@link #DETAIL_SEPARATOR} and a detail.
  */
 public enum Vpx109Issue {
-  /** PAC colorizations, there is no plugin for them */
+  /** PAC colorizations, there is no plugin for them: they must be converted to .pal and .vni files */
   PAC,
   /** the B2S plugin only loads .directb2s files */
   B2SPRO,

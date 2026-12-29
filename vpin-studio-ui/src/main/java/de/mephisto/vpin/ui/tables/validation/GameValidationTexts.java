@@ -213,6 +213,11 @@ public class GameValidationTexts {
         text = Messages.get("validation.game.alt_color_serum_cromc_required.text", state.getOption());
         break;
       }
+      case CODE_ALT_COLOR_SERUM_V1_UNSUPPORTED: {
+        label = Messages.get("validation.game.alt_color_serum_v1_unsupported.label");
+        text = Messages.get("validation.game.alt_color_serum_v1_unsupported.text", state.getOption());
+        break;
+      }
       case CODE_ALT_COLOR_VPX109_UNUSED: {
         label = Messages.get("validation.game.alt_color_vpx109_unused.label");
         String option = state.getOptions().size() > 1 ? state.getOptions().get(1) : "";
