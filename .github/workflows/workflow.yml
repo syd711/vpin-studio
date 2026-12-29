@@ -15,6 +15,8 @@ jobs:
     name: mac-app-build-${{ matrix.arch }}
     runs-on: ${{ matrix.os }}
     strategy:
+      # keep the other architecture running, "Re-run failed jobs" then only has to repeat the failed one
+      fail-fast: false
       matrix:
         include:
           - arch: x64
@@ -49,7 +51,19 @@ jobs:
 
       # restore-keys: after a pom change the previous cache is used and only new artifacts are downloaded
       - name: Cache Maven repository
+        id: maven-cache
         uses: actions/cache@v5
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-${{ runner.os }}-${{ runner.arch }}-
+
+      # An aborted cache download is only a warning, the build would then download everything from Maven Central.
+      # cache-hit is empty if nothing was restored ("false" = restored with one of the restore-keys)
+      - name: Retry Maven cache restore
+        if: steps.maven-cache.outputs.cache-hit == ''
+        uses: actions/cache/restore@v5
         with:
           path: ~/.m2/repository
           key: maven-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}
