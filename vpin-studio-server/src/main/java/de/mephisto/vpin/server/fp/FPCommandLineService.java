@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.fp;
 
+import de.mephisto.vpin.restclient.frontend.FrontendType;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.restclient.util.SystemCommandExecutor;
 import de.mephisto.vpin.server.emulators.EmulatorService;
@@ -33,6 +34,9 @@ public class FPCommandLineService implements ApplicationContextAware {
   @Autowired
   private SystemService systemService;
 
+  @Autowired
+  private FPLaunchService fpLaunchService;
+
   private ApplicationContext applicationContext;
 
   public boolean execute(@NonNull Game game, @Nullable String altExe) {
@@ -57,10 +61,11 @@ public class FPCommandLineService implements ApplicationContextAware {
     }
 
     try {
-      List<String> strings = Arrays.asList("\"" + fpExe.getAbsolutePath() + "\"", "-open", "\"" + gameFile.getAbsolutePath() + "\"", "-play", "-exit");
-      SystemCommandExecutor executor = new SystemCommandExecutor(strings, false);
+      fpLaunchService.prepareLaunch(game, tableDetails, FrontendType.Popper.equals(frontendService.getFrontendType()));
+      SystemCommandExecutor executor = new SystemCommandExecutor(getLaunchCommand(fpExe, gameFile), false);
       executor.setDir(fpExe.getParentFile());
       executor.executeCommandAsync();
+      fpLaunchService.monitorLaunch();
 
       StringBuilder standardErrorFromCommand = executor.getStandardErrorFromCommand();
       if (standardErrorFromCommand != null && !StringUtils.isEmpty(standardErrorFromCommand.toString())) {
@@ -73,6 +78,19 @@ public class FPCommandLineService implements ApplicationContextAware {
       LOG.error("Error executing FP command: {}", e.getMessage(), e);
     }
     return false;
+  }
+
+  /**
+   * The loader of BAM gets the same parameters as in the launch scripts of the frontends. With /STAYINRAM it does not exit
+   * before Future Pinball.
+   */
+  static List<String> getLaunchCommand(@NonNull File exe, @NonNull File gameFile) {
+    String exePath = "\"" + exe.getAbsolutePath() + "\"";
+    String tablePath = "\"" + gameFile.getAbsolutePath() + "\"";
+    if (exe.getName().equalsIgnoreCase("FPLoader.exe")) {
+      return List.of(exePath, "/open", tablePath, "/play", "/exit", "/arcaderender", "/STAYINRAM");
+    }
+    return List.of(exePath, "-open", tablePath, "-play", "-exit");
   }
 
   public File export(@NonNull Game game, @NonNull String commandParam, @NonNull String fileSuffix) {

@@ -6,6 +6,8 @@ public class BackupDataStudio {
   private String ignoredValidations;
   private boolean cardsDisabled;
   private boolean backglassRandomized;
+  private Boolean fpPinEvent;
+  private Boolean fpDmdExt;
   private boolean lcdTable;
 
   public boolean isLcdTable() {
@@ -14,6 +16,22 @@ public class BackupDataStudio {
 
   public void setLcdTable(boolean lcdTable) {
     this.lcdTable = lcdTable;
+  }
+
+  public Boolean getFpPinEvent() {
+    return fpPinEvent;
+  }
+
+  public void setFpPinEvent(Boolean fpPinEvent) {
+    this.fpPinEvent = fpPinEvent;
+  }
+
+  public Boolean getFpDmdExt() {
+    return fpDmdExt;
+  }
+
+  public void setFpDmdExt(Boolean fpDmdExt) {
+    this.fpDmdExt = fpDmdExt;
   }
 
   public boolean isBackglassRandomized() {

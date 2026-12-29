@@ -363,7 +363,7 @@ public class GameRecorder {
       MediaAccessStrategy mediaAccessStrategy = frontend.getMediaAccessStrategy();
       switch (recordingWriteMode) {
         case overwrite: {
-          if (mediaAccessStrategy.isMediaFolderShared()) {
+          if (mediaAccessStrategy.isMediaFolderShared(game)) {
             File target = replaceMedia(mediaAccessStrategy, screen, recordingTempFile);
             LOG.info("Added recorded file {} to screen {}, used overwrite mode.", target.getAbsolutePath(), screen.name());
             break;

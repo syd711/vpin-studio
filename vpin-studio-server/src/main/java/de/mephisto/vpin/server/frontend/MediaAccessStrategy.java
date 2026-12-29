@@ -73,8 +73,20 @@ public interface MediaAccessStrategy {
    * only the files returned by {@link #getObsoleteMedia} may be deleted when media is replaced, as
    * {@link #getScreenMediaFiles} can include the media of another table.
    */
-  default boolean isMediaFolderShared() {
+  default boolean isMediaFolderShared(@NonNull Game game) {
     return false;
+  }
+
+  /**
+   * @return true if the media of the game is read from and written to the medias folder next to its table, with the
+   * file names of VPX ("(Type) name.ext"). Always the case in Standalone mode.
+   */
+  default boolean isUsingMediasFolder(@Nullable Game game) {
+    return false;
+  }
+
+  static boolean isUsingMediasFolder(@Nullable MediaAccessStrategy strategy, @Nullable Game game) {
+    return strategy != null && strategy.isUsingMediasFolder(game);
   }
 
   /**

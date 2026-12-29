@@ -157,7 +157,12 @@ public class StandaloneMediaAccessStrategy extends DefaultMediaAccessStrategy {
   }
 
   @Override
-  public boolean isMediaFolderShared() {
+  public boolean isMediaFolderShared(@NonNull Game game) {
+    return true;
+  }
+
+  @Override
+  public boolean isUsingMediasFolder(@Nullable Game game) {
     return true;
   }
 

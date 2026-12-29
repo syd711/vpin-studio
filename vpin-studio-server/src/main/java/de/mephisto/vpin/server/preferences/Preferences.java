@@ -49,6 +49,8 @@ public class Preferences {
 
   private String dofLinxSettings;
 
+  private String futurePinballSettings;
+
   private String pinballXSettings;
 
   private String pinballYSettings;
@@ -287,6 +289,14 @@ public class Preferences {
 
   public void setRecorderSettings(String recorderSettings) {
     this.recorderSettings = recorderSettings;
+  }
+
+  public String getFuturePinballSettings() {
+    return futurePinballSettings;
+  }
+
+  public void setFuturePinballSettings(String futurePinballSettings) {
+    this.futurePinballSettings = futurePinballSettings;
   }
 
   public String getDofLinxSettings() {

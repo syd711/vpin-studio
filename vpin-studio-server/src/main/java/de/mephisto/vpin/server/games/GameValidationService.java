@@ -15,6 +15,7 @@ import de.mephisto.vpin.restclient.frontend.Frontend;
 import de.mephisto.vpin.restclient.frontend.FrontendType;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
+import de.mephisto.vpin.restclient.frontend.VpxMediaFiles;
 import de.mephisto.vpin.restclient.games.GameScoreValidation;
 import de.mephisto.vpin.restclient.games.ValidationStateFactory;
 import de.mephisto.vpin.restclient.highscores.HighscoreFiles;
@@ -553,7 +554,9 @@ public class GameValidationService implements InitializingBean, PreferenceChange
     }
 
     private boolean validScreenAssets(Game game, VPinScreen screen) {
-        List<File> screenAssets = frontendService.getMediaFiles(game, screen);
+        // the medias folder has no FullDMD media, it is the media of the score view
+        VPinScreen mediaScreen = frontendService.isUsingMediasFolder(game) ? VpxMediaFiles.getStandaloneScreen(screen) : screen;
+        List<File> screenAssets = frontendService.getMediaFiles(game, mediaScreen);
         ValidationProfile defaultProfile = validationSettings.getDefaultProfile();
         ValidationConfig config = defaultProfile.getOrCreateConfig(screen.getValidationCode());
         if (!screenAssets.isEmpty()) {

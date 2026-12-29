@@ -194,10 +194,11 @@ public class CardService implements InitializingBean, HighscoreChangeListener, P
    */
   public synchronized boolean generateCard(Game game, CardTemplate template) {
     try {
-      boolean standalone = isStandalone();
+      // Standalone mode or an emulator without a media folder
+      boolean standalone = isUsingMediasFolder(game);
       if (standalone && !isVpx109(game)) {
-        LOG.info("Skipped card generation for \"{}\", only VPX 10.9 uses media in Standalone mode.", game.getGameDisplayName());
-        SLOG.info("Skipped card generation for \"" + game.getGameDisplayName() + "\", only VPX 10.9 uses media in Standalone mode.");
+        LOG.info("Skipped card generation for \"{}\", only VPX 10.9 uses the medias folder of the table.", game.getGameDisplayName());
+        SLOG.info("Skipped card generation for \"" + game.getGameDisplayName() + "\", only VPX 10.9 uses the medias folder of the table.");
         return false;
       }
 
@@ -293,8 +294,8 @@ public class CardService implements InitializingBean, HighscoreChangeListener, P
     return frontendService.getFrontendConnector().getMediaAccessStrategy();
   }
 
-  private boolean isStandalone() {
-    return getMediaAccessStrategy() instanceof StandaloneMediaAccessStrategy;
+  private boolean isUsingMediasFolder(@NonNull Game game) {
+    return MediaAccessStrategy.isUsingMediasFolder(getMediaAccessStrategy(), game);
   }
 
   private static boolean isVpx109(@NonNull Game game) {
@@ -550,7 +551,7 @@ public class CardService implements InitializingBean, HighscoreChangeListener, P
   @Nullable
   private File findImage(@NonNull Game game, @NonNull VPinScreen screen, boolean includeGenerated) {
     MediaAccessStrategy strategy = getMediaAccessStrategy();
-    VPinScreen mediaScreen = isStandalone() ? StandaloneMediaAccessStrategy.getMediaScreen(screen) : screen;
+    VPinScreen mediaScreen = isUsingMediasFolder(game) ? StandaloneMediaAccessStrategy.getMediaScreen(screen) : screen;
     FrontendMediaItem defaultItem = frontendService.getDefaultMediaItem(game, mediaScreen);
     if (defaultItem != null && isUsableImage(defaultItem.getFile(), includeGenerated)) {
       return defaultItem.getFile();

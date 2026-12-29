@@ -75,7 +75,7 @@ public class GameRecorderFinalizeTest {
     write("Attack01.mp4", "media of another table");
     File target = new File(mediaFolder, "Attack.mp4");
     MediaAccessStrategy strategy = mock(MediaAccessStrategy.class);
-    when(strategy.isMediaFolderShared()).thenReturn(true);
+    when(strategy.isMediaFolderShared(any())).thenReturn(true);
     when(strategy.getDefaultMediaFile(any(), any(), any())).thenReturn(target);
     when(strategy.createReplacement(any(), any(), anyString())).thenReturn(target);
     when(strategy.getObsoleteMedia(any(), any(), any(), any())).thenReturn(Collections.emptyList());

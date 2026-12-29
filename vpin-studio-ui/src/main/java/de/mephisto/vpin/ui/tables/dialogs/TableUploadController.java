@@ -895,10 +895,12 @@ public class TableUploadController implements Initializable, DialogController {
   }
 
   /**
-   * Only offered for archives with a medias folder next to the table. Standalone mode uses this folder directly.
+   * Only offered for archives with a medias folder next to the table. Standalone mode and
+   * emulators without a media folder use this folder directly.
    */
   private void updateImportMedias() {
-    importMediasBox.setVisible(!Features.IS_STANDALONE && selection != null && uploaderAnalysis != null
+    importMediasBox.setVisible(!Features.IS_STANDALONE && selection != null
+        && emulatorRepresentation != null && !StringUtils.isBlank(emulatorRepresentation.getMediaDirectory()) && uploaderAnalysis != null
         && !uploaderAnalysis.getTableMediasFiles().isEmpty());
   }
 
@@ -1119,6 +1121,7 @@ public class TableUploadController implements Initializable, DialogController {
         setTableOptionsEnabled(sameEmulator);
       }
       updateVpsMatch();
+      updateImportMedias();
       updateEnablePlugins();
 
       EmulatorType emulatorType = emulatorRepresentation.getType();

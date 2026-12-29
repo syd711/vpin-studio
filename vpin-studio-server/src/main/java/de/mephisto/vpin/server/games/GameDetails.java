@@ -96,6 +96,16 @@ public class GameDetails {
   private Boolean backglassRandomized;
 
   /**
+   * Future Pinball only: start as PinEvent table, null if the PUP pack decides, see FPLaunchService
+   */
+  private Boolean fpPinEvent;
+
+  /**
+   * Future Pinball only: show the DMD with dmdext, null for the default of the settings
+   */
+  private Boolean fpDmdExt;
+
+  /**
    * True if the user marked the table as LCD table, see VideoDisplays
    */
   private Boolean lcdTable;
@@ -173,6 +183,22 @@ public class GameDetails {
 
   public void setLcdTable(Boolean lcdTable) {
     this.lcdTable = lcdTable;
+  }
+
+  public Boolean getFpPinEvent() {
+    return fpPinEvent;
+  }
+
+  public void setFpPinEvent(Boolean fpPinEvent) {
+    this.fpPinEvent = fpPinEvent;
+  }
+
+  public Boolean getFpDmdExt() {
+    return fpDmdExt;
+  }
+
+  public void setFpDmdExt(Boolean fpDmdExt) {
+    this.fpDmdExt = fpDmdExt;
   }
 
   public Boolean getBackglassRandomized() {

@@ -33,6 +33,7 @@ import de.mephisto.vpin.server.dmd.DMDDeviceIniService;
 import de.mephisto.vpin.server.dmd.DMDService;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.frontend.FrontendService;
+import de.mephisto.vpin.server.frontend.MediaAccessStrategy;
 import de.mephisto.vpin.server.frontend.standalone.StandaloneMediaAccessStrategy;
 import de.mephisto.vpin.server.music.MusicService;
 import de.mephisto.vpin.server.puppack.PupPack;
@@ -73,6 +74,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -420,7 +422,9 @@ public class GameMoveCopyService {
     //copy media and directly associated files; without a media folder of the target the copies would end up in a
     //folder the frontend never reads (relative to the working directory) and a move would delete the originals
     boolean mediaCopied = false;
-    if (hasMediaFolder(targetEmulator)) {
+    //both without a media folder: the medias folder of the table is copied like in Standalone mode
+    boolean mediasFolderCloned = !hasMediaFolder(targetEmulator) && isUsingMediasFolder(original) && isUsingMediasFolder(importedGame);
+    if (hasMediaFolder(targetEmulator) || mediasFolderCloned) {
       mediaCopied = gameMediaService.cloneGameMedia(original, importedGame);
     }
     else {
@@ -496,7 +500,7 @@ public class GameMoveCopyService {
 
     //after the table ini is complete, it can disable the B2S plugin
     boolean resSkipped = !copyResFile(original, importedGame, target);
-    if (descriptor.isExportMediasFolder() && perTableTarget && targetSubFolder != null) {
+    if (descriptor.isExportMediasFolder() && perTableTarget && targetSubFolder != null && !mediasFolderCloned) {
       boolean exported = exportMediasFolder(original, target);
       //with a media folder of the target, mediaCopied=false means a failed copy or media shared with the moved table,
       //the original must be kept then
@@ -1404,6 +1408,10 @@ public class GameMoveCopyService {
     return StringUtils.isNotBlank(emulator.getMediaDirectory());
   }
 
+  private boolean isUsingMediasFolder(@Nullable Game game) {
+    return MediaAccessStrategy.isUsingMediasFolder(frontendService.getFrontendConnector().getMediaAccessStrategy(), game);
+  }
+
   private static void addOnce(List<String> names, String name) {
     if (!names.contains(name)) {
       names.add(name);
@@ -2010,15 +2018,18 @@ public class GameMoveCopyService {
   }
 
   /**
-   * Carries over the options to activate another backglass version after each game (all versions have been copied) and
-   * to handle the table as LCD table.
+   * Carries over the options to activate another backglass version after each game (all versions have been copied), to
+   * handle the table as LCD table and the launch options of Future Pinball tables.
    */
   void copyBackglassRandomized(@NonNull Game original, int targetGameId) {
     try {
       Game target = gameService.getGame(targetGameId);
-      if (target != null && (target.isBackglassRandomized() != original.isBackglassRandomized() || target.isLcdTable() != original.isLcdTable())) {
+      if (target != null && (target.isBackglassRandomized() != original.isBackglassRandomized() || target.isLcdTable() != original.isLcdTable()
+          || !Objects.equals(target.getFpPinEvent(), original.getFpPinEvent()) || !Objects.equals(target.getFpDmdExt(), original.getFpDmdExt()))) {
         target.setBackglassRandomized(original.isBackglassRandomized());
         target.setLcdTable(original.isLcdTable());
+        target.setFpPinEvent(original.getFpPinEvent());
+        target.setFpDmdExt(original.getFpDmdExt());
         gameService.save(target);
       }
     }

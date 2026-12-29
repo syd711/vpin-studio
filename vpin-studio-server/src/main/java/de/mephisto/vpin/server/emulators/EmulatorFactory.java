@@ -426,12 +426,12 @@ public class EmulatorFactory implements ApplicationContextAware, InitializingBea
         emu.setGameExt("fpt");
         emu.setEnabled(true);
         emu.setInstallationDirectory("C:\\vPinball\\FuturePinball");
-        emu.setGamesDirectory("C:\\vPinball\\FuturePinall");
+        emu.setGamesDirectory("C:\\vPinball\\FuturePinball\\Tables");
 
-    File fpExe = getSystemService().resolveFpExe();
-    if (fpExe != null && fpExe.exists()) {
-      emu.setInstallationDirectory(fpExe.getParentFile().getAbsolutePath());
-      emu.setGamesDirectory(new File(fpExe.getParentFile(), "Tables").getAbsolutePath());
+    File fpFolder = getFuturePinballFolder(getSystemService().resolveFpExe());
+    if (fpFolder != null) {
+      emu.setInstallationDirectory(fpFolder.getAbsolutePath());
+      emu.setGamesDirectory(new File(fpFolder, "Tables").getAbsolutePath());
     }
 
         String dmdDeviceIni = "C:\\vPinball\\VisualPinball\\VPinMAME\\DmdDevice.ini";

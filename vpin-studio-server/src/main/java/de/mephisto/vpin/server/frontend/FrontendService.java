@@ -840,6 +840,9 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
     MediaAccessStrategy mediaStrategy = getFrontendConnector().getMediaAccessStrategy();
     if (mediaStrategy != null) {
       File mediaFolder = mediaStrategy.getGameMediaFolder(game, screen, extension, false);
+      if (mediaFolder == null) {
+        return false;
+      }
       mediaStrategy.stopMonitoring(mediaFolder);
       if (mediaStrategy.deleteMedia(game, screen)) {
         return mediaFolder.delete();
@@ -854,6 +857,13 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
     MediaAccessStrategy mediaStrategy = getFrontendConnector().getMediaAccessStrategy();
     String mediaSearchTerm = game.getMediaSearch();
     return mediaStrategy != null ? mediaStrategy.getScreenMediaFiles(game, screen, mediaSearchTerm) : Collections.emptyList();
+  }
+
+  /**
+   * See {@link MediaAccessStrategy#isUsingMediasFolder(Game)}.
+   */
+  public boolean isUsingMediasFolder(@Nullable Game game) {
+    return MediaAccessStrategy.isUsingMediasFolder(getFrontendConnector().getMediaAccessStrategy(), game);
   }
 
   /**
@@ -882,7 +892,7 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
 
   public FrontendMediaItem getDefaultMediaItem(Game game, VPinScreen screen) {
     FrontendMedia media = getGameMedia(game);
-    if (getFrontendConnector().getMediaAccessStrategy() instanceof StandaloneMediaAccessStrategy) {
+    if (isUsingMediasFolder(game)) {
       return media.getDefaultMediaItem(StandaloneMediaAccessStrategy.getMediaScreen(screen));
     }
     return media.getDefaultMediaItem(screen);

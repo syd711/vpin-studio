@@ -317,12 +317,13 @@ public class TableOverviewContextMenu {
   }
 
   /**
-   * The medias folder next to a table is only used by VPX 10.8.1 and newer.
+   * The medias folder next to a table is only used by VPX 10.8.1 and newer. Without a media folder of the emulator, it
+   * is used directly and there is nothing to import or copy.
    */
   private boolean isMediasFolderSupported() {
     return vpxSelections().stream().anyMatch(g -> {
       GameEmulatorRepresentation emulator = client.getEmulatorService().getGameEmulator(g.getEmulatorId());
-      return emulator != null && emulator.isPerTableFileStructureSupported();
+      return emulator != null && emulator.isPerTableFileStructureSupported() && !StringUtils.isBlank(emulator.getMediaDirectory());
     });
   }
 

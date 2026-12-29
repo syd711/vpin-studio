@@ -236,8 +236,12 @@ public class GameMediaService extends MediaService {
    * @return the number of imported files
    */
   public int importMediasFolder(@NonNull Game game, boolean replace) {
+    return importMedias(game, frontendService.getImportableMedias(game.getEmulator(), game.getGameFile()), replace);
+  }
+
+  private int importMedias(@NonNull Game game, @NonNull Map<VPinScreen, List<File>> medias, boolean replace) {
     int count = 0;
-    for (Map.Entry<VPinScreen, List<File>> entry : frontendService.getImportableMedias(game.getEmulator(), game.getGameFile()).entrySet()) {
+    for (Map.Entry<VPinScreen, List<File>> entry : medias.entrySet()) {
       VPinScreen screen = entry.getKey();
       if (replace) {
         count += replaceMedia(game, screen, entry.getValue());
@@ -1086,6 +1090,8 @@ public class GameMediaService extends MediaService {
         game.setComment(backupDataStudio.getComment());
         game.setCardDisabled(backupDataStudio.isCardsDisabled());
         game.setBackglassRandomized(backupDataStudio.isBackglassRandomized());
+        game.setFpPinEvent(backupDataStudio.getFpPinEvent());
+        game.setFpDmdExt(backupDataStudio.getFpDmdExt());
         game.setLcdTable(backupDataStudio.isLcdTable());
         game.setIgnoredValidations(ValidationState.toIds(backupDataStudio.getIgnoredValidations()));
         gameService.save(game);
@@ -1302,8 +1308,17 @@ public class GameMediaService extends MediaService {
   public boolean cloneGameMedia(Game original, Game clone) {
     boolean separateCopies = true;
     // the media of the medias folder is named after the table folder, which differs for the clone
-    boolean standalone = frontendService.getFrontendConnector().getMediaAccessStrategy() instanceof StandaloneMediaAccessStrategy;
+    MediaAccessStrategy mediaStrategy = frontendService.getFrontendConnector().getMediaAccessStrategy();
+    boolean standalone = MediaAccessStrategy.isUsingMediasFolder(mediaStrategy, clone);
+    boolean originalStandalone = MediaAccessStrategy.isUsingMediasFolder(mediaStrategy, original);
+    if (originalStandalone && !standalone) {
+      return cloneMediasFolderToFrontend(original, clone);
+    }
     FrontendMedia originalMedia = frontendService.getGameMedia(original);
+    if (standalone && !originalStandalone) {
+      return GameMoveCopyService.exportMedias(originalMedia, new File(clone.getGameFolder(), VpxMediasFolder.NAME),
+          MediasFolderService.getMediaName(clone));
+    }
     for (VPinScreen screen : VPinScreen.values()) {
       Set<File> usedTargets = new HashSet<>();
       for (FrontendMediaItem frontendMediaItem : originalMedia.getMediaItems(screen)) {
@@ -1314,6 +1329,11 @@ public class GameMediaService extends MediaService {
         try {
           String suffix = FilenameUtils.getExtension(mediaFile.getName());
           File cloneMediaFolder = frontendService.getMediaFolder(clone, screen, suffix, true);
+          if (cloneMediaFolder == null) {
+            LOG.warn("Media asset {} has not been cloned, the clone has no media folder.", mediaFile.getAbsolutePath());
+            separateCopies = false;
+            continue;
+          }
           File cloneTarget = standalone
               ? resolveStandaloneCloneMediaFile(cloneMediaFolder, mediaFile, original, clone)
               : resolveCloneMediaFile(cloneMediaFolder, mediaFile, original.getGameName(), clone.getGameName(), usedTargets);
@@ -1341,6 +1361,23 @@ public class GameMediaService extends MediaService {
       }
     }
     return separateCopies;
+  }
+
+  /**
+   * The original has its media in the medias folder, but the emulator of the clone has a media folder. Existing media of
+   * the clone is kept.
+   *
+   * @return true if all media has been copied
+   */
+  private boolean cloneMediasFolderToFrontend(@NonNull Game original, @NonNull Game clone) {
+    Map<VPinScreen, List<File>> medias = VpxMediasFolder.findMedias(original.getGameFile());
+    int expected = medias.values().stream().mapToInt(List::size).sum();
+    if (expected > 0 && frontendService.getMediaFolder(clone, VPinScreen.PlayField, null, false) == null) {
+      LOG.warn("The media of \"{}\" has not been cloned, the clone has no media folder.", original.getGameDisplayName());
+      return false;
+    }
+    medias.keySet().retainAll(frontendService.getFrontend().getSupportedScreens());
+    return importMedias(clone, medias, false) == expected;
   }
 
   /**
@@ -1400,9 +1437,9 @@ public class GameMediaService extends MediaService {
   }
 
   public void renameGameMedia(Game game, String oldBaseName, String newBaseName) {
-    if (frontendService.getFrontendConnector().getMediaAccessStrategy() instanceof StandaloneMediaAccessStrategy) {
+    if (MediaAccessStrategy.isUsingMediasFolder(frontendService.getFrontendConnector().getMediaAccessStrategy(), game)) {
       // the media of the medias folder is named after the table folder, not after the game name
-      LOG.info("Skipped renaming the media of \"{}\", Standalone media is not named after the game name.", game.getGameDisplayName());
+      LOG.info("Skipped renaming the media of \"{}\", the media of the medias folder is not named after the game name.", game.getGameDisplayName());
       return;
     }
     VPinScreen[] values = VPinScreen.values();
@@ -1481,11 +1518,15 @@ public class GameMediaService extends MediaService {
     List<VPinScreen> values = frontendService.getFrontend().getSupportedScreens();
     // the medias folder of a table archive is installed next to the table, the copy for the frontend is optional
     List<String> mediasFiles = uploadDescriptor.isImportMedias() ? List.of() : analysis.getTableMediasFiles();
-    boolean standalone = frontendService.getFrontendConnector().getMediaAccessStrategy() instanceof StandaloneMediaAccessStrategy;
+    boolean standalone = MediaAccessStrategy.isUsingMediasFolder(frontendService.getFrontendConnector().getMediaAccessStrategy(), game);
     boolean restore = uploadDescriptor.isBackupRestoreMode();
     TableDetails manifest = restore ? VpaArchiveUtil.readTableDetails(tempFile) : null;
     String sourceGameName = manifest != null ? manifest.getGameName() : null;
     for (VPinScreen screen : values) {
+      if (standalone && StandaloneMediaAccessStrategy.getMediaScreen(screen) != screen) {
+        // the FullDMD media is installed for the DMD screen, see getStandaloneMediaPackFiles
+        continue;
+      }
       List<String> filesForScreen = standalone ? getStandaloneMediaPackFiles(analysis, screen) : analysis.getPopperMediaFiles(screen);
 
       // a backup is restored completely

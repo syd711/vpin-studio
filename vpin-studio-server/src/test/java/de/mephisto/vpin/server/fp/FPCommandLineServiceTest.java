@@ -26,6 +26,9 @@ public class FPCommandLineServiceTest {
   @Mock
   private SystemService systemService;
 
+  @Mock
+  private FPLaunchService fpLaunchService;
+
   @InjectMocks
   private FPCommandLineService service;
 

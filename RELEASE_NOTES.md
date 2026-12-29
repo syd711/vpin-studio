@@ -11,8 +11,27 @@
   longer change the desktop settings when the VR mode is turned off.
 - **VR .ini Files**: VPX 10.9 reads the VR `.ini` file of a table itself now, the `.ini` files of the table are not renamed
   anymore while it is played in VR.
+- **Media without a Media Folder**: For VPX 10.8.1+ emulators in PinUP Popper that have no media folder, the media of tables in
+  their own folder is read from and written to the `medias` folder next to the table. This is for cabinets that use
+  another frontend, e.g. the built-in one of VPX 10.9.
+- **Future Pinball PinEvent Tables**: The backbox and the arcade mode of Future Pinball are disabled and DOFLinx is closed if
+  VPin Studio starts a PinEvent table, so the backbox no longer covers the PUP pack. The settings are restored after the
+  game. With PinUP Popper the custom launch parameter `PinEvent` is used, otherwise tables with a PUP pack are detected. This can
+  be changed for every table in the table data of the sidebar.
+- **Future Pinball DMD**: VPin Studio can start `dmdext.exe` together with Future Pinball tables, to show the DMD in a window or on a
+  real DMD. It is enabled in "Preferences → Future Pinball", for all or for single tables.
+
+- **Fixes**:
+  - Future Pinball tables were started without the parameters for the arcade mode if BAM is used.
+  - The template for new Future Pinball emulators had a wrong tables folder, and the `BAM` folder as installation folder if tables
+    are opened with BAM.
+  - Media of emulators without a media folder was saved in the root folder of the drive.
+  - Highscore cards: centered, right and bottom aligned scores are now placed exactly inside their box. The position was shifted depending on the preview size, the font size and the length of the scores, so cards with the same template looked different. Generate your cards again to apply the fix.
+  - ALT sound upload: a `.zip` file inside an ALT sound package, e.g. a `g-sound.zip` with a copy of the `g-sound.csv`, was detected
+    and installed as ROM. It is treated as part of the package now.
 
 ---
+
 
 ## Release Notes 6.4.0
 

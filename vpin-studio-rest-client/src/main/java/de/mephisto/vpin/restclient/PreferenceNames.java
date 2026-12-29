@@ -41,6 +41,7 @@ public interface PreferenceNames {
 
   String DOF_SETTINGS = "dofSettings";
   String DOFLINX_SETTINGS = "dofLinxSettings";
+  String FUTURE_PINBALL_SETTINGS = "futurePinballSettings";
 
   String OVERLAY_SETTINGS = "overlaySettings";
 
@@ -109,6 +110,7 @@ public interface PreferenceNames {
       case PreferenceNames.MANIA_SETTINGS -> ManiaSettings.class;
       case PreferenceNames.DOF_SETTINGS -> DOFSettings.class;
       case PreferenceNames.DOFLINX_SETTINGS -> DOFLinxSettings.class;
+      case PreferenceNames.FUTURE_PINBALL_SETTINGS -> de.mephisto.vpin.restclient.fp.FuturePinballSettings.class;
       case PreferenceNames.PAUSE_MENU_SETTINGS -> PauseMenuSettings.class;
       case PreferenceNames.VALIDATION_SETTINGS -> ValidationSettings.class;
       case PreferenceNames.IGNORED_VALIDATION_SETTINGS -> IgnoredValidationSettings.class;

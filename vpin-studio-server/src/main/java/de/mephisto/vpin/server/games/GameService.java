@@ -601,6 +601,8 @@ public class GameService implements InitializingBean, ApplicationListener<Applic
     gameDetails.setNotes(game.getComment());
     gameDetails.setCardsDisabled(game.isCardDisabled());
     gameDetails.setBackglassRandomized(game.isBackglassRandomized());
+    gameDetails.setFpPinEvent(game.getFpPinEvent());
+    gameDetails.setFpDmdExt(game.getFpDmdExt());
     gameDetails.setLcdTable(game.isLcdTable());
     gameDetails.setIgnoredValidations(ValidationState.toIdString(game.getIgnoredValidations()));
     if (game.getVpsUpdates() != null) {

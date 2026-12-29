@@ -6,6 +6,7 @@ import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.frontend.Frontend;
+import de.mephisto.vpin.restclient.frontend.FrontendType;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
@@ -44,6 +45,7 @@ import java.net.URL;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.*;
+import java.util.function.BiConsumer;
 
 import static de.mephisto.vpin.ui.Studio.Features;
 import static de.mephisto.vpin.ui.Studio.client;
@@ -211,6 +213,14 @@ public class TablesSidebarTableDetailsController implements Initializable {
 
   @FXML
   private VBox tableFilesBox;
+
+  @FXML
+  private VBox fpLaunchBox;
+  @FXML
+  private ComboBox<FpLaunchOption> fpPinEventCombo;
+  @FXML
+  private ComboBox<FpLaunchOption> fpDmdExtCombo;
+  private boolean fpOptionsUpdating = false;
 
   @FXML
   private Label resFileLabel;
@@ -560,6 +570,7 @@ public class TablesSidebarTableDetailsController implements Initializable {
     if (game != null) {
       GameEmulatorRepresentation gameEmulator = client.getEmulatorService().getGameEmulator(game.getEmulatorId());
       tableFilesBox.setVisible(gameEmulator != null && gameEmulator.isVpxEmulator());
+      refreshFpLaunchOptions(game);
 
       autoFillBtn.setVisible(client.getEmulatorService().isVpxOrFpGame(game) && Features.FIELDS_STANDARD);
 
@@ -616,6 +627,7 @@ public class TablesSidebarTableDetailsController implements Initializable {
     }
     else {
       autoFillBtn.setVisible(false);
+      refreshFpLaunchOptions(null);
 
       dateAdded.setText("-");
       emulatorLabel.setText("-");
@@ -655,6 +667,69 @@ public class TablesSidebarTableDetailsController implements Initializable {
     }).thenAcceptLater((tableDetails) -> {
       refreshTableDetails(tableDetails);
     });
+  }
+
+  private void initFpLaunchOptions() {
+    fpLaunchBox.managedProperty().bindBidirectional(fpLaunchBox.visibleProperty());
+    fpPinEventCombo.getItems().setAll(
+        new FpLaunchOption(null, Messages.get("tables.tables_sidebar_tabledata.fp_pinevent_auto")),
+        new FpLaunchOption(true, Messages.get("tables.tables_sidebar_tabledata.fp_option_yes")),
+        new FpLaunchOption(false, Messages.get("tables.tables_sidebar_tabledata.fp_option_no")));
+    fpDmdExtCombo.getItems().setAll(
+        new FpLaunchOption(null, Messages.get("tables.tables_sidebar_tabledata.fp_dmdext_default")),
+        new FpLaunchOption(true, Messages.get("tables.tables_sidebar_tabledata.fp_option_yes")),
+        new FpLaunchOption(false, Messages.get("tables.tables_sidebar_tabledata.fp_option_no")));
+    fpPinEventCombo.valueProperty().addListener((observable, oldValue, newValue) -> saveFpLaunchOption(GameRepresentation::setFpPinEvent, newValue));
+    fpDmdExtCombo.valueProperty().addListener((observable, oldValue, newValue) -> saveFpLaunchOption(GameRepresentation::setFpDmdExt, newValue));
+  }
+
+  /**
+   * With Popper the custom launch parameters of the table data are used instead.
+   */
+  private void refreshFpLaunchOptions(@Nullable GameRepresentation game) {
+    boolean visible = game != null && client.getEmulatorService().isFpGame(game) && Studio.isServerWindows()
+        && !FrontendType.Popper.equals(client.getFrontendService().getFrontendCached().getFrontendType());
+    fpLaunchBox.setVisible(visible);
+    if (visible) {
+      fpOptionsUpdating = true;
+      selectFpLaunchOption(fpPinEventCombo, game.getFpPinEvent());
+      selectFpLaunchOption(fpDmdExtCombo, game.getFpDmdExt());
+      fpOptionsUpdating = false;
+    }
+  }
+
+  private static void selectFpLaunchOption(ComboBox<FpLaunchOption> combo, @Nullable Boolean value) {
+    combo.getItems().stream().filter(o -> Objects.equals(o.value(), value)).findFirst().ifPresent(combo::setValue);
+  }
+
+  private void saveFpLaunchOption(BiConsumer<GameRepresentation, Boolean> setter, @Nullable FpLaunchOption option) {
+    if (fpOptionsUpdating || option == null || game.isEmpty()) {
+      return;
+    }
+    int gameId = game.get().getId();
+    JFXFuture.supplyAsync(() -> {
+          // saving writes other fields too, so never save the outdated game of the sidebar
+          GameRepresentation current = client.getGameService().getGame(gameId);
+          setter.accept(current, option.value());
+          return client.getGameService().saveGame(current);
+        })
+        .thenAcceptLater(saved -> EventManager.getInstance().notifyTableChange(gameId, null))
+        .onErrorLater(e -> {
+          if (game.isPresent() && game.get().getId() == gameId) {
+            refreshFpLaunchOptions(game.get());
+          }
+          WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("tables.tables_sidebar_tabledata.fp_save_failed"), e.getMessage());
+        });
+  }
+
+  /**
+   * @param value null for the default
+   */
+  private record FpLaunchOption(@Nullable Boolean value, String label) {
+    @Override
+    public String toString() {
+      return label;
+    }
   }
 
   private void refreshTableDetails(@Nullable TableDetails tableDetails) {
@@ -808,6 +883,7 @@ public class TablesSidebarTableDetailsController implements Initializable {
     povUnusedPill.setVisible(false);
     povUnusedPill.setTooltip(createHint("tables.tables_sidebar_tabledata.pov_unused_hint"));
     tableFilesBox.managedProperty().bindBidirectional(tableFilesBox.visibleProperty());
+    initFpLaunchOptions();
 
     autoFillBtn.managedProperty().bindBidirectional(autoFillBtn.visibleProperty());
     extrasPanel.managedProperty().bindBidirectional(extrasPanel.visibleProperty());

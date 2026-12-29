@@ -156,6 +156,8 @@ public class EmulatorsController implements Initializable, StudioFXController, P
   private VBox mediasFolderBox;
   @FXML
   private CheckBox mediasFolderCheckbox;
+  @FXML
+  private Label mediasFolderHint;
 
   @FXML
   private Button openFolderButtonLaunch;
@@ -396,6 +398,16 @@ public class EmulatorsController implements Initializable, StudioFXController, P
 
   private boolean isMissingFolder(String folder, @Nullable String savedFolder) {
     return !folder.equals(savedFolder) && !folderExists(folder);
+  }
+
+  /**
+   * Without a media folder there is nothing to copy: the server uses the medias folder of the tables directly.
+   */
+  private void updateMediasFolderHint() {
+    boolean noMediaFolder = client.getFrontendService().getFrontendType().equals(FrontendType.Popper)
+        && StringUtils.isBlank(customField1.getText());
+    mediasFolderCheckbox.setDisable(noMediaFolder);
+    mediasFolderHint.setText(Messages.get(noMediaFolder ? "components.emulators.copy_medias_no_media_folder" : "components.emulators.copy_medias_hint"));
   }
 
   /**
@@ -1107,6 +1119,8 @@ public class EmulatorsController implements Initializable, StudioFXController, P
     });
     launchFolderField.setOnAction(e -> updateTablesFolderFromLaunchFolder());
     mediasFolderCheckbox.setOnAction(e -> saveMediasFolderSetting());
+    customField1.textProperty().addListener((obs, oldText, text) -> updateMediasFolderHint());
+    updateMediasFolderHint();
 
     createBtn.setVisible(Features.EMULATORS_CRUD);
     deleteBtn.setVisible(Features.EMULATORS_CRUD);

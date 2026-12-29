@@ -60,7 +60,8 @@ public class CardLayerScores extends Canvas implements CardLayer {
     //----------
     // Now render blocks
 
-    double WIDTH = width / zoomX;
+    // the font is scaled with zoomY, so the available width must be too
+    double WIDTH = width / zoomY;
     double HEIGHT = height / zoomY;
 
     double fontSIZE = Math.max(template.getScoreFontSize(), 20);
@@ -74,52 +75,52 @@ public class CardLayerScores extends Canvas implements CardLayer {
     }
     while (computeTotalWIDTH(textColumns, FONT) >= WIDTH && fontSIZE-- > 20);
 
-    //yStart = centerYToRemainingSpace(textColumns, yStart, remainingHeight);
-    //int columnsWidth = getColumnsWidth(textColumns);
-    //double remainingXSpace = width - columnsWidth;
-
     Font font = createFont(template.getScoreFontName(), template.getScoreFontStyle(), fontSIZE * zoomY);
     g.setFont(font);
     g.setFill(Paint.valueOf(template.getFontColor()));
     g.setTextBaseline(VPos.CENTER);
 
 
-    double totalWidth = computeTotalWIDTH(textColumns, FONT);
+    // From here, everything is in image coordinates and measured with the rendered font
+    double rowMargin = template.getRowMargin() * zoomY;
+    double totalWidth = 0;
+    double totalHeight = 0;
+    for (int i = 0; i < textColumns.size(); i++) {
+      TextColumn textColumn = textColumns.get(i);
+      // the gap behind the last column is not visible and must not move the text
+      boolean last = i == textColumns.size() - 1;
+      totalWidth += last ? textColumn.getTextWidth(font) : textColumn.getWIDTH(FONT) * zoomY;
+      totalHeight = Math.max(totalHeight, textColumn.getRenderedHeight(font, rowMargin));
+    }
+
     int alignment = template.getScoresAlignment();
-    double x = (WIDTH / 2) - (totalWidth / 2);
+    double x = (width - totalWidth) / 2;
     if (CardTemplate.isOn(alignment, CardTemplate.LEFT)) {
       x = 0;
     }
     else if (CardTemplate.isOn(alignment, CardTemplate.RIGHT)) {
-      x = WIDTH - totalWidth;
+      x = width - totalWidth;
     }
 
-    double totalHeight = computeTotalHEIGHT(textColumns, FONT);
-    double y = (HEIGHT / 2) - (totalHeight / 2);
+    double y = (height - totalHeight) / 2;
     if (CardTemplate.isOn(alignment, CardTemplate.TOP)) {
       y = 0;
     }
     else if (CardTemplate.isOn(alignment, CardTemplate.BOTTOM)) {
-      y = HEIGHT - totalHeight;
+      y = height - totalHeight;
     }
 
-    // one line added in columns, so put half on top and half on bottom
+    // text that does not fit is cut off at the end, not at the beginning
+    x = Math.max(0, x);
+    y = Math.max(0, y);
+
     for (TextColumn textColumn : textColumns) {
-      textColumn.renderAt(g, x, y, template.getRowMargin() * zoomY);
-      x += textColumn.getWIDTH(FONT) * zoomX;
+      textColumn.renderAt(g, x, y, rowMargin);
+      x += textColumn.getWIDTH(FONT) * zoomY;
     }
   }
 
   //----------------------------------------------------
-
-  /*private int getColumnsWidth(List<TextColumn> textColumns) {
-    int width = 0;
-    for (TextColumn textColumn : textColumns) {
-      width = width + textColumn.getWidth();
-    }
-    return width;
-  }*/
-
 
   private int computeTotalWIDTH(List<TextColumn> columns, Font FONT) {
     int width = 0;
@@ -127,14 +128,6 @@ public class CardLayerScores extends Canvas implements CardLayer {
       width = width + column.getWIDTH(FONT);
     }
     return width;
-  }
-
-  private int computeTotalHEIGHT(List<TextColumn> columns, Font FONT) {
-    int height = 0;
-    for (TextColumn column : columns) {
-      height = height + column.getHEIGHT(FONT);
-    }
-    return height;
   }
 
   List<TextColumn> createTextColumns(CardTemplate template, List<TextBlock> blocks, Font FONT, double HEIGHT) {
@@ -203,12 +196,26 @@ public class CardLayerScores extends Canvas implements CardLayer {
       }
     }
 
-    public int getHEIGHT(Font FONT) {
-      int HEIGHT = 0;
+    /**
+     * The width of the text only, without the gap to the next column
+     */
+    public int getTextWidth(Font font) {
+      int width = 0;
       for (TextBlock block : blocks) {
-        HEIGHT = Math.max(block.getHEIGHT(FONT), HEIGHT);
+        width = Math.max(block.getTextWidth(font), width);
       }
-      return HEIGHT;
+      return width;
+    }
+
+    /**
+     * The height that is used by {@link #renderAt}
+     */
+    public double getRenderedHeight(Font font, double rowMargin) {
+      double height = 0;
+      for (TextBlock block : blocks) {
+        height += block.lines.size() * (font.getSize() + rowMargin);
+      }
+      return height;
     }
   }
 
@@ -224,7 +231,8 @@ public class CardLayerScores extends Canvas implements CardLayer {
     }
 
     public void addLine(String line, boolean isExternal) {
-      this.lines.add(line);
+      // trailing whitespaces are not visible, but would move centered and right aligned scores
+      this.lines.add(line.stripTrailing());
       this.externals.add(isExternal);
     }
 
@@ -275,13 +283,19 @@ public class CardLayerScores extends Canvas implements CardLayer {
       return (int) (theText.getBoundsInLocal().getHeight() * this.lines.size()) + (this.lines.size() * template.getRowMargin());
     }
 
+    /**
+     * The width of the text including the gap to the next column
+     */
     public int getWIDTH(Font font) {
-      int offset = getOffsetForFont(font);
-      int maxWIDTH = 0;
+      return getTextWidth(font) + getOffsetForFont(font);
+    }
+
+    public int getTextWidth(Font font) {
+      int maxWidth = 0;
       for (String line : lines) {
-        maxWIDTH = Math.max(maxWIDTH, getTextWidth(line, font));
+        maxWidth = Math.max(maxWidth, getTextWidth(line, font));
       }
-      return maxWIDTH + offset;
+      return maxWidth;
     }
 
     /**

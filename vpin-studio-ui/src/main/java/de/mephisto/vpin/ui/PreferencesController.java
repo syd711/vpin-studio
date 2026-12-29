@@ -321,6 +321,7 @@ public class PreferencesController extends SettingsSceneController implements In
     tools.item("preference-backglass.fxml", Messages.get("preferences.nav.backglass_server"), "mdi2m-monitor-dashboard");
     tools.item("preference-dof.fxml", Messages.get("preferences.nav.dof"), "mdi2l-led-strip-variant").setEnabled(Studio.isServerWindows());
     tools.item("preference-doflinx.fxml", Messages.get("preferences.nav.doflinx"), "mdi2l-lightbulb-on-outline").setEnabled(Studio.isServerWindows());
+    tools.item("preference-future-pinball.fxml", Messages.get("preferences.nav.future_pinball"), "mdi2g-gamepad-variant-outline").setEnabled(Studio.isServerWindows());
     tools.item("preference-dmd.fxml", Messages.get("preferences.nav.dmd"), "mdi2d-dots-grid").setEnabled(Features.DMD_DEVICE_INI || vpx109);
     tools.item("preference-mame.fxml", Messages.get("preferences.nav.mame"), "mdi2c-chip").setEnabled(Features.VPINMAME_OPTIONS || vpx109);
     tools.item("preference-pinemhi.fxml", Messages.get("preferences.nav.pinemhi"), "mdi2f-format-list-numbered").setEnabled(Features.NVRAM_PARSING_USE_PINEMHI);

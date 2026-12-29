@@ -84,7 +84,7 @@ public class MediasFolderService implements InitializingBean, GameDataChangedLis
 
   /**
    * @return true if the media of the game can be copied next to the table: a VPX 10.8.1+ table in its own folder. In
-   * Standalone mode, the medias folder is the only media folder already.
+   * Standalone mode and for emulators without a media folder, the medias folder is the only media folder already.
    */
   public boolean isSupported(@NonNull Game game) {
     GameEmulator emulator = game.getEmulator();
@@ -92,7 +92,7 @@ public class MediasFolderService implements InitializingBean, GameDataChangedLis
       return false;
     }
     MediaAccessStrategy strategy = frontendService.getFrontendConnector().getMediaAccessStrategy();
-    return strategy != null && !(strategy instanceof StandaloneMediaAccessStrategy)
+    return strategy != null && !strategy.isUsingMediasFolder(game)
         && game.getGameFile().exists()
         && FolderLookupService.isOwnTableFolder(game.getGameFolder(), emulator.getGamesFolder());
   }
