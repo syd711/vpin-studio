@@ -230,7 +230,7 @@ public class DOFService implements InitializingBean {
   }
 
   /**
-   * The MSI installer puts the DLLs into the subfolders "x64" and "x86", the ZIP releases have them in the root folder.
+   * The installer puts the DLLs into the subfolders "x64" and "x86", the ZIP releases have them in the root folder.
    */
   public static boolean isMultiPlatformInstallation(@NonNull File installationFolder) {
     return !hasBinaries(installationFolder)
