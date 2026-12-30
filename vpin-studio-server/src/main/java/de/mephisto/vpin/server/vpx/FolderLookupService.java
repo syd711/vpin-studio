@@ -157,6 +157,14 @@ public class FolderLookupService {
     return isPluginUsed(emulator, "PinMAME") && isPinMamePluginUsed(game, emulator) && isTablePluginEnabled(game, emulator, "VNI");
   }
 
+  /**
+   * @return true if the Serum plugin of VPX 10.9 colorizes the table, it reads .cROMc but no .cRZ files
+   */
+  public boolean isSerumPluginUsed(@NonNull Game game) {
+    GameEmulator emulator = game.getEmulator();
+    return isPluginUsed(emulator, "PinMAME") && isPinMamePluginUsed(game, emulator) && isTablePluginEnabled(game, emulator, "Serum");
+  }
+
   private boolean isTablePluginEnabled(@NonNull Game game, @NonNull GameEmulator emulator, @NonNull String pluginId) {
     Boolean enabled = VpxIni.parseBool(vpxSettingsService.getTableIniValue(game, "Plugin." + pluginId, "Enable"));
     return enabled != null ? vpxSettingsService.isTablePluginEnabled(emulator, pluginId, enabled) : vpxSettingsService.isPluginEnabled(emulator, pluginId);

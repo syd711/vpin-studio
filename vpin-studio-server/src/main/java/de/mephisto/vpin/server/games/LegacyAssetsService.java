@@ -166,6 +166,9 @@ public class LegacyAssetsService {
           copy(copy.getKey(), copy.getValue());
         }
       }
+      if (candidate.type() == LegacyAssetType.ALT_COLOR) {
+        altColorService.convertInstalledSerumFile(game);
+      }
       if (candidate.type() == LegacyAssetType.ROM) {
         // the plugin does not read the VPMAlias.txt of VPinMAME
         VPinMameRomAliasService.writeTableAlias(game.getGameFolder(), game.getRom(), game.getRomAlias());

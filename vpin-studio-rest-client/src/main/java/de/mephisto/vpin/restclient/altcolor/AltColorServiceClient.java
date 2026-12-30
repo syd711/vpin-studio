@@ -47,6 +47,13 @@ public class AltColorServiceClient extends VPinStudioClientService {
     return getRestClient().post(API + "altcolor/" + gameId + "/convertpac", new HashMap<>(), JobDescriptor.class);
   }
 
+  /**
+   * Converts the .cRZ file for the Serum plugin of VPX 10.9, the result has an error if this failed.
+   */
+  public JobDescriptor convertSerumFile(int gameId) {
+    return getRestClient().post(API + "altcolor/" + gameId + "/convertcrz", new HashMap<>(), JobDescriptor.class);
+  }
+
   public boolean restore(int gameId, String filename) throws Exception {
     return getRestClient().put(API + "altcolor/restore/" + gameId + "/" + filename, new HashMap<>(), Boolean.class);
   }

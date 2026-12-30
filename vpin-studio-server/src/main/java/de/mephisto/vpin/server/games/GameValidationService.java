@@ -760,7 +760,10 @@ public class GameValidationService implements InitializingBean, PreferenceChange
             return;
         }
         String name = !StringUtils.isEmpty(game.getRomAlias()) ? game.getRomAlias() : game.getRom();
-        result.add(ValidationStateFactory.create(CODE_ALT_COLOR_SERUM_CROMC_REQUIRED, StringUtils.defaultString(name) + "." + UploaderAnalysis.CROMC_SUFFIX));
+        String fileName = StringUtils.defaultString(name) + "." + UploaderAnalysis.CROMC_SUFFIX;
+        result.add(altColorService.isSerumFileConvertible(game)
+            ? ValidationStateFactory.create(CODE_ALT_COLOR_SERUM_CROMC_REQUIRED, fileName, GameValidationCode.OPTION_SERUM_CONVERTIBLE)
+            : ValidationStateFactory.create(CODE_ALT_COLOR_SERUM_CROMC_REQUIRED, fileName));
     }
 
     /**

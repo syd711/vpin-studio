@@ -103,6 +103,25 @@ public class AltColorResource {
     }
   }
 
+  /**
+   * Converts the .cRZ file for the Serum plugin of VPX 10.9.
+   */
+  @PostMapping("{id}/convertcrz")
+  public JobDescriptor convertSerumFile(@PathVariable("id") int id) {
+    Game game = gameService.getGame(id);
+    if (game == null) {
+      throw new ResponseStatusException(NOT_FOUND);
+    }
+    try {
+      altColorService.convertSerumFile(game);
+      return JobDescriptorFactory.ok(id);
+    }
+    catch (Exception e) {
+      LOG.error("Failed to convert the .cRZ file of \"{}\": {}", game.getGameDisplayName(), e.getMessage(), e);
+      return JobDescriptorFactory.error(e.getMessage(), id);
+    }
+  }
+
   @DeleteMapping("{id}")
   public boolean delete(@PathVariable("id") int id) {
     Game game = gameService.getGame(id);

@@ -1,5 +1,6 @@
 package de.mephisto.vpin.commons;
 
+import de.mephisto.vpin.commons.utils.JavaToolProcess;
 import de.mephisto.vpin.restclient.system.MonitorInfo;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -83,7 +84,7 @@ final class SdlLinuxDisplays {
   private static List<SdlDisplay> read(@NonNull List<String> libraries) {
     Process process = null;
     try {
-      process = new ProcessBuilder(getCommand(libraries)).redirectErrorStream(true).start();
+      process = new ProcessBuilder(JavaToolProcess.getCommand(SdlDisplayTool.class, libraries)).redirectErrorStream(true).start();
       process.getOutputStream().close();
       if (!process.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
         LOG.warn("Reading the SDL displays timed out.");
@@ -111,23 +112,6 @@ final class SdlLinuxDisplays {
       }
     }
     return List.of();
-  }
-
-  @NonNull
-  private static List<String> getCommand(@NonNull List<String> libraries) {
-    List<String> command = new ArrayList<>(List.of(new File(System.getProperty("java.home"), "bin/java").getPath(),
-        "-Xmx64m", "-Djava.awt.headless=true", "--enable-native-access=ALL-UNNAMED", "-cp", System.getProperty("java.class.path")));
-    String launcher = "org.springframework.boot.loader.launch.PropertiesLauncher";
-    if (ClassLoader.getSystemResource(launcher.replace('.', '/') + ".class") != null) {
-      // the classes are inside the jars of the server jar
-      command.add("-Dloader.main=" + SdlDisplayTool.class.getName());
-      command.add(launcher);
-    }
-    else {
-      command.add(SdlDisplayTool.class.getName());
-    }
-    command.addAll(libraries);
-    return command;
   }
 
   @NonNull

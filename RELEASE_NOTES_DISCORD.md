@@ -2,13 +2,14 @@ Hi there!
 
 VPin Studio version **6.5.0** has been released. Please read the summary of the release notes below.
 
-- **VR profiles**: Create several VR setups, e.g. for a smaller player or faster graphics, and switch between them in the toolbar.
+- **VR profiles**: Create several VR setups and switch between them in the toolbar.
 - **Easier VR setup**: Save your current VPX settings as VR settings with one click. With VPX 10.9, changes made in VR no longer affect your desktop settings.
-- **Create ROMs**: Install VPMU in the System Manager and create ROMs of newer machines, e.g. Stern SPIKE, from the manufacturer's software (not included). VPX 10.9 can play them with the VPMU plugin.
+- **VPMU support**: Install VPMU in the System Manager and create ROMs of newer machines, e.g. Stern SPIKE, from the manufacturer's software (not included). VPX 10.9 can play them with the VPMU plugin.
 - **Future Pinball**: The backbox no longer covers the PUP pack of PinEvent tables, and the DMD can be shown with dmdext.
 - **Linux**: VPX 10.9 is fully detected on Linux servers, including its settings check, plugins and display windows.
 - **rom2altsound**: The tool that creates ALT sounds from ROMs is now installed and updated in the System Manager.
-- **ROM files**: See if the ROM of a table is missing, and delete ROM files or open their folder from the sidebar.
+- **Serum colors for VPX 10.9**: Serum v2 `.cRZ` files are converted automatically.
+- **ROM files**: See if a ROM is missing, delete it or open its folder.
 - **Media next to the table**: VPX 10.9 emulators without a media folder in Popper now use the `medias` folder of each table.
 - **DOF updates**: The latest DOF versions (3.3) are offered again.
 

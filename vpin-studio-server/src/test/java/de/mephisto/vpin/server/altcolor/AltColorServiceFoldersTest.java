@@ -24,8 +24,12 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -42,6 +46,8 @@ public class AltColorServiceFoldersTest {
   private GameLifecycleService gameLifecycleService;
   @Mock
   private FolderLookupService folderLookupService;
+  @Mock
+  private SerumConverterService serumConverterService;
 
   @InjectMocks
   private AltColorService altColorService;
@@ -59,9 +65,9 @@ public class AltColorServiceFoldersTest {
     vniFolder = tempDir.resolve("vni/twst_405").toFile();
 
     game = mock(Game.class);
-    when(game.getEmulator()).thenReturn(mock(GameEmulator.class));
-    when(game.getRom()).thenReturn("twst_405");
-    when(folderLookupService.getAltColorFolders(game, "twst_405")).thenReturn(List.of(serumFolder, vniFolder));
+    lenient().when(game.getEmulator()).thenReturn(mock(GameEmulator.class));
+    lenient().when(game.getRom()).thenReturn("twst_405");
+    lenient().when(folderLookupService.getAltColorFolders(game, "twst_405")).thenReturn(List.of(serumFolder, vniFolder));
   }
 
   @Test
@@ -80,6 +86,47 @@ public class AltColorServiceFoldersTest {
     // the first folder wins
     Files.write(serumFolder.toPath().resolve("twst_405.cROMc"), CROMcFileTest.cROMc(5, 2));
     assertThat(altColorService.isSerumV1(game)).isFalse();
+  }
+
+  @Test
+  void uploadedCRZFileIsConvertedForTheSerumPlugin() throws Exception {
+    when(folderLookupService.isSerumPluginUsed(game)).thenReturn(true);
+    when(folderLookupService.isColorizationPluginUsed(game)).thenReturn(true);
+    when(folderLookupService.getSerumInstallFolder(game, "twst_405")).thenReturn(serumFolder);
+    when(folderLookupService.getVniInstallFolder(game, "twst_405")).thenReturn(vniFolder);
+    when(serumConverterService.isSupported()).thenReturn(true);
+    File download = Files.write(tempDir.resolve("colors.cRZ"), CRZFileTest.cRZ(16)).toFile();
+
+    // a failed conversion must not fail the upload
+    File crz = new File(serumFolder, "twst_405.cRZ");
+    File cROMc = new File(serumFolder, "twst_405.cROMc");
+    doThrow(new IOException("offline")).when(serumConverterService).convert(crz, cROMc);
+    assertThat(altColorService.installAltColorFromFile(game, download).getError()).isNull();
+    assertThat(crz).exists();
+    assertThat(altColorService.isSerumFileConvertible(game)).isTrue();
+    verify(serumConverterService).convert(crz, cROMc);
+
+    // Serum v1 is not converted
+    Files.write(crz.toPath(), CRZFileTest.cRZ(13));
+    assertThat(altColorService.isSerumFileConvertible(game)).isFalse();
+    altColorService.convertInstalledSerumFile(game);
+    verify(serumConverterService).convert(crz, cROMc);
+
+    // an existing .cROMc file is not replaced
+    Files.write(crz.toPath(), CRZFileTest.cRZ(16));
+    create(serumFolder, "twst_405.cROMc");
+    assertThat(altColorService.isSerumFileConvertible(game)).isFalse();
+    assertThatThrownBy(() -> altColorService.convertSerumFile(game)).isInstanceOf(IOException.class);
+    verify(serumConverterService).convert(crz, cROMc);
+  }
+
+  @Test
+  void cRZFileIsNotConvertedWithoutTheSerumPlugin() throws Exception {
+    Files.createDirectories(serumFolder.toPath());
+    Files.write(serumFolder.toPath().resolve("twst_405.cRZ"), CRZFileTest.cRZ(16));
+    altColorService.convertInstalledSerumFile(game);
+    assertThatThrownBy(() -> altColorService.convertSerumFile(game)).isInstanceOf(IOException.class);
+    verify(serumConverterService, never()).convert(any(), any());
   }
 
   @Test

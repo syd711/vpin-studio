@@ -162,6 +162,7 @@ vpin-studio-logs.zip
 /nul
 /resources/vpxscripts/**
 /resources/vpmu/
+/resources/libserum/
 /resources/rom2altsound/
 /resources/vpmu-uploads/
 /resources/vr/**

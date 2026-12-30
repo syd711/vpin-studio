@@ -55,6 +55,8 @@ public interface GameValidationCode {
   int CODE_ALT_COLOR_FILES_MISSING = 82;
   /** VPX 10.9: the Serum plugin only loads a .cROMc, not a .cRZ */
   int CODE_ALT_COLOR_SERUM_CROMC_REQUIRED = 83;
+  /** the second option of the code above if the .cRZ file can be converted */
+  String OPTION_SERUM_CONVERTIBLE = "convertible";
   int CODE_ALT_COLOR_DMDDEVICE_FILES_MISSING = 84;
   /** the plugins of VPX 10.9 do not load the installed colorization, options: {@link AltColorIssue}, folder or plugin */
   int CODE_ALT_COLOR_VPX109_UNUSED = 85;

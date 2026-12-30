@@ -483,6 +483,15 @@ Never bundle ROMs, images or keys, also not for tests.
   Never add a `delete` entry to `sync.json`: it would remove the installations of the users on every server start.
 - **Feature flag:** `FeaturesInfo.ROM2ALTSOUND_ENABLED`. The button of the ALT Sound sidebar is only visible if the component is installed.
 
+## Serum conversion
+
+The Serum plugin of VPX 10.9 (libserum 3) only loads `.cROMc` files. `SerumConverterService` converts Serum v2 `.cRZ` files with
+libserum 2.8.2: it writes the `.cROMc` itself when it loads a `.cRZ`, and libserum 3 still plays that format. Windows and Linux (x64, ARM64).
+
+- libserum is GPL: it is downloaded on first use (pinned version and SHA-256) to `resources/libserum`, never bundle it.
+- It runs in a separate process (`JavaToolProcess`, `SerumConverterTool`). Never update it to 3.x, which can not read `.cRZ` files.
+- Serum v1 is refused. libserum 3 loads unsigned files of its own format 30 seconds late on purpose, do not work around this.
+
 ## Bug reports
 
 "Report a Problem" (Help & Support, and `WidgetFactory.showAlert` if an error was logged within the last 10 s, see

@@ -63,6 +63,9 @@ public class AltColorService implements InitializingBean {
   @Autowired
   private FolderLookupService folderLookupService;
 
+  @Autowired
+  private SerumConverterService serumConverterService;
+
   public void setAltColorEnabled(@NonNull Game game, boolean b) {
     String rom = game.getRom();
     if (game.isVpxGame() && !StringUtils.isEmpty(rom)) {
@@ -225,6 +228,7 @@ public class AltColorService implements InitializingBean {
       copyAltColorFiles(source, target, false, vniPlugin, convertPac);
       copyAltColorFiles(new File(source, "backups"), target, true, false, false);
     }
+    convertInstalledSerumFile(target);
   }
 
   private void copyAltColorFiles(@NonNull File source, @NonNull Game target, boolean backups, boolean vniPlugin, boolean convertPac) {
@@ -367,6 +371,65 @@ public class AltColorService implements InitializingBean {
   }
 
   /**
+   * Whether the Serum plugin of VPX 10.9 is used for a table that only has a .cRZ file, and the file can be converted.
+   */
+  public boolean isSerumFileConvertible(@NonNull Game game) {
+    if (!folderLookupService.isSerumPluginUsed(game) || !serumConverterService.isSupported() || getAltColorType(game) != AltColorTypes.serum) {
+      return false;
+    }
+    File crzFile = findSerumFile(game);
+    return crzFile != null && CRZFile.readSerumVersion(crzFile) == CROMcFile.SERUM_V2;
+  }
+
+  /**
+   * Converts the .cRZ file of a table that is colorized by the Serum plugin of VPX 10.9, which only reads .cROMc files. The
+   * file is written to the folder next to the table, the .cRZ file is kept.
+   *
+   * @throws IOException with a localized message if there is nothing to convert or the conversion fails
+   */
+  public void convertSerumFile(@NonNull Game game) throws IOException {
+    if (!folderLookupService.isSerumPluginUsed(game)) {
+      throw new IOException(ServerMessages.msg("altcolor.error.crz_plugin_disabled"));
+    }
+    // a .cROMc file is never replaced
+    File crzFile = getAltColorType(game) == AltColorTypes.serum ? findSerumFile(game) : null;
+    File folder = getInstallFolder(game, UploaderAnalysis.CROMC_SUFFIX);
+    if (crzFile == null || folder == null) {
+      throw new IOException(ServerMessages.msg("altcolor.error.crz_missing"));
+    }
+    serumConverterService.convert(crzFile, new File(folder, getRomName(game) + "." + UploaderAnalysis.CROMC_SUFFIX));
+    gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.ALT_COLOR, null);
+  }
+
+  /**
+   * Converts a .cRZ file that has just been installed. Without a conversion the table validation still reports the file.
+   */
+  public void convertInstalledSerumFile(@NonNull Game game) {
+    if (isSerumFileConvertible(game)) {
+      try {
+        convertSerumFile(game);
+      }
+      catch (IOException e) {
+        LOG.error("Failed to convert the .cRZ file of \"{}\": {}", game.getGameDisplayName(), e.getMessage(), e);
+      }
+    }
+  }
+
+  /**
+   * The .cRZ file of the first folder that has one, preferably the one with the name of the alias or the ROM.
+   */
+  @Nullable
+  private File findSerumFile(@NonNull Game game) {
+    String fileName = getRomName(game) + "." + UploaderAnalysis.SERUM_SUFFIX;
+    return getAltColorFolders(game).stream()
+        .map(folder -> folder.listFiles(file -> file.isFile() && hasSuffix(file, UploaderAnalysis.SERUM_SUFFIX)))
+        .filter(files -> files != null && files.length > 0)
+        .findFirst()
+        .map(files -> Arrays.stream(files).filter(file -> fileName.equalsIgnoreCase(file.getName())).findFirst().orElseGet(() -> getLatest(files)))
+        .orElse(null);
+  }
+
+  /**
    * DmdDevice uses the latest file if there are several ones.
    */
   @NonNull
@@ -468,6 +531,7 @@ public class AltColorService implements InitializingBean {
       installAltColorFromArchive(analysis, game, out, AssetType.CRZ, romName + "." + UploaderAnalysis.SERUM_SUFFIX);
       installAltColorFromArchive(analysis, game, out, AssetType.CROMC, romName + "." + UploaderAnalysis.CROMC_SUFFIX);
     }
+    convertInstalledSerumFile(game);
 
     setAltColorEnabled(game, true);
     return error;
@@ -519,6 +583,7 @@ public class AltColorService implements InitializingBean {
           installAltColorFromFile(game, name, out, romName + "." + UploaderAnalysis.SERUM_SUFFIX);
           installAltColorFromFile(game, name, out, romName + "." + UploaderAnalysis.CROMC_SUFFIX);
         }
+        convertInstalledSerumFile(game);
       }
       catch (IOException e) {
         LOG.error("Failed to copy alt color file: {}", e.getMessage(), e);
@@ -638,6 +703,7 @@ public class AltColorService implements InitializingBean {
       File target = new File(folder, name + "." + suffix);
       FileUtils.copyFile(backupFile, target);
       LOG.info("Restored backup {} to {}", backupFile.getAbsolutePath(), target.getAbsolutePath());
+      convertInstalledSerumFile(game);
       return true;
     }
     catch (Exception e) {

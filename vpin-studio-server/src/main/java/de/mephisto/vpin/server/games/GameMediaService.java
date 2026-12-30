@@ -470,6 +470,7 @@ public class GameMediaService extends MediaService {
           LOG.error("Failed to convert the .pac file of \"{}\": {}", game.getGameDisplayName(), e.getMessage(), e);
         }
       }
+      altColorService.convertInstalledSerumFile(game);
       gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.ALT_COLOR, altColor.get(0).getName());
     }
 

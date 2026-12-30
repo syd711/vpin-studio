@@ -355,6 +355,15 @@ public class GameValidationServiceTest {
   }
 
   @Test
+  void serumCRZ_thatCanBeConverted_hasTheOption() {
+    Game game = serumGameOn("10.9.0.1234");
+    when(altColorService.isSerumFileConvertible(game)).thenReturn(true);
+
+    ValidationState state = service.validateAltColor(game).stream().filter(s -> s.getCode() == CODE_ALT_COLOR_SERUM_CROMC_REQUIRED).findFirst().orElseThrow();
+    assertEquals(List.of("rom.cROMc", OPTION_SERUM_CONVERTIBLE), state.getOptions());
+  }
+
+  @Test
   void serumCRZ_onVpx108_isFine() {
     Game game = serumGameOn("10.8.1.3000");
 

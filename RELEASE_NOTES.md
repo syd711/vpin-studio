@@ -109,6 +109,10 @@ from the software of the manufacturer. ROMs are not included, you have to provid
 - **PAC Colorizations for VPX 10.9**: VPX 10.9 does not read `.pac` files. They are converted to `.pal` and `.vni` files now when
   they are uploaded for a VPX 10.9 table, copied from a VPX 10.8 table or restored. "Convert to VNI" in the popover of the
   status icon converts the ones that are already installed. The original file is kept.
+- **Serum Colorizations for VPX 10.9**: VPX 10.9 does not read `.cRZ` files. Serum v2 colorizations are converted to `.cROMc` files
+  now when they are uploaded for a VPX 10.9 table, copied from a VPX 10.8 table or restored. "Convert to .cROMc" in the popover of
+  the status icon converts the ones that are already installed. The original file is kept. libserum 2.8.2 is downloaded from
+  GitHub for the first conversion.
 - **Serum v1 Colorizations**: The table validation reports `.cROMc` files with a Serum v1 colorization for VPX 10.9 tables. VPX 10.9
   only plays Serum v2, these tables run without colors.
 

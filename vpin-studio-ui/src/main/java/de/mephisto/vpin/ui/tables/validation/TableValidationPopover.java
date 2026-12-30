@@ -318,7 +318,7 @@ public class TableValidationPopover {
       addVpx109Actions(validation.getOptions(), actions);
     }
     else {
-      addActions(code, actions);
+      addActions(code, validation.getOptions(), actions);
     }
     return createAlert(label, text, getHelpText(code), actions, null, List.of(code));
   }
@@ -499,7 +499,7 @@ public class TableValidationPopover {
 
   //------------------------------------------- actions ---------------------------------------------------------------
 
-  private void addActions(int code, List<Button> actions) {
+  private void addActions(int code, List<String> options, List<Button> actions) {
     switch (code) {
       case CODE_VPX_NOT_EXISTS -> addTableData(actions);
       case CODE_NO_ROM -> {
@@ -582,7 +582,16 @@ public class TableValidationPopover {
         addSection(actions, Section.Mame);
         addSection(actions, Section.AltColor);
       }
-      case CODE_ALT_COLOR_FILES_MISSING, CODE_ALT_COLOR_SERUM_CROMC_REQUIRED, CODE_ALT_COLOR_SERUM_V1_UNSUPPORTED,
+      case CODE_ALT_COLOR_SERUM_CROMC_REQUIRED -> {
+        // not set for Serum v1 files and by older servers
+        if (options.contains(GameValidationCode.OPTION_SERUM_CONVERTIBLE)) {
+          Button button = createButton(Messages.get("validation.action.convert_crz"), "mdi2p-palette-outline", this::convertSerumFile);
+          button.setTooltip(new Tooltip(Messages.get("validation.action.convert_crz_tooltip")));
+          actions.add(button);
+        }
+        addSection(actions, Section.AltColor);
+      }
+      case CODE_ALT_COLOR_FILES_MISSING, CODE_ALT_COLOR_SERUM_V1_UNSUPPORTED,
            CODE_ALT_COLOR_VPX109_UNUSED -> addSection(actions, Section.AltColor);
       case CODE_ALT_COLOR_DMDDEVICE_FILES_MISSING -> {
         addSection(actions, Section.AltColor);
@@ -651,6 +660,23 @@ public class TableValidationPopover {
         .onErrorLater(e -> {
           LOG.error("Failed to convert the .pac file of {}: {}", game.getGameDisplayName(), e.getMessage(), e);
           WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.pac_conversion_failed", e.getMessage()));
+        });
+  }
+
+  private void convertSerumFile() {
+    hide();
+    JFXFuture.supplyAsync(() -> client.getAltColorService().convertSerumFile(game.getId()))
+        .thenAcceptLater(result -> {
+          if (!StringUtils.isEmpty(result.getError())) {
+            WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.crz_conversion_failed", result.getError()));
+            return;
+          }
+          EventManager.getInstance().notifyTableChange(game.getId(), game.getRom());
+          WidgetFactory.showInformation(Studio.stage, Messages.get("msg.pac_converted", game.getGameDisplayName()), null);
+        })
+        .onErrorLater(e -> {
+          LOG.error("Failed to convert the .cRZ file of {}: {}", game.getGameDisplayName(), e.getMessage(), e);
+          WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.crz_conversion_failed", e.getMessage()));
         });
   }
 
