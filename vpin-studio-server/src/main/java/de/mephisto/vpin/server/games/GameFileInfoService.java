@@ -51,7 +51,20 @@ public class GameFileInfoService {
       case DMD -> StringUtils.isEmpty(game.getDMDProjectFolder()) ? null : folder(dmdService.getDmdFolder(game), gameFolder);
       case PUPPACK -> folder(getPupPackFolder(game), getPupVideosFolder(game));
       case HIGHSCORE -> getHighscoreFileInfo(game);
+      case ROM -> getRomFileInfo(game);
     };
+  }
+
+  /**
+   * The ROM of the table is selected in its folder, which is opened too if the ROM is missing.
+   */
+  @Nullable
+  private FileInfo getRomFileInfo(@NonNull Game game) {
+    if (game.getEmulator() == null) {
+      return null;
+    }
+    File romFile = folderLookupService.getRomFile(game);
+    return romFile != null && romFile.exists() ? file(romFile, null) : folder(folderLookupService.getRomFolder(game), null);
   }
 
   @Nullable

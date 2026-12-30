@@ -261,6 +261,14 @@
                         <Pane HBox.hgrow="ALWAYS" />
                         <HBox alignment="CENTER_RIGHT" spacing="6.0">
                            <children>
+                              <Button fx:id="romExplorerBtn" mnemonicParsing="false" onAction="#onRom" styleClass="sm-collapsible-button, folder-component">
+                                 <graphic>
+                                    <FontIcon iconLiteral="mdi2f-folder-open" styleClass="c-icon-white" />
+                                 </graphic>
+                                 <tooltip>
+                                    <Tooltip text="%tables.tables_sidebar.open_rom_folder" />
+                                 </tooltip>
+                              </Button>
                               <Button mnemonicParsing="false" onAction="#onPrefsMame" styleClass="sm-collapsible-button">
                                  <graphic>
                                     <FontIcon iconLiteral="mdi2c-cog" styleClass="c-icon-white" />

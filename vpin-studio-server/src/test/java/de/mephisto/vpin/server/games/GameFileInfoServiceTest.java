@@ -1,12 +1,17 @@
 package de.mephisto.vpin.server.games;
 
+import de.mephisto.vpin.restclient.games.GameFileType;
 import de.mephisto.vpin.restclient.system.FileInfo;
+import de.mephisto.vpin.server.vpx.FolderLookupService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.File;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 public class GameFileInfoServiceTest {
 
@@ -54,5 +59,32 @@ public class GameFileInfoServiceTest {
     assertNotNull(info);
     assertEquals(tables, info.getFile());
     assertNull(GameFileInfoService.folder(null, null));
+  }
+
+  @Test
+  public void testRomFileOrRomFolder() throws Exception {
+    File roms = new File(tables, "roms");
+    assertTrue(roms.mkdirs());
+    File rom = new File(roms, "afm_113b.zip");
+
+    Game game = mock(Game.class);
+    when(game.getEmulator()).thenReturn(mock(GameEmulator.class));
+    FolderLookupService folderLookupService = mock(FolderLookupService.class);
+    when(folderLookupService.getRomFolder(game)).thenReturn(roms);
+    when(folderLookupService.getRomFile(game)).thenReturn(rom);
+    GameFileInfoService service = new GameFileInfoService();
+    ReflectionTestUtils.setField(service, "folderLookupService", folderLookupService);
+
+    // the ROM is missing: its folder is opened
+    FileInfo info = service.getFileInfo(game, GameFileType.ROM);
+    assertNotNull(info);
+    assertFalse(info.isFile());
+    assertEquals(roms, info.getFile());
+
+    assertTrue(rom.createNewFile());
+    info = service.getFileInfo(game, GameFileType.ROM);
+    assertNotNull(info);
+    assertTrue(info.isFile());
+    assertEquals(rom, info.getFile());
   }
 }

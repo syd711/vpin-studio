@@ -179,9 +179,33 @@
                                           </Label>
                                        </children>
                                     </HBox>
-                                    <Label styleClass="sm-hint" text="%tables.tables_sidebar_mame.rom_alias" GridPane.rowIndex="1" />
-                                    <Label fx:id="labelRomAlias" styleClass="sm-text, sm-mono" text="-" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                                    <Label styleClass="sm-hint" text="%tables.tables_sidebar_mame.rom_file" GridPane.rowIndex="1" />
+                                    <Label fx:id="labelRomFile" styleClass="sm-text, sm-mono" text="-" textOverrun="CENTER_ELLIPSIS" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                                       <graphic>
+                                          <FontIcon fx:id="romFileIcon" iconLiteral="mdi2c-check-circle-outline" iconSize="16" styleClass="c-icon-ok" />
+                                       </graphic>
+                                    </Label>
                                     <HBox alignment="CENTER_RIGHT" spacing="6.0" GridPane.columnIndex="2" GridPane.rowIndex="1">
+                                       <children>
+                                          <Button fx:id="deleteRomBtn" mnemonicParsing="false" onAction="#onRomDelete" styleClass="sm-button, sm-button-icon">
+                                             <graphic>
+                                                <FontIcon iconLiteral="mdi2d-delete-outline" iconSize="16" styleClass="c-icon-error" />
+                                             </graphic>
+                                             <tooltip>
+                                                <Tooltip text="%tables.tables_sidebar_mame.delete_rom" />
+                                             </tooltip>
+                                          </Button>
+                                          <!-- keeps the button aligned with the rows that have a help icon -->
+                                          <Label visible="false">
+                                             <graphic>
+                                                <FontIcon iconLiteral="mdi2h-help-circle-outline" iconSize="16" styleClass="c-icon-muted" />
+                                             </graphic>
+                                          </Label>
+                                       </children>
+                                    </HBox>
+                                    <Label styleClass="sm-hint" text="%tables.tables_sidebar_mame.rom_alias" GridPane.rowIndex="2" />
+                                    <Label fx:id="labelRomAlias" styleClass="sm-text, sm-mono" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                                    <HBox alignment="CENTER_RIGHT" spacing="6.0" GridPane.columnIndex="2" GridPane.rowIndex="2">
                                        <children>
                                           <Button fx:id="copyRomAliasBtn" mnemonicParsing="false" onAction="#onRomAliasCopy" styleClass="sm-button, sm-button-icon">
                                              <graphic>
@@ -189,6 +213,14 @@
                                              </graphic>
                                              <tooltip>
                                                 <Tooltip text="%tables.tables_sidebar_mame.copy_rom_alias" />
+                                             </tooltip>
+                                          </Button>
+                                          <Button fx:id="deleteAliasBtn" mnemonicParsing="false" onAction="#onAliasDelete" styleClass="sm-button, sm-button-icon">
+                                             <graphic>
+                                                <FontIcon iconLiteral="mdi2d-delete-outline" iconSize="16" styleClass="c-icon-error" />
+                                             </graphic>
+                                             <tooltip>
+                                                <Tooltip text="%tables.tables_sidebar_mame.delete_alias" />
                                              </tooltip>
                                           </Button>
                                           <Label>
@@ -201,9 +233,9 @@
                                           </Label>
                                        </children>
                                     </HBox>
-                                    <Label styleClass="sm-hint" text="%tables.tables_sidebar_mame.nvoffset" GridPane.rowIndex="2" />
-                                    <Label fx:id="nvOffsetLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="2" />
-                                    <HBox alignment="CENTER_RIGHT" spacing="6.0" GridPane.columnIndex="2" GridPane.rowIndex="2">
+                                    <Label styleClass="sm-hint" text="%tables.tables_sidebar_mame.nvoffset" GridPane.rowIndex="3" />
+                                    <Label fx:id="nvOffsetLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+                                    <HBox alignment="CENTER_RIGHT" spacing="6.0" GridPane.columnIndex="2" GridPane.rowIndex="3">
                                        <children>
                                           <Button fx:id="scriptBtn" mnemonicParsing="false" onAction="#onScriptEdit" styleClass="sm-button, sm-button-icon">
                                              <graphic>
@@ -219,6 +251,14 @@
                                              </graphic>
                                              <tooltip>
                                                 <Tooltip text="%tables.tables_sidebar_mame.edit_nvoffset" />
+                                             </tooltip>
+                                          </Button>
+                                          <Button fx:id="deleteNvOffsetBtn" mnemonicParsing="false" onAction="#onNvOffsetDelete" styleClass="sm-button, sm-button-icon">
+                                             <graphic>
+                                                <FontIcon iconLiteral="mdi2d-delete-outline" iconSize="16" styleClass="c-icon-error" />
+                                             </graphic>
+                                             <tooltip>
+                                                <Tooltip text="%tables.tables_sidebar_mame.delete_nvoffset" />
                                              </tooltip>
                                           </Button>
                                           <Label fx:id="nvOffsetHelpLabel">

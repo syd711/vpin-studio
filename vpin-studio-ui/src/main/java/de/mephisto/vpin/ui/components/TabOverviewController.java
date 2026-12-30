@@ -29,6 +29,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.ResourceBundle;
@@ -101,7 +102,10 @@ public class TabOverviewController implements Initializable, PreferenceChangeLis
 
     JFXFuture.supplyAsync(() -> client.getComponentService().getComponents())
         .thenAcceptLater(components -> {
-          for (ComponentRepresentation component : components) {
+          List<ComponentRepresentation> sorted = components.stream()
+              .sorted(Comparator.comparing(c -> c.getType().toString(), String.CASE_INSENSITIVE_ORDER))
+              .toList();
+          for (ComponentRepresentation component : sorted) {
             try {
               FXMLLoader loader = new FXMLLoader(ComponentShortSummaryController.class.getResource("component-short-summary-panel.fxml"));
               loader.setResources(Messages.getBundle());

@@ -27,6 +27,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -39,6 +40,9 @@ public class VpmuService {
 
   @Autowired
   private VpmuComponent vpmuComponent;
+
+  @Autowired
+  private VpmuUploads vpmuUploads;
 
   @Autowired
   private FolderLookupService folderLookupService;
@@ -64,6 +68,7 @@ public class VpmuService {
     info.setInstalled(vpmuComponent.isInstalled());
     info.setInstalledVersion(vpmuComponent.getInstalledVersion());
     info.setRom(game.getRom());
+    info.setUploadSpace(vpmuUploads.getUsableSpace());
     GameEmulator emulator = game.getEmulator();
     if (emulator != null && emulator.isVpxEmulator()) {
       info.setEmulatorName(emulator.getName());
@@ -75,10 +80,29 @@ public class VpmuService {
   }
 
   /**
-   * Starts the creation of the ROM as a job. An existing ROM is replaced.
+   * Starts the creation of the ROM as a job. An existing ROM is replaced, uploaded files are deleted afterwards.
    */
   @NonNull
   public JobDescriptor createRom(@NonNull Game game, @NonNull VpmuRomOptions options) {
+    boolean offered = false;
+    try {
+      JobDescriptor jobDescriptor = offerJob(game, options);
+      offered = jobDescriptor.getJob() != null;
+      return jobDescriptor;
+    }
+    finally {
+      if (!offered) {
+        deleteUploads(options);
+      }
+    }
+  }
+
+  void deleteUploads(@NonNull VpmuRomOptions options) {
+    vpmuUploads.delete(options.getUploads());
+  }
+
+  @NonNull
+  private JobDescriptor offerJob(@NonNull Game game, @NonNull VpmuRomOptions options) {
     if (!vpmuComponent.isInstalled()) {
       return JobDescriptorFactory.error(ServerMessages.msg("vpmu.error.not_installed"));
     }
@@ -87,8 +111,19 @@ public class VpmuService {
     if (emulator == null || !emulator.isVpxEmulator() || !VpmuRomSets.isSupported(rom)) {
       return JobDescriptorFactory.error(ServerMessages.msg("vpmu.error.not_supported", StringUtils.defaultString(rom)));
     }
-    List<File> files = options.getFiles() == null ? List.of()
-        : options.getFiles().stream().filter(f -> !StringUtils.isBlank(f)).map(f -> new File(f.trim())).toList();
+    List<File> files = new ArrayList<>();
+    if (options.getFiles() != null) {
+      options.getFiles().stream().filter(f -> !StringUtils.isBlank(f)).map(f -> new File(f.trim())).forEach(files::add);
+    }
+    if (options.getUploads() != null) {
+      for (String upload : options.getUploads()) {
+        File file = vpmuUploads.getFile(upload);
+        if (file == null) {
+          return JobDescriptorFactory.error(ServerMessages.msg("vpmu.error.upload_missing"));
+        }
+        files.add(file);
+      }
+    }
     if (files.isEmpty()) {
       return JobDescriptorFactory.error(ServerMessages.msg("vpmu.error.no_files"));
     }

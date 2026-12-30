@@ -1,11 +1,14 @@
 package de.mephisto.vpin.restclient.vpinmame;
 
 /**
- * Whether a table runs with the PinMAME plugin of VPX 10.9, which ignores the VPinMAME options of the registry.
+ * Whether a table runs with the PinMAME plugin of VPX 10.9, which ignores the VPinMAME options of the registry, and the
+ * ROM file of the table.
  */
 public class PinMamePluginInfo {
   private boolean pluginUsed;
   private String aliasFile;
+  private String romFile;
+  private boolean romFileExists;
 
   /**
    * @return false for older VPX versions and for VPX 10.9 tables that still use the legacy VPinMAME
@@ -28,5 +31,24 @@ public class PinMamePluginInfo {
 
   public void setAliasFile(String aliasFile) {
     this.aliasFile = aliasFile;
+  }
+
+  /**
+   * @return the ROM file the table uses, or the expected one if it does not exist; null if the table has no ROM name
+   */
+  public String getRomFile() {
+    return romFile;
+  }
+
+  public void setRomFile(String romFile) {
+    this.romFile = romFile;
+  }
+
+  public boolean isRomFileExists() {
+    return romFileExists;
+  }
+
+  public void setRomFileExists(boolean romFileExists) {
+    this.romFileExists = romFileExists;
   }
 }

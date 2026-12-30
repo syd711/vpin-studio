@@ -458,7 +458,9 @@ Never bundle ROMs, images or keys, also not for tests.
 - **VPX plugin:** `BackglassPluginInstaller` copies it from the component into the plugins folder of each emulator, there is no
   download. The `spike2.vbs` / `cgc.vbs` of the user are never replaced. Enabling it copies the `PinMAMEPath` of the PinMAME plugin.
 - **ROM creation:** `server/vpmu/VpmuRomJob` runs `VPMU.exe --build <files> --out <staging>`; keys are only passed on stdin and
-  never logged. UI entry points: `VpmuSupport`. The files must be on the cabinet, they are not uploaded.
+  never logged. UI entry points: `VpmuSupport`. Remote clients upload the files as request body
+  (`VpmuUploads`, `resources/vpmu-uploads/<id>/`, no multipart: the server would save them twice) or enter paths of the cabinet.
+  Uploads are deleted after the job, if it is refused or cancelled, and on server start.
 - **Applicable tables:** `VpmuRomSets` reads the bundled `restclient/vpmu/romsets.txt` (known sets; other versions of the same
   game match by family). Update it if VPMU supports new machines. SPIKE 1 sets, e.g. Ghostbusters, are played by PinMAME.
 

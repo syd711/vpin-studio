@@ -5,6 +5,7 @@
 <?import javafx.scene.control.CheckBox?>
 <?import javafx.scene.control.Hyperlink?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.RadioButton?>
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.TextArea?>
 <?import javafx.scene.layout.BorderPane?>
@@ -88,6 +89,12 @@
                                  </children>
                               </HBox>
                               <Label maxWidth="1.7976931348623157E308" minHeight="-Infinity" styleClass="sm-hint" text="%tables.vpmu.software_hint" wrapText="true" />
+                              <VBox fx:id="sourceBox" minHeight="-Infinity" spacing="6.0">
+                                 <children>
+                                    <RadioButton fx:id="uploadRadio" mnemonicParsing="false" styleClass="sm-text" text="%tables.vpmu.source_upload" />
+                                    <RadioButton fx:id="cabinetRadio" mnemonicParsing="false" styleClass="sm-text" text="%tables.vpmu.source_cabinet" />
+                                 </children>
+                              </VBox>
                               <TextArea fx:id="filesText" minHeight="70.0" prefRowCount="3" promptText="%tables.vpmu.files_prompt" />
                               <Label fx:id="remoteHint" maxWidth="1.7976931348623157E308" minHeight="-Infinity" styleClass="sm-small" text="%tables.vpmu.remote_hint" wrapText="true" />
                            </children>

@@ -36,6 +36,7 @@ import javafx.scene.layout.VBox;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
+import org.kordamp.ikonli.javafx.FontIcon;
 import org.slf4j.LoggerFactory;
 
 import java.lang.invoke.MethodHandles;
@@ -154,6 +155,21 @@ public class TablesSidebarMameController implements Initializable {
   private Button copyRomBtn;
 
   @FXML
+  private Button deleteRomBtn;
+
+  @FXML
+  private Button deleteAliasBtn;
+
+  @FXML
+  private Button deleteNvOffsetBtn;
+
+  @FXML
+  private Label labelRomFile;
+
+  @FXML
+  private FontIcon romFileIcon;
+
+  @FXML
   private Label labelRomAlias;
 
   @FXML
@@ -233,6 +249,88 @@ public class TablesSidebarMameController implements Initializable {
     ClipboardContent content = new ClipboardContent();
     content.putString(game.get().getRom());
     clipboard.setContent(content);
+  }
+
+  @FXML
+  private void onRomDelete() {
+    if (game.isEmpty() || !pluginInfo.isRomFileExists()) {
+      return;
+    }
+    GameRepresentation g = game.get();
+    try {
+      String usages = getUsagesText(client.getMameService().getRomFileUsages(g.getId()));
+      if (confirmDelete(Messages.get("msg.delete_rom_file", g.getRom()), pluginInfo.getRomFile(), usages)) {
+        client.getMameService().deleteRomFile(g.getId());
+        EventManager.getInstance().notifyTableChange(g.getId(), g.getRom());
+      }
+    }
+    catch (Exception e) {
+      showDeletionError("ROM file", g, e);
+    }
+  }
+
+  @FXML
+  private void onAliasDelete() {
+    if (game.isEmpty() || StringUtils.isEmpty(game.get().getRomAlias())) {
+      return;
+    }
+    GameRepresentation g = game.get();
+    try {
+      String usages = getUsagesText(client.getMameService().getAliasUsages(g.getId()));
+      if (confirmDelete(Messages.get("msg.delete_rom_alias", g.getRomAlias()), Messages.get("msg.delete_rom_alias_hint", g.getRomAlias(), g.getRom()), usages)) {
+        client.getMameService().deleteAlias(g.getId());
+        EventManager.getInstance().notifyTableChange(g.getId(), g.getRom());
+        EventManager.getInstance().notifyTableChange(g.getId(), g.getRomAlias());
+      }
+    }
+    catch (Exception e) {
+      showDeletionError("ROM alias", g, e);
+    }
+  }
+
+  @FXML
+  private void onNvOffsetDelete() {
+    if (game.isEmpty() || game.get().getNvOffset() <= 0) {
+      return;
+    }
+    GameRepresentation g = game.get();
+    // the PinMAME plugin ignores the NVOffset, removing it does not change the highscore file
+    String hint = pluginInfo.isPluginUsed() ? null : Messages.get("dialog.delete_nvoffset_hint");
+    if (!confirmDelete(Messages.get("msg.delete_nvoffset", String.valueOf(g.getNvOffset()), g.getGameDisplayName()), hint, null)) {
+      return;
+    }
+    try {
+      int nvOffset = client.getVpxService().setNvOffset(g.getId(), 0);
+      if (nvOffset != 0) {
+        WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("dialog.the_nvoffset_value_has_not_been_set"), Messages.get("dialog.use_the_script_editor_to_set_the"));
+      }
+      EventManager.getInstance().notifyTableChange(g.getId(), g.getRom());
+    }
+    catch (Exception e) {
+      showDeletionError("NVOffset", g, e);
+    }
+  }
+
+  private static boolean confirmDelete(String text, @Nullable String help1, @Nullable String help2) {
+    Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, text, help1, help2, Messages.get("common.delete"));
+    return result.isPresent() && result.get().equals(ButtonType.OK);
+  }
+
+  /**
+   * @return the warning for a ROM or alias that is used by other tables, null if there are none
+   */
+  @Nullable
+  private static String getUsagesText(List<String> tables) {
+    if (tables.isEmpty()) {
+      return null;
+    }
+    String names = String.join(", ", tables.subList(0, Math.min(5, tables.size())));
+    return Messages.get("msg.also_used_by_tables", String.valueOf(tables.size()), tables.size() > 5 ? names + ", …" : names);
+  }
+
+  private static void showDeletionError(String name, GameRepresentation g, Exception e) {
+    LOG.error("Failed to delete the {} of {}: {}", name, g.getGameDisplayName(), e.getMessage(), e);
+    WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.deletion_failed", e.getMessage()));
   }
 
   @FXML
@@ -394,7 +492,10 @@ public class TablesSidebarMameController implements Initializable {
     createRomBtn.managedProperty().bind(createRomBtn.visibleProperty());
     applyDefaultsBtn.managedProperty().bind(applyDefaultsBtn.visibleProperty());
     nvOffsetBtn.managedProperty().bind(nvOffsetBtn.visibleProperty());
-    nvOffsetHelpLabel.managedProperty().bind(nvOffsetHelpLabel.visibleProperty());
+    deleteRomBtn.managedProperty().bind(deleteRomBtn.visibleProperty());
+    deleteAliasBtn.managedProperty().bind(deleteAliasBtn.visibleProperty());
+    deleteNvOffsetBtn.managedProperty().bind(deleteNvOffsetBtn.visibleProperty());
+    // nvOffsetHelpLabel stays managed when hidden, so the buttons of all rows are aligned
     nvOffsetHintLabel.managedProperty().bind(nvOffsetHintLabel.visibleProperty());
     pluginHintBox.managedProperty().bind(pluginHintBox.visibleProperty());
     optionsBox.managedProperty().bind(optionsBox.visibleProperty());
@@ -466,6 +567,36 @@ public class TablesSidebarMameController implements Initializable {
     romAliasTooltip.setText(Messages.get(pluginUsed ? "tables.tables_sidebar_mame.alias_help_plugin"
         : "tables.tables_sidebar_mame.in_visual_pinmame_vpinmame_the_vpmalias_mapping_feature"));
     aliasBtn.setDisable(game == null || (pluginUsed && pluginInfo.getAliasFile() == null));
+
+    refreshRomFile(game);
+    deleteAliasBtn.setVisible(game != null && !StringUtils.isEmpty(game.getRomAlias()));
+    deleteNvOffsetBtn.setVisible(game != null && game.getNvOffset() > 0);
+  }
+
+  private void refreshRomFile(@Nullable GameRepresentation game) {
+    String romFile = pluginInfo.getRomFile();
+    boolean exists = pluginInfo.isRomFileExists();
+    deleteRomBtn.setVisible(exists);
+    if (romFile == null) {
+      labelRomFile.setGraphic(null);
+      labelRomFile.setText("-");
+      labelRomFile.setTooltip(null);
+      return;
+    }
+
+    // tables without PinMAME may have a ROM name too, e.g. for the highscores, they need no file
+    boolean required = game != null && game.isRomRequired();
+    romFileIcon.setIconLiteral(exists ? "mdi2c-check-circle-outline" : "mdi2a-alert-circle-outline");
+    romFileIcon.getStyleClass().removeAll("c-icon-ok", "c-icon-error", "c-icon-muted");
+    romFileIcon.getStyleClass().add(exists ? "c-icon-ok" : required ? "c-icon-error" : "c-icon-muted");
+    labelRomFile.setGraphic(romFileIcon);
+
+    String text = exists ? romFile : Messages.get("tables.tables_sidebar_mame.rom_file_missing", romFile);
+    labelRomFile.setText(text);
+    Tooltip tooltip = new Tooltip(text);
+    tooltip.setWrapText(true);
+    tooltip.setMaxWidth(500);
+    labelRomFile.setTooltip(tooltip);
   }
 
   public void refreshView(Optional<GameRepresentation> gameOptional) {

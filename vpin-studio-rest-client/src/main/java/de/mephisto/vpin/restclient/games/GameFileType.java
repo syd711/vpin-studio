@@ -10,5 +10,6 @@ public enum GameFileType {
   POV,
   DMD,
   PUPPACK,
-  HIGHSCORE
+  HIGHSCORE,
+  ROM
 }

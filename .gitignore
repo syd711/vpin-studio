@@ -161,6 +161,8 @@ vpin-studio-logs.zip
 .claude/settings.local.json
 /nul
 /resources/vpxscripts/**
+/resources/vpmu/
+/resources/vpmu-uploads/
 /resources/vr/**
 /vpin-tools/highscore-analysis.csv
 win32/java/bin/jinput-dx8_64.dll

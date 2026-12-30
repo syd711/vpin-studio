@@ -23,6 +23,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Runs the command line of VPMU into a staging folder and moves the created ROM into the ROM folder of the table.
@@ -45,6 +46,8 @@ public class VpmuRomJob implements Job {
   // resolved on the request thread, the job runs on a worker thread without request context
   private final Locale locale;
 
+  /** set by the execution or by the cancellation of a waiting job, which is never executed */
+  private final AtomicBoolean started = new AtomicBoolean();
   @Nullable
   private volatile Process process;
 
@@ -65,6 +68,9 @@ public class VpmuRomJob implements Job {
 
   @Override
   public void execute(JobDescriptor result) {
+    if (!started.compareAndSet(false, true)) {
+      return;
+    }
     File staging = null;
     long start = System.currentTimeMillis();
     service.jobStarted();
@@ -104,6 +110,7 @@ public class VpmuRomJob implements Job {
     }
     finally {
       service.jobFinished();
+      service.deleteUploads(options);
       if (staging != null && !FileUtils.deleteQuietly(staging) && staging.exists()) {
         LOG.warn("Failed to delete the VPMU staging folder {}", staging.getAbsolutePath());
       }
@@ -236,6 +243,9 @@ public class VpmuRomJob implements Job {
 
   @Override
   public void cancel(JobDescriptor jobDescriptor) {
+    if (started.compareAndSet(false, true)) {
+      service.deleteUploads(options);
+    }
     Process p = this.process;
     if (p != null) {
       destroy(p);

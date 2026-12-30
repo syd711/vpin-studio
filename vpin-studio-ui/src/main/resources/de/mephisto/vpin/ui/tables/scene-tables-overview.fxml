@@ -34,7 +34,7 @@
                                  <TableColumn fx:id="columnStatus" minWidth="60" prefWidth="75.0" style="-fx-alignment: CENTER;" text="%backglass.directb2s_admin.status" />
                                  <TableColumn fx:id="columnDisplayName" minWidth="100.0" prefWidth="290.0" style="-fx-alignment: BASELINE_LEFT;" text="%cards.highscore_cards.display_name" />
                                  <TableColumn fx:id="columnVersion" minWidth="60.0" prefWidth="90.0" style="-fx-alignment: BASELINE_LEFT;" text="%backglass.directb2s_sidebar.version" />
-                                 <TableColumn fx:id="columnVPS" minWidth="60.0" prefWidth="105.0" style="-fx-alignment: CENTER;" text="%tables.tables_overview.vps_status" />
+                                 <TableColumn fx:id="columnVPS" minWidth="105.0" prefWidth="115.0" style="-fx-alignment: CENTER;" text="%tables.tables_overview.vps_status" />
                                  <TableColumn fx:id="columnPatchVersion" minWidth="80.0" prefWidth="105.0" style="-fx-alignment: BASELINE_LEFT;" text="%tables.tables_overview.patch_version" />
                                  <TableColumn fx:id="columnPlaylists" minWidth="51.199951171875" prefWidth="120.0" style="-fx-alignment: BASELINE_CENTER;" text="%tables.table_asset_manager.playlists" />
                                  <TableColumn fx:id="columnRating" minWidth="51.199951171875" prefWidth="120.0" style="-fx-alignment: BASELINE_CENTER;" text="%tables.tables_overview.rating" />

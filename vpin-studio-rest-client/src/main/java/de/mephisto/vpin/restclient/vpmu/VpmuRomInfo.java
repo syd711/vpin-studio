@@ -14,6 +14,16 @@ public class VpmuRomInfo {
   private String emulatorName;
   /** true if the VPMU plugin of VPX is installed and enabled, only needed for ROMs that PinMAME does not play */
   private boolean pluginEnabled;
+  /** the free space for uploads in bytes */
+  private long uploadSpace;
+
+  public long getUploadSpace() {
+    return uploadSpace;
+  }
+
+  public void setUploadSpace(long uploadSpace) {
+    this.uploadSpace = uploadSpace;
+  }
 
   public boolean isInstalled() {
     return installed;

@@ -321,7 +321,16 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
   @FXML
   private HBox statusPills;
 
-  private enum StatusFilter {ALL, READY, ATTENTION, DISABLED}
+  /**
+   * ALL and ENABLED (= READY + ATTENTION) are groups, the others are the status of a table, see getStatus
+   */
+  private enum StatusFilter {
+    ALL, ENABLED, READY, ATTENTION, DISABLED;
+
+    private boolean matches(StatusFilter status) {
+      return this == ALL || this == status || (this == ENABLED && status != DISABLED);
+    }
+  }
 
   private StatusFilter statusFilter = StatusFilter.ALL;
 
@@ -2886,6 +2895,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
   private void initStatusPills() {
     ToggleGroup group = new ToggleGroup();
     statusFilterPills.put(StatusFilter.ALL, FilterPills.create(group, Messages.get("backglass.directb2s_admin.status_all"), null, 0));
+    statusFilterPills.put(StatusFilter.ENABLED, FilterPills.create(group, Messages.get("backglass.directb2s_admin.status_enabled"), null, 0));
     statusFilterPills.put(StatusFilter.READY, FilterPills.create(group, Messages.get("backglass.directb2s_admin.status_ready"), ThemeColors.OK, 0));
     statusFilterPills.put(StatusFilter.ATTENTION, FilterPills.create(group, Messages.get("backglass.directb2s_admin.status_attention"), ThemeColors.ERROR, 0));
     statusFilterPills.put(StatusFilter.DISABLED, FilterPills.create(group, Messages.get("backglass.directb2s_admin.status_disabled"), ThemeColors.DISABLED, 0));
@@ -2901,7 +2911,7 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
   protected java.util.function.Predicate<GameRepresentationModel> narrowPredicate(java.util.function.Predicate<GameRepresentationModel> panelPredicate) {
     this.panelPredicate = panelPredicate;
     StatusFilter status = statusFilter;
-    return panelPredicate.and(m -> status == StatusFilter.ALL || getStatus(m.getGame()) == status);
+    return panelPredicate.and(m -> status.matches(getStatus(m.getGame())));
   }
 
   /**
@@ -2949,8 +2959,12 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
     if (models != null) {
       for (GameRepresentationModel model : models) {
         if (panelPredicate.test(model)) {
-          counts.merge(StatusFilter.ALL, 1, Integer::sum);
-          counts.merge(getStatus(model.getGame()), 1, Integer::sum);
+          StatusFilter gameStatus = getStatus(model.getGame());
+          for (StatusFilter status : StatusFilter.values()) {
+            if (status.matches(gameStatus)) {
+              counts.merge(status, 1, Integer::sum);
+            }
+          }
         }
       }
     }

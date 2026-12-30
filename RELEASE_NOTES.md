@@ -30,11 +30,16 @@ from the software of the manufacturer. ROMs are not included, you have to provid
 - **Create ROM**: "Create ROM…" is available in the PinMAME section, the context menu and the ROM validations of tables
   VPMU has a ROM for, e.g. Ghostbusters. Select the image or update package of the machine, the ROM is saved in the ROM
   folder of the table.
+- **Remote Clients**: The files can be uploaded to the cabinet when the ROM is created from another computer. The progress is
+  shown, and the files are deleted there afterwards.
 - **VPX Plugin**: The VPMU plugin of VPX 10.9 plays the ROMs PinMAME does not support. It is installed and enabled for each
   emulator in "System Manager → Visual Pinball → Plugins".
 
 ### Other Changes
 
+- **PinMAME Section**: The "Table ROM Settings" of the sidebar show the ROM file of the table and if it exists. The ROM
+  file, the ROM alias and the NVOffset can be deleted there, and the header has a button to open the ROM folder.
+- **Table Filters**: The new filter "Enabled" above the table list shows all tables that are not disabled.
 - **DOF Updates**: The releases are read from the original [DirectOutput](https://github.com/DirectOutput/DirectOutput)
   repository now, which has newer versions (3.3) than the `mjrgh` fork used before.
 - **Media without a Media Folder**: For VPX 10.8.1+ emulators in PinUP Popper that have no media folder, the media of

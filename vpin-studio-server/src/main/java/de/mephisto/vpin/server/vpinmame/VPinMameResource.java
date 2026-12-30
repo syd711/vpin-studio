@@ -13,6 +13,9 @@ import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.games.GameValidationService;
 import de.mephisto.vpin.server.games.UniversalUploadService;
+import de.mephisto.vpin.server.vpx.FolderLookupService;
+import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,7 +30,9 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 import java.io.File;
 import java.io.IOException;
 import java.lang.invoke.MethodHandles;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 @RestController
 @RequestMapping(API_SEGMENT + "mame")
@@ -60,6 +65,9 @@ public class VPinMameResource {
 
   @Autowired
   private RomSetService romSetService;
+
+  @Autowired
+  private FolderLookupService folderLookupService;
 
   @GetMapping("/dmddevice.ini") 
   public File getDmdDeviceIni(@RequestParam(value = "emulatorId", defaultValue = "0") int emulatorId) {
@@ -105,7 +113,85 @@ public class VPinMameResource {
       File aliasFile = vPinMameRomAliasService.getPluginAliasFile(game);
       info.setAliasFile(aliasFile != null ? aliasFile.getAbsolutePath() : null);
     }
+    if (!StringUtils.isEmpty(game.getRom()) && game.getEmulator() != null) {
+      File romFile = vPinMameService.getRomFile(game);
+      info.setRomFileExists(romFile != null && romFile.exists());
+      info.setRomFile((romFile != null ? romFile : new File(folderLookupService.getRomFolder(game), game.getRom() + ".zip")).getAbsolutePath());
+    }
     return info;
+  }
+
+  /**
+   * The names of the other tables that use the same ROM file. Tables with the same ROM name may have their own copy.
+   */
+  @GetMapping("/rom/usages/{gameId}")
+  public List<String> getRomUsages(@PathVariable("gameId") int gameId) {
+    Game game = getGame(gameId);
+    File romFile = game.getEmulator() != null ? vPinMameService.getRomFile(game) : null;
+    return romFile != null ? getOtherTables(game, game.getRom(), g -> romFile.equals(vPinMameService.getRomFile(g))) : List.of();
+  }
+
+  @DeleteMapping("/rom/{gameId}")
+  public Boolean deleteRom(@PathVariable("gameId") int gameId) {
+    Game game = getGame(gameId);
+    String rom = game.getRom();
+    if (StringUtils.isEmpty(rom) || game.getEmulator() == null) {
+      throw new ResponseStatusException(NOT_FOUND, "Table " + gameId + " has no ROM");
+    }
+    File romFile = vPinMameService.getRomFile(game);
+    if (!vPinMameService.deleteRom(game)) {
+      throw new ResponseStatusException(INTERNAL_SERVER_ERROR, "Failed to delete " + romFile);
+    }
+    LOG.info("Deleted ROM file {} of \"{}\"", romFile, game.getGameDisplayName());
+    invalidateByRom(rom);
+    return true;
+  }
+
+  /**
+   * The names of the other tables that use the same ROM alias.
+   */
+  @GetMapping("/alias/usages/{gameId}")
+  public List<String> getAliasUsages(@PathVariable("gameId") int gameId) {
+    Game game = getGame(gameId);
+    String alias = game.getRomAlias();
+    return getOtherTables(game, alias, g -> alias.equalsIgnoreCase(g.getRomAlias()));
+  }
+
+  @DeleteMapping("/alias/{gameId}")
+  public Boolean deleteAlias(@PathVariable("gameId") int gameId) {
+    Game game = getGame(gameId);
+    String rom = game.getRom();
+    String alias = game.getRomAlias();
+    if (StringUtils.isBlank(alias) || game.getEmulator() == null) {
+      throw new ResponseStatusException(NOT_FOUND, "Table " + gameId + " has no ROM alias");
+    }
+    boolean deleted = vPinMameRomAliasService.deleteAlias(game.getEmulator(), game.getGameFolder(), alias);
+    // also after a failure, the alias may have been removed from one of the files
+    invalidateByRom(alias);
+    invalidateByRom(rom);
+    if (!deleted) {
+      throw new ResponseStatusException(INTERNAL_SERVER_ERROR, "Failed to remove the alias " + alias);
+    }
+    return true;
+  }
+
+  private List<String> getOtherTables(Game game, @Nullable String rom, Predicate<Game> filter) {
+    List<String> result = new ArrayList<>();
+    if (!StringUtils.isBlank(rom)) {
+      for (GameEmulator emulator : emulatorService.getVpxGameEmulators()) {
+        gameCachingService.getGamesByRom(emulator.getId(), rom).stream()
+            .filter(g -> g.getId() != game.getId() && filter.test(g))
+            .map(Game::getGameDisplayName)
+            .forEach(result::add);
+      }
+    }
+    return result;
+  }
+
+  private void invalidateByRom(String rom) {
+    for (GameEmulator emulator : emulatorService.getVpxGameEmulators()) {
+      gameCachingService.invalidateByRom(emulator.getId(), rom);
+    }
   }
 
   /**

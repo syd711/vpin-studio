@@ -118,6 +118,9 @@ public class TablesSidebarController extends BaseSideBarController<GameRepresent
   private Button altColorExplorerBtn;
 
   @FXML
+  private Button romExplorerBtn;
+
+  @FXML
   private Button scriptBtn;
 
   @FXML
@@ -204,6 +207,11 @@ public class TablesSidebarController extends BaseSideBarController<GameRepresent
   @FXML
   private void onHighscores() {
     openFileInfo(GameFileType.HIGHSCORE, "msg.no_highscore_file_found_for");
+  }
+
+  @FXML
+  private void onRom() {
+    openFileInfo(GameFileType.ROM, null);
   }
 
   @FXML
@@ -366,6 +374,7 @@ public class TablesSidebarController extends BaseSideBarController<GameRepresent
     frontendTitleButtonArea.setVisible(SystemUtil.isFolderActionSupported());
     altSoundExplorerBtn.setVisible(SystemUtil.isFolderActionSupported());
     altColorExplorerBtn.setVisible(SystemUtil.isFolderActionSupported());
+    romExplorerBtn.setVisible(SystemUtil.isFolderActionSupported());
     directb2sBtn.setVisible(SystemUtil.isFolderActionSupported());
     scriptBtn.setVisible(SystemUtil.isFolderActionSupported());
     nvramExplorerBtn.setVisible(SystemUtil.isFolderActionSupported());

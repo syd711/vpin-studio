@@ -48,6 +48,7 @@ public class VpmuRomJobTest {
     new VpmuRomJob(service, 1, "gbust_117h", romFolder.toFile(), List.of(tempDir.resolve("image.iso").toFile()), options, null, Locale.ENGLISH).execute(descriptor);
     verify(service).jobStarted();
     verify(service).jobFinished();
+    verify(service).deleteUploads(options);
     return descriptor;
   }
 
@@ -99,6 +100,16 @@ public class VpmuRomJobTest {
     List<String> command = new VpmuRomJob(service, 1, "gbust_117h", romFolder.toFile(), List.of(tempDir.toFile()), options, tempDir.toFile(), Locale.ENGLISH)
         .createCommand(tempDir.toFile());
     assertThat(command).contains("--download", "--key-file", "-", "--python", tempDir.resolve("python").toFile().getAbsolutePath()).doesNotContain("0123456789abcdef");
+  }
+
+  @Test
+  void deletesTheUploadsOfCancelledWaitingJobs() {
+    VpmuRomJob job = new VpmuRomJob(service, 1, "gbust_117h", romFolder.toFile(), List.of(), options, null, Locale.ENGLISH);
+    JobDescriptor descriptor = new JobDescriptor(JobType.VPMU_ROM);
+    job.cancel(descriptor);
+    verify(service).deleteUploads(options);
+    job.execute(descriptor);
+    verify(service, never()).jobStarted();
   }
 
   @Test

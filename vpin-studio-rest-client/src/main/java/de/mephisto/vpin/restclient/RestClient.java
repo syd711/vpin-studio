@@ -271,6 +271,13 @@ public class RestClient implements ClientHttpRequestInterceptor {
     acceptLanguage = (locale != null) ? locale.getLanguage() : "en";
   }
 
+  /**
+   * For requests that are not sent by this client, e.g. uploads.
+   */
+  public static String getAcceptLanguage() {
+    return acceptLanguage;
+  }
+
   @Override
   public ClientHttpResponse intercept(HttpRequest request, byte[] body, ClientHttpRequestExecution execution) throws IOException {
     request.getHeaders().add(HttpHeaders.ACCEPT_ENCODING, "gzip, deflate, br");
