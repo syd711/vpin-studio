@@ -90,19 +90,31 @@ public class FeaturesInfo {
   /** Whether VPMU is available: the component, its VPX plugin and the creation of ROMs */
   public boolean VPMU_ENABLED = true;
 
+  /** Whether rom2altsound is available: the component and the creation of ALT sounds from ROMs */
+  public boolean ROM2ALTSOUND_ENABLED = true;
+
+  /** Whether the components that only exist for Windows can be installed: VPinMAME, B2S server, Freezy, FlexDMD, DOF, DOFLinx */
+  public boolean WINDOWS_COMPONENTS_ENABLED = true;
+
   /**
    * Turns off the features that depend on Windows-only tools or APIs:
    * the recorder (ffmpeg gdigrab/ddagrab), PINemHi, the DOF tester (DirectOutput COM),
    * DmdDevice.ini (dmdext), the highscore monitor, which detects running tables by window title,
-   * the VPinMAME options, which live in the registry, and VPMU, only its Windows package is supported.
+   * the VPinMAME options, which live in the registry, and the components that only exist for Windows.
+   *
+   * @param linux true for Linux, VPMU has a package for it, but none for macOS
    */
-  public void disableWindowsOnlyFeatures() {
+  public void disableWindowsOnlyFeatures(boolean linux) {
     RECORDER = false;
     NVRAM_PARSING_USE_PINEMHI = false;
     DOF_TESTER_ENABLED = false;
     DMD_DEVICE_INI = false;
     HIGHSCORE_MONITORING = false;
     VPINMAME_OPTIONS = false;
-    VPMU_ENABLED = false;
+    WINDOWS_COMPONENTS_ENABLED = false;
+    ROM2ALTSOUND_ENABLED = false;
+    if (!linux) {
+      VPMU_ENABLED = false;
+    }
   }
 }

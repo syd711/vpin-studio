@@ -38,12 +38,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
+import java.util.function.Consumer;
 
 import static de.mephisto.vpin.ui.Studio.Features;
 import static de.mephisto.vpin.ui.Studio.client;
 
 /**
- * Checks the components one after the other when the view is opened the first time and shows the state of each one.
+ * Used when the view is opened the first time and for "Check for Updates" of the overview.
+ * Checks the components one after the other and shows the state of each one.
  */
 public class ComponentsLoaderController implements Initializable {
   private final static Logger LOG = LoggerFactory.getLogger(ComponentsLoaderController.class);
@@ -82,48 +84,60 @@ public class ComponentsLoaderController implements Initializable {
   }
 
   /**
-   * @param onFinished invoked on the JavaFX thread once all components have been checked, also if checks failed
+   * @param refresh    true to fetch the releases again instead of using the cached ones
+   * @param onFinished invoked on the JavaFX thread once all components have been checked, with true if a check failed
    */
-  public void load(@NonNull Runnable onFinished) {
+  public void load(boolean refresh, @NonNull Consumer<Boolean> onFinished) {
+    rowsByType.values().forEach(Row::setWaiting);
+    setFinished(0);
+
     List<ComponentType> types = List.copyOf(rowsByType.keySet());
-    JFXFuture.runAsync(() -> {
+    JFXFuture.supplyAsync(() -> {
       int finished = 0;
+      boolean failed = false;
       for (ComponentType type : types) {
         Platform.runLater(() -> rowsByType.get(type).setRunning());
-        ComponentRepresentation component = check(type);
+        CheckResult result = check(type, refresh);
+        failed |= result.failed();
         int count = ++finished;
         Platform.runLater(() -> {
-          rowsByType.get(type).setResult(component);
+          rowsByType.get(type).setResult(result.component());
           setFinished(count);
         });
       }
-    }).thenLater(onFinished);
+      return failed;
+    }).thenAcceptLater(onFinished);
+  }
+
+  /**
+   * @param component null if the component could not be read
+   */
+  private record CheckResult(@Nullable ComponentRepresentation component, boolean failed) {
   }
 
   /**
    * A failed check must not skip the remaining components.
-   *
-   * @return the checked component, null if the check failed
    */
-  @Nullable
-  private static ComponentRepresentation check(@NonNull ComponentType type) {
+  @NonNull
+  private static CheckResult check(@NonNull ComponentType type, boolean refresh) {
     try {
       ComponentInstallation install = new ComponentInstallation();
       install.setComponent(type);
       install.setReleaseTag("-latest-");
       install.setArtifactName("-latest-");
       install.setTargetFolder("-any-");
-      ComponentActionLogRepresentation check = client.getComponentService().check(install, false);
-      if (!StringUtils.isEmpty(check.getStatus())) {
+      ComponentActionLogRepresentation check = client.getComponentService().check(install, refresh);
+      boolean failed = !StringUtils.isEmpty(check.getStatus());
+      if (failed) {
         LOG.error("Failed to check component {}: {}", type, check.getStatus());
       }
       EventManager.getInstance().notify3rdPartyVersionUpdate(type);
       // the check does not report unreachable release pages, the component has no latest version then
-      return client.getComponentService().getComponent(type);
+      return new CheckResult(client.getComponentService().getComponent(type), failed);
     }
     catch (Exception e) {
       LOG.error("Update check of component {} failed: {}", type, e.getMessage(), e);
-      return null;
+      return new CheckResult(null, true);
     }
   }
 
@@ -159,6 +173,10 @@ public class ComponentsLoaderController implements Initializable {
       HBox.setHgrow(nameLabel, Priority.ALWAYS);
       getChildren().addAll(state, nameLabel, statusLabel);
 
+      setWaiting();
+    }
+
+    void setWaiting() {
       setState("mdi2c-circle-outline", ThemeColors.DISABLED, "sm-hint", Messages.get("components.loader.waiting"), "sm-hint");
     }
 

@@ -1,6 +1,8 @@
 package de.mephisto.vpin.ui.components;
 
+import org.jspecify.annotations.NonNull;
 import de.mephisto.vpin.commons.utils.JFXFuture;
+import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
@@ -66,6 +68,9 @@ public class ComponentsController implements Initializable, StudioFXController, 
   private Tab vpmuTab;
 
   @FXML
+  private Tab rom2AltSoundTab;
+
+  @FXML
   private TabPane tabPane;
 
   @FXML
@@ -98,31 +103,21 @@ public class ComponentsController implements Initializable, StudioFXController, 
     tabPane.managedProperty().bindBidirectional(tabPane.visibleProperty());
     tabPane.setVisible(false);
 
-
-    try {
-      FXMLLoader loader = new FXMLLoader(TabOverviewController.class.getResource("tab-overview.fxml"));
-      loader.setResources(Messages.getBundle());
-      Parent builtInRoot = loader.load();
-      overviewTab.setContent(builtInRoot);
-    }
-    catch (IOException e) {
-      LOG.error("Failed to load tab: " + e.getMessage(), e);
+    TabOverviewController overviewController = loadTab(overviewTab, "tab-overview.fxml");
+    if (overviewController != null) {
+      overviewController.setOnRefresh(() -> checkComponents(true));
     }
 
     vpxTabController = loadTab(vpxTab, "tab-vpx.fxml");
-    loadTab(b2sTab, "tab-b2s.fxml");
-    loadTab(mameTab, "tab-mame.fxml");
-    loadTab(flexDMDTab, "tab-flexdmd.fxml");
-    loadTab(freezyTab, "tab-freezy.fxml");
+    loadComponentTab(ComponentType.b2sbackglass, "tab-b2s.fxml");
+    loadComponentTab(ComponentType.vpinmame, "tab-mame.fxml");
+    loadComponentTab(ComponentType.flexdmd, "tab-flexdmd.fxml");
+    loadComponentTab(ComponentType.freezy, "tab-freezy.fxml");
 //    loadTab(serumTab, "tab-serum.fxml");
-    loadTab(doflinxTab, "tab-doflinx.fxml");
-    loadTab(dofTab, "tab-dof.fxml");
-    if (Features.VPMU_ENABLED) {
-      loadTab(vpmuTab, "tab-vpmu.fxml");
-    }
-    else {
-      tabPane.getTabs().remove(vpmuTab);
-    }
+    loadComponentTab(ComponentType.doflinx, "tab-doflinx.fxml");
+    loadComponentTab(ComponentType.dof, "tab-dof.fxml");
+    loadComponentTab(ComponentType.vpmu, "tab-vpmu.fxml");
+    loadComponentTab(ComponentType.rom2altsound, "tab-rom2altsound.fxml");
 
     tabPane.getSelectionModel().selectedItemProperty().addListener((observableValue, oldTab, newTab) -> {
       updateBreadCrumb();
@@ -131,6 +126,19 @@ public class ComponentsController implements Initializable, StudioFXController, 
     updateBreadCrumb();
 
     preferencesChanged(PreferenceNames.DOFLINX_SETTINGS, null);
+  }
+
+  /**
+   * Loads the tab of a component, it is removed if the server does not support the component.
+   */
+  private void loadComponentTab(@NonNull ComponentType type, String file) {
+    Tab tab = getComponentTab(type);
+    if (type.isEnabled(Features)) {
+      loadTab(tab, file);
+    }
+    else {
+      tabPane.getTabs().remove(tab);
+    }
   }
 
   /**
@@ -156,12 +164,7 @@ public class ComponentsController implements Initializable, StudioFXController, 
     updateBreadCrumb();
 
     if (!initialized) {
-      tabPane.setVisible(false);
-      componentLoaderController.setVisible(true);
-      componentLoaderController.load(() -> {
-        componentLoaderController.setVisible(false);
-        tabPane.setVisible(true);
-      });
+      checkComponents(false);
       initialized = true;
     }
 
@@ -180,6 +183,23 @@ public class ComponentsController implements Initializable, StudioFXController, 
     notifyVpxTabShown();
   }
 
+  /**
+   * Shows the state of the component checks instead of the tabs until all checks are finished.
+   *
+   * @param refresh true if the user requested the check: the releases are fetched again and failed checks are reported
+   */
+  private void checkComponents(boolean refresh) {
+    tabPane.setVisible(false);
+    componentLoaderController.setVisible(true);
+    componentLoaderController.load(refresh, failed -> {
+      componentLoaderController.setVisible(false);
+      tabPane.setVisible(true);
+      if (refresh && failed) {
+        WidgetFactory.showAlert(stage, Messages.get("dialog.component_check_failed"), Messages.get("dialog.the_component_update_check_failed_for_one"));
+      }
+    });
+  }
+
   private void notifyVpxTabShown() {
     if (vpxTabController != null && tabPane.getSelectionModel().getSelectedItem() == vpxTab) {
       vpxTabController.onTabShown();
@@ -196,12 +216,16 @@ public class ComponentsController implements Initializable, StudioFXController, 
       case doflinx -> doflinxTab;
       case dof -> dofTab;
       case vpmu -> vpmuTab;
+      case rom2altsound -> rom2AltSoundTab;
       default -> null;
     };
   }
 
   @Override
   public void preferencesChanged(String key, Object value) {
+    if (!Features.WINDOWS_COMPONENTS_ENABLED) {
+      return;
+    }
     if (key.equals(PreferenceNames.DOFLINX_SETTINGS)) {
       JFXFuture.supplyAsync(() -> client.getDofLinxService().isValid())
       .thenAcceptLater(isDofLinxValid -> {

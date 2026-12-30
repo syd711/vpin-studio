@@ -198,7 +198,7 @@ public class SystemService extends SystemInfo implements InitializingBean, Appli
       // now that frontend is determined, activate or deactivate features
       frontendType.apply(Features);
       if (!OSUtil.isWindows()) {
-        Features.disableWindowsOnlyFeatures();
+        Features.disableWindowsOnlyFeatures(OSUtil.isLinux());
       }
       // Possibly override features from system
       apply(Features, store.get(SYSTEM_FEATURES_ON), true);

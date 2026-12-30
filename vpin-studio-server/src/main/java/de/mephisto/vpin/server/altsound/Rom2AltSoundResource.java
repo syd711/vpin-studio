@@ -3,7 +3,6 @@ package de.mephisto.vpin.server.altsound;
 import de.mephisto.vpin.restclient.altsound.Rom2AltSoundInfo;
 import de.mephisto.vpin.restclient.altsound.Rom2AltSoundNames;
 import de.mephisto.vpin.restclient.altsound.Rom2AltSoundOptions;
-import de.mephisto.vpin.restclient.altsound.Rom2AltSoundVersion;
 import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameService;
@@ -39,25 +38,6 @@ public class Rom2AltSoundResource {
   @GetMapping("/available")
   public boolean isAvailable() {
     return rom2AltSoundService.isAvailable();
-  }
-
-  @GetMapping("/version")
-  public Rom2AltSoundVersion getVersion(@RequestParam(value = "refresh", defaultValue = "false") boolean refresh) {
-    return rom2AltSoundService.getVersion(refresh);
-  }
-
-  /**
-   * Installs or updates rom2altsound with the latest GitHub release.
-   */
-  @PostMapping("/install")
-  public Rom2AltSoundVersion install() {
-    try {
-      return rom2AltSoundService.install();
-    }
-    catch (Exception e) {
-      LOG.error("rom2altsound installation failed: {}", e.getMessage(), e);
-      throw new ResponseStatusException(INTERNAL_SERVER_ERROR, "rom2altsound installation failed: " + e.getMessage());
-    }
   }
 
   @GetMapping("/{gameId}")

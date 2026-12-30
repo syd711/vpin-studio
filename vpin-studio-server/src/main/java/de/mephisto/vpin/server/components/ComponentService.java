@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.components;
 
+import de.mephisto.vpin.server.util.ServerMessages;
 import de.mephisto.vpin.connectors.github.GithubRelease;
 import de.mephisto.vpin.connectors.github.ReleaseArtifact;
 import de.mephisto.vpin.connectors.github.ReleaseArtifactActionLog;
@@ -80,6 +81,9 @@ public class ComponentService implements InitializingBean {
 
   @Autowired
   private VpmuComponent vpmuComponent;
+
+  @Autowired
+  private Rom2AltSoundComponent rom2AltSoundComponent;
 
   @Autowired
   private DataSource dataSource;
@@ -718,6 +722,13 @@ public class ComponentService implements InitializingBean {
   @NonNull
   private ReleaseArtifactActionLog install(@NonNull ComponentType type, @NonNull String tag, @NonNull String artifact,
                                            String targetDirectory, boolean simulate, ComponentProgressTracker.Operation operation) {
+    if (!type.isEnabled(Features)) {
+      LOG.warn("The installation of {} was refused, it is not supported on this system.", type);
+      ReleaseArtifactActionLog log = new ReleaseArtifactActionLog(simulate, false, operation);
+      log.setStatus(ServerMessages.msg("component.error.not_supported", type));
+      return log;
+    }
+
     Component component = getComponent(type);
     List<GithubRelease> githubReleases = getCached(component);
     Optional<GithubRelease> first = githubReleases.stream().filter(g -> g.getTag().equals(tag)).findFirst();
@@ -877,6 +888,7 @@ public class ComponentService implements InitializingBean {
       case doflinx -> dofLinxComponent;
       case dof -> dofComponent;
       case vpmu -> vpmuComponent;
+      case rom2altsound -> rom2AltSoundComponent;
       default -> throw new UnsupportedOperationException("Invalid component type " + type);
     };
   }
@@ -884,7 +896,7 @@ public class ComponentService implements InitializingBean {
   @Override
   public void afterPropertiesSet() throws Exception {
     // the types of a table created by an older version are limited to the ones it knew
-    if (componentRepository.findByType(ComponentType.vpmu).isEmpty()) {
+    if (Arrays.stream(ComponentType.getValues()).anyMatch(type -> componentRepository.findByType(type).isEmpty())) {
       try (Connection connection = dataSource.getConnection()) {
         ComponentTableMigration.removeTypeCheck(connection);
       }
@@ -906,12 +918,13 @@ public class ComponentService implements InitializingBean {
           componentRepository.saveAndFlush(component);
         }
         catch (RuntimeException e) {
-          if (value != ComponentType.vpmu) {
-            throw e;
-          }
           // the migration above failed, the server has to start anyway
-          LOG.error("Failed to create the VPMU component, VPMU is disabled: {}", e.getMessage(), e);
-          Features.VPMU_ENABLED = false;
+          switch (value) {
+            case vpmu -> Features.VPMU_ENABLED = false;
+            case rom2altsound -> Features.ROM2ALTSOUND_ENABLED = false;
+            default -> throw e;
+          }
+          LOG.error("Failed to create the component {}, it is disabled: {}", value, e.getMessage(), e);
         }
       }
     }

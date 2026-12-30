@@ -6,14 +6,10 @@ import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.altsound.Rom2AltSoundInfo;
 import de.mephisto.vpin.restclient.altsound.Rom2AltSoundOptions;
-import de.mephisto.vpin.restclient.altsound.Rom2AltSoundVersion;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.jobs.JobPoller;
-import de.mephisto.vpin.ui.util.ProgressDialog;
-import de.mephisto.vpin.ui.util.ProgressResultModel;
-import de.mephisto.vpin.ui.util.WaitProgressModel;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
@@ -37,15 +33,6 @@ import java.util.ResourceBundle;
  */
 public class Rom2AltSoundDialogController implements Initializable, DialogController {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
-
-  @FXML
-  private Label installedVersionLabel;
-
-  @FXML
-  private Hyperlink latestVersionLink;
-
-  @FXML
-  private Button updateBtn;
 
   @FXML
   private Label tableLabel;
@@ -115,41 +102,24 @@ public class Rom2AltSoundDialogController implements Initializable, DialogContro
 
   private Stage stage;
   private GameRepresentation game;
-  @Nullable
-  private Rom2AltSoundVersion version;
 
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     errorBox.managedProperty().bindBidirectional(errorBox.visibleProperty());
     errorBox.setVisible(false);
     createBtn.setDisable(true);
-    updateBtn.setDisable(true);
 
     maxSecsSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 900, Rom2AltSoundOptions.DEFAULT_MAX_SECS));
     loopMaxSecsSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 900, Rom2AltSoundOptions.DEFAULT_LOOP_MAX_SECS));
     introLoopSecsSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 3600, Rom2AltSoundOptions.DEFAULT_INTRO_LOOP_SECS));
   }
 
-  public void setData(@NonNull Stage stage, @NonNull GameRepresentation game, @Nullable Rom2AltSoundVersion version) {
+  public void setData(@NonNull Stage stage, @NonNull GameRepresentation game) {
     this.stage = stage;
     this.game = game;
     tableLabel.setText(game.getGameDisplayName());
     romLabel.setText(game.getRom());
-    setVersion(version);
     refreshInfo();
-  }
-
-  private void setVersion(@Nullable Rom2AltSoundVersion version) {
-    this.version = version;
-    String notInstalled = Messages.get("tables.rom2altsound.not_installed");
-    installedVersionLabel.setText(version != null && version.getInstalledVersion() != null ? version.getInstalledVersion() : notInstalled);
-    latestVersionLink.setText(version != null && version.getLatestVersion() != null ? version.getLatestVersion() : "-");
-    latestVersionLink.setDisable(version == null || version.getLatestReleaseUrl() == null);
-
-    boolean installed = version != null && version.isInstalled();
-    updateBtn.setText(Messages.get(installed ? "tables.rom2altsound.update" : "tables.rom2altsound.install"));
-    // a re-install of the same version is allowed, e.g. for a damaged installation, but only offered as update when newer
-    updateBtn.setDisable(version == null || !version.isSupported() || version.getLatestVersion() == null || (installed && !version.isUpdateAvailable()));
   }
 
   private void refreshInfo() {
@@ -215,23 +185,7 @@ public class Rom2AltSoundDialogController implements Initializable, DialogContro
 
   @FXML
   private void onProjectLink() {
-    Studio.browse(Rom2AltSoundVersion.PROJECT_URL);
-  }
-
-  @FXML
-  private void onReleaseLink() {
-    if (version != null) {
-      Studio.browse(version.getLatestReleaseUrl());
-    }
-  }
-
-  @FXML
-  private void onUpdate() {
-    Rom2AltSoundVersion updated = install(stage);
-    if (updated != null) {
-      setVersion(updated);
-      refreshInfo();
-    }
+    Studio.browse(Rom2AltSoundInfo.PROJECT_URL);
   }
 
   @FXML
@@ -271,32 +225,5 @@ public class Rom2AltSoundDialogController implements Initializable, DialogContro
 
   @Override
   public void onDialogCancel() {
-  }
-
-  /**
-   * Downloads the latest rom2altsound release into the server's resources folder.
-   *
-   * @return the new version info or null when the installation failed (the error is shown)
-   */
-  @Nullable
-  public static Rom2AltSoundVersion install(@Nullable Stage parent) {
-    ProgressResultModel result = ProgressDialog.createProgressDialog(parent, new WaitProgressModel<>(Messages.get("tables.rom2altsound.installing_title"),
-        Messages.get("tables.rom2altsound.installing"), () -> {
-      try {
-        return Studio.client.getAltSoundService().installRom2AltSound();
-      }
-      catch (Exception e) {
-        LOG.error("rom2altsound installation failed: {}", e.getMessage(), e);
-        return e;
-      }
-    }));
-
-    Object value = result.getResults().isEmpty() ? null : result.getResults().getFirst();
-    if (value instanceof Rom2AltSoundVersion installed && installed.isInstalled()) {
-      return installed;
-    }
-    String msg = value instanceof Exception ex ? ex.getMessage() : null;
-    WidgetFactory.showAlert(parent != null ? parent : Studio.stage, Messages.get("common.error"), Messages.get("tables.rom2altsound.install_failed"), msg);
-    return null;
   }
 }

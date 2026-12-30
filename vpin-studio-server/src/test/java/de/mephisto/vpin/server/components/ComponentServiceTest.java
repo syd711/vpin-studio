@@ -5,6 +5,7 @@ import de.mephisto.vpin.connectors.github.ReleaseArtifact;
 import de.mephisto.vpin.restclient.components.B2SServerVariant;
 import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.restclient.components.NewVpxFolder;
+import de.mephisto.vpin.server.VPinStudioServer;
 import de.mephisto.vpin.server.components.facades.*;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.preferences.PreferencesService;
@@ -59,6 +60,21 @@ public class ComponentServiceTest {
 
   @InjectMocks
   private ComponentService service;
+
+  @Test
+  void install_refusesComponentsOfOtherSystems() {
+    boolean enabled = VPinStudioServer.Features.WINDOWS_COMPONENTS_ENABLED;
+    VPinStudioServer.Features.WINDOWS_COMPONENTS_ENABLED = false;
+    try {
+      for (boolean simulate : new boolean[]{false, true}) {
+        assertTrue(service.install(ComponentType.vpinmame, "v1", "a.zip", "missing", simulate).getStatus().contains("VPin MAME"));
+      }
+      verifyNoInteractions(vPinMAMEComponent, archiveCache, componentRepository);
+    }
+    finally {
+      VPinStudioServer.Features.WINDOWS_COMPONENTS_ENABLED = enabled;
+    }
+  }
 
   // ---- setVersion ----
 

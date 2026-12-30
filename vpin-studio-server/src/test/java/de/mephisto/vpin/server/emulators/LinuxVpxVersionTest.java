@@ -42,6 +42,21 @@ public class LinuxVpxVersionTest {
   }
 
   @Test
+  void findsTheExecutable() throws Exception {
+    File installation = folder.toFile();
+    assertThat(EmulatorVersion.findLinuxVpxExe(null, installation)).isNull();
+
+    String text = "v10.9.0 Beta (Rev. 7546 (3c0fa80d6), linux BGFX 64bits)";
+    File launcher = exe("start.sh", "#!/bin/sh", 100, "exec VPinballX_BGFX");
+    File unknown = exe("VPinballX_BGFX", "\u007fELF", 100, "unknown");
+    assertThat(EmulatorVersion.findLinuxVpxExe(launcher, installation)).isEqualTo(unknown);
+    File renamed = exe("VPinballX_10.9", "\u007fELF", 100, text);
+    assertThat(EmulatorVersion.findLinuxVpxExe(launcher, installation)).isEqualTo(renamed);
+    File configured = exe("vpx", "\u007fELF", 100, text);
+    assertThat(EmulatorVersion.findLinuxVpxExe(configured, installation)).isEqualTo(configured);
+  }
+
+  @Test
   void prefersTheConfiguredExecutable() throws Exception {
     Files.createFile(folder.resolve("VPinballX.ini"));
     File installation = folder.toFile();

@@ -4,11 +4,13 @@ import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.altsound.AltSound;
 import de.mephisto.vpin.restclient.altsound.AltSoundFormats;
+import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.restclient.altsound.Rom2AltSoundInfo;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.restclient.validation.ValidationState;
 import de.mephisto.vpin.ui.Studio;
+import de.mephisto.vpin.ui.events.StudioEventListener;
 import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.tables.validation.GameValidationTexts;
 import de.mephisto.vpin.ui.util.DismissalUtil;
@@ -23,6 +25,7 @@ import javafx.scene.control.Label;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
 import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -35,7 +38,9 @@ import java.util.Optional;
 import java.util.ResourceBundle;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 
-public class TablesSidebarAltSoundController implements Initializable {
+import static de.mephisto.vpin.ui.Studio.Features;
+
+public class TablesSidebarAltSoundController implements Initializable, StudioEventListener {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
   @FXML
@@ -191,6 +196,16 @@ public class TablesSidebarAltSoundController implements Initializable {
     dataBox.setVisible(false);
     emptyDataBox.setVisible(true);
     deleteBtn.setDisable(true);
+    rom2AltSoundBtn.managedProperty().bind(rom2AltSoundBtn.visibleProperty());
+    rom2AltSoundBtn.setVisible(false);
+    EventManager.getInstance().addListener(this);
+  }
+
+  @Override
+  public void thirdPartyVersionUpdated(@NonNull ComponentType type) {
+    if (type == ComponentType.rom2altsound) {
+      Platform.runLater(() -> refreshRom2AltSoundButton(this.game));
+    }
   }
 
   public void setGame(Optional<GameRepresentation> game) {
@@ -262,23 +277,35 @@ public class TablesSidebarAltSoundController implements Initializable {
   }
 
   /**
+   * Only visible if the rom2altsound component is installed.
    * Only enabled for tables with a ROM and without ALT sound, and when rom2altsound supports the ROM.
-   * When rom2altsound is not installed yet, the ROM can't be checked, the dialog installs it first and checks then.
    */
   private void refreshRom2AltSoundButton(Optional<GameRepresentation> g) {
     rom2AltSoundBtn.setDisable(true);
-    if (g.isEmpty() || StringUtils.isEmpty(g.get().getRom()) || g.get().isAltSoundAvailable()) {
+    if (!Features.ROM2ALTSOUND_ENABLED || g.isEmpty()) {
+      rom2AltSoundBtn.setVisible(false);
       return;
     }
 
     int gameId = g.get().getId();
+    boolean applicable = !StringUtils.isEmpty(g.get().getRom()) && !g.get().isAltSoundAvailable();
+    JFXFuture.supplyAsync(() -> Studio.client.getAltSoundService().isRom2AltSoundAvailable())
+        .thenAcceptLater(installed -> {
+          rom2AltSoundBtn.setVisible(installed);
+          if (installed && applicable) {
+            checkRom(gameId);
+          }
+        })
+        .onErrorLater(e -> {
+          LOG.error("Failed to check the rom2altsound installation: {}", e.getMessage());
+          rom2AltSoundBtn.setVisible(false);
+        });
+  }
+
+  private void checkRom(int gameId) {
     JFXFuture.supplyAsync(() -> {
           Rom2AltSoundInfo info = Studio.client.getAltSoundService().getRom2AltSoundInfo(gameId);
-          if (info == null || info.isAltSoundExists()) {
-            return false;
-          }
-          // not installed: nothing is known about the ROM yet, only that its file is there
-          return info.isAvailable() ? info.isSupported() : info.isRomFileExists();
+          return info != null && info.isSupported() && !info.isAltSoundExists();
         })
         .thenAcceptLater(enabled -> {
           // the selection may have changed meanwhile

@@ -23,6 +23,7 @@
                         <Tab fx:id="doflinxTab" closable="false" text="%components.components.doflinx" />
                         <Tab fx:id="dofTab" closable="false" text="%components.components.dof" />
                         <Tab fx:id="vpmuTab" closable="false" text="%components.components.vpmu" />
+                        <Tab fx:id="rom2AltSoundTab" closable="false" text="%components.components.rom2altsound" />
                      </tabs>
                   </TabPane>
                </center>

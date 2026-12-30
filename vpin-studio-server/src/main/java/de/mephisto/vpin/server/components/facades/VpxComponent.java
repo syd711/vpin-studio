@@ -103,7 +103,7 @@ public class VpxComponent implements ComponentFacade {
   private File resolveExe() {
     File override = resolveOverrideFolder();
     if (override != null) {
-      return EmulatorVersion.findVpxExe(override);
+      return findExe(null, override);
     }
     File standaloneExe = resolveStandaloneExe();
     if (standaloneExe != null) {
@@ -114,9 +114,8 @@ public class VpxComponent implements ComponentFacade {
       return exe;
     }
     return emulatorService.getVpxGameEmulators().stream()
-        .map(GameEmulator::getInstallationFolder)
-        .filter(Objects::nonNull)
-        .map(EmulatorVersion::findVpxExe)
+        .filter(e -> e.getInstallationFolder() != null)
+        .map(e -> findExe(e.getExe(), e.getInstallationFolder()))
         .filter(Objects::nonNull)
         .findFirst().orElse(null);
   }
@@ -138,18 +137,30 @@ public class VpxComponent implements ComponentFacade {
       return exe;
     }
     File folder = emulator != null ? emulator.getInstallationFolder() : systemService.getStandaloneInstallationFolder();
-    return folder != null ? EmulatorVersion.findVpxExe(folder) : null;
+    return folder != null ? findExe(exe, folder) : null;
+  }
+
+  /**
+   * @param configured the executable of the emulator, only used on Linux, null if there is none
+   */
+  @Nullable
+  private static File findExe(@Nullable File configured, @NonNull File folder) {
+    File exe = EmulatorVersion.findVpxExe(folder);
+    return exe == null && OSUtil.isLinux() ? EmulatorVersion.findLinuxVpxExe(configured, folder) : exe;
   }
 
   /**
    * The files of a running VPX are locked, the extraction would stop in the middle. Only the archives for Windows are
-   * offered, so nothing is installed on Linux.
+   * offered, so nothing is installed on other systems.
    */
   @Nullable
   @Override
   public String getInstallBlocker(@NonNull File targetFolder) {
     if (OSUtil.isLinux()) {
       return ServerMessages.msg("vpx.error.install_linux");
+    }
+    if (!OSUtil.isWindows()) {
+      return ServerMessages.msg("component.error.not_supported", ComponentType.vpinball);
     }
     if (EmulatorVersion.findVpxExe(targetFolder) == null) {
       return null;

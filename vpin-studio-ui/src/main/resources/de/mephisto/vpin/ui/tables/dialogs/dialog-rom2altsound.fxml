@@ -15,7 +15,6 @@
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.Pane?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
@@ -30,7 +29,7 @@
          <content>
             <VBox spacing="14.0">
                <children>
-                  <!-- project info, installed and latest version -->
+                  <!-- project info -->
                   <VBox minHeight="-Infinity" spacing="6.0" styleClass="sm-inset">
                      <children>
                         <HBox alignment="CENTER_LEFT" spacing="6.0">
@@ -40,24 +39,6 @@
                            </children>
                         </HBox>
                         <Label maxWidth="1.7976931348623157E308" styleClass="sm-hint" text="%tables.rom2altsound.description" wrapText="true" />
-                        <HBox alignment="CENTER_LEFT" spacing="6.0">
-                           <children>
-                              <Label styleClass="sm-hint" text="%tables.rom2altsound.installed_version" />
-                              <Label fx:id="installedVersionLabel" styleClass="sm-text" text="-">
-                                 <HBox.margin>
-                                    <Insets right="18.0" />
-                                 </HBox.margin>
-                              </Label>
-                              <Label styleClass="sm-hint" text="%tables.rom2altsound.latest_version" />
-                              <Hyperlink fx:id="latestVersionLink" onAction="#onReleaseLink" styleClass="sm-link" text="-" />
-                              <Pane HBox.hgrow="ALWAYS" />
-                              <Button fx:id="updateBtn" mnemonicParsing="false" onAction="#onUpdate" text="%tables.rom2altsound.update" styleClass="sm-button">
-                                 <graphic>
-                                    <FontIcon styleClass="c-icon-white" iconLiteral="mdi2u-update" iconSize="18" />
-                                 </graphic>
-                              </Button>
-                           </children>
-                        </HBox>
                      </children>
                      <padding>
                         <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />

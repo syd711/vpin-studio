@@ -25,7 +25,6 @@ public class ServerUpdatePreProcessingTest {
       "DOFTest/Readme.txt, true",
       "pinemhi/romfind.ini, true",
       "puppacktweaker/PupPackScreenTweaker.exe, true",
-      "rom2altsound/LICENSE, true",
       "scoringdb.json, false",
       "maps/main.zip, false",
       "superhac/roms.json, false",

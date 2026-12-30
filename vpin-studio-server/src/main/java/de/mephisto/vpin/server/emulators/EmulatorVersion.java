@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.emulators;
 
+import java.io.IOException;
 import de.mephisto.vpin.commons.SystemInfo;
 import de.mephisto.vpin.commons.utils.FileVersion;
 import de.mephisto.vpin.restclient.util.OSUtil;
@@ -88,6 +89,33 @@ public class EmulatorVersion {
       }
     }
     return candidates;
+  }
+
+  /**
+   * @param exe the executable configured for the emulator, a launcher script is ignored
+   * @return the VPX executable for Linux, one with an unknown version only if it has a default name, null if there is none
+   */
+  @Nullable
+  public static File findLinuxVpxExe(@Nullable File exe, @NonNull File installationFolder) {
+    List<File> candidates = new ArrayList<>(getLinuxCandidates(exe, installationFolder));
+    candidates.addAll(getRenamedLinuxVpxExes(installationFolder));
+    for (File candidate : candidates) {
+      if (readLinuxVersion(candidate) != null) {
+        return candidate;
+      }
+    }
+    return getLinuxCandidates(null, installationFolder).stream().filter(File::isFile).findFirst().orElse(null);
+  }
+
+  @Nullable
+  private static String readLinuxVersion(@NonNull File exe) {
+    try {
+      return exe.isFile() ? LinuxVpxVersion.read(exe) : null;
+    }
+    catch (IOException e) {
+      LOG.warn("Failed to read the version of \"{}\": {}", exe.getAbsolutePath(), e.getMessage());
+      return null;
+    }
   }
 
   @NonNull

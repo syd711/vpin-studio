@@ -31,6 +31,7 @@ it skips one.
 | PinVol, system volume | PinVol, nircmd |
 | `DmdDevice.ini` | dmdext |
 | PinUP Popper, PinballX, PinballY | Windows frontends |
+| VPinMAME, Backglass Server, Freezy, FlexDMD in "System Manager → Updates" | Windows programs, VPX 10.9 has its own plugins for them |
 | Installing and updating VPX | the server only offers the Windows archives, extract the Linux build yourself |
 | Server restart, tray icon, idle shutdown | Windows launchers |
 

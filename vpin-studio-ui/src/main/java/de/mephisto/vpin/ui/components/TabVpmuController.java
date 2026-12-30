@@ -27,6 +27,8 @@ public class TabVpmuController extends AbstractComponentTab implements Initializ
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     super.initialize();
+    // the server only extracts the package, nothing has to be done on the cabinet
+    componentUpdateController.setLocalInstallOnly(false);
   }
 
   @Override

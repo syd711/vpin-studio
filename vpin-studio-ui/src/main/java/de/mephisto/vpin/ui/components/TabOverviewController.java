@@ -10,7 +10,6 @@ import de.mephisto.vpin.restclient.components.ComponentRepresentation;
 import de.mephisto.vpin.restclient.preferences.PreferenceChangeListener;
 import de.mephisto.vpin.restclient.preferences.UISettings;
 import de.mephisto.vpin.ui.Studio;
-import de.mephisto.vpin.ui.util.ProgressDialog;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.fxml.Initializable;
@@ -18,6 +17,8 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -63,10 +64,21 @@ public class TabOverviewController implements Initializable, PreferenceChangeLis
 
   private final List<ComponentShortSummaryController> cards = new ArrayList<>();
 
+  @Nullable
+  private Runnable onRefresh;
+
   @FXML
   private void onVersionRefresh() {
-    ComponentChecksProgressModel model = new ComponentChecksProgressModel(true);
-    ProgressDialog.createProgressDialog(model);
+    if (onRefresh != null) {
+      onRefresh.run();
+    }
+  }
+
+  /**
+   * @param onRefresh checks all components again, the cards are updated by the events of the checks
+   */
+  public void setOnRefresh(@NonNull Runnable onRefresh) {
+    this.onRefresh = onRefresh;
   }
 
   @FXML

@@ -40,6 +40,13 @@ from the software of the manufacturer. ROMs are not included, you have to provid
 
 - **VPX 10.9 on Linux**: The server detects the version of VPX on Linux, so the settings check, plugins, display windows and
   validations for VPX 10.9 are available there too.
+- **Components on Linux**: The System Manager of Linux servers only shows Visual Pinball and VPMU. The other components, e.g.
+  VPinMAME and the Backglass Server, only exist for Windows and are replaced by the plugins of VPX 10.9.
+- **rom2altsound**: The tool that creates ALT sounds from ROMs is no longer part of VPin Studio, it is installed and updated in
+  the new "rom2altsound" tab of the System Manager. The button in the ALT Sound section of the tables is only shown if it is
+  installed. Existing installations are kept.
+- **Component Updates**: "Check for Updates" in the System Manager no longer opens a progress dialog. The state of each
+  component is shown in the view, so the rest of the Studio can be used during the check.
 - **PinMAME Section**: The "Table ROM Settings" of the sidebar show the ROM file of tables that use PinMAME and if it
   is missing. The ROM file, the ROM alias and the NVOffset can be deleted there, and the header has a button to open the
   ROM folder.

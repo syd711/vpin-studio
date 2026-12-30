@@ -7,6 +7,8 @@ import java.util.List;
  * What rom2altsound knows about the ROM of a game: whether an ALT sound pack can be generated from it.
  */
 public class Rom2AltSoundInfo {
+  public static final String PROJECT_URL = "https://github.com/Le-Syl21/rom2altsound";
+
   /**
    * false when the rom2altsound executable is not installed or the OS is not supported
    */

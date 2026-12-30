@@ -266,6 +266,8 @@ The server runs on Linux in Standalone mode, see `LINUX-SERVER.md`. Windows-only
 
 - `EmulatorVersion` reads the version from the log text inside the executable (`LinuxVpxVersion`); 10.8.0 has no build number.
 - `VpxSettingsService#appData` is `$XDG_DATA_HOME` or `~/.local/share`, `visualPinball.configFile` overrides the ini of all emulators.
+- `FeaturesInfo.WINDOWS_COMPONENTS_ENABLED` is off on Linux and macOS servers: only VPX and VPMU (not on macOS) are left in the Updates view
+  (`ComponentType#isEnabled`), `ComponentService` refuses to install the others. A `VPinMAME` folder would switch to the legacy layout.
 - Installing VPX is blocked (`VpxComponent#getInstallBlocker`): only Windows zips are offered, `ArchiveReader` rejects symlinks.
 - `VpxBuild` is unknown on Linux, `VPX_EXES` only has the Windows names.
 
@@ -460,7 +462,7 @@ Spring tests (e.g. `AchievementsServiceIntegrationTest`) modify `testsystem/vpin
 (x64, ARM64).
 Never bundle ROMs, images or keys, also not for tests.
 
-- **Feature flag:** `FeaturesInfo.VPMU_ENABLED` hides everything: component + tab, VPX plugin, ROM creation, REST endpoints.
+- **Feature flag:** `FeaturesInfo.VPMU_ENABLED` hides everything: component + tab, VPX plugin, ROM creation, REST endpoints. Off on macOS.
 - **Component:** `VpmuComponent`, extracted to `resources/vpmu` (`VPMU.exe`, `plugins/vpmu`, `scripts`). `ComponentType` is stored
   by ordinal, append new types only; `ComponentTableMigration` removes the check of the ordinals Hibernate creates in new databases.
 - **Linux:** the archive is a `.tar.gz` (`ArchiveReader` of the GitHub connector), the program is `vpmu`.
@@ -472,6 +474,14 @@ Never bundle ROMs, images or keys, also not for tests.
   Uploads are deleted after the job, if it is refused or cancelled, and on server start.
 - **Applicable tables:** `VpmuRomSets` reads the bundled `restclient/vpmu/romsets.txt` (known sets; other versions of the same
   game match by family). Update it if VPMU supports new machines. SPIKE 1 sets, e.g. Ghostbusters, are played by PinMAME.
+
+## rom2altsound
+
+[rom2altsound](https://github.com/Le-Syl21/rom2altsound) creates ALT sounds from ROMs (`Rom2AltSoundService`). Windows only.
+
+- **Component:** `Rom2AltSoundComponent`, extracted to `resources/rom2altsound` (ignored by git, not part of the release or `sync.json`).
+  Never add a `delete` entry to `sync.json`: it would remove the installations of the users on every server start.
+- **Feature flag:** `FeaturesInfo.ROM2ALTSOUND_ENABLED`. The button of the ALT Sound sidebar is only visible if the component is installed.
 
 ## Bug reports
 

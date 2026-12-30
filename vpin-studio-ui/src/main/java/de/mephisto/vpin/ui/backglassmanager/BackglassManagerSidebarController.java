@@ -2014,7 +2014,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
       validationErrorText.setText(validationMessage.getText());
       validationUploadDmdBtn.setVisible(validationCode == BackglassValidationCode.CODE_NO_FULLDMD
           || validationCode == BackglassValidationCode.CODE_WRONG_FULLDMD_RATIO);
-      validationServerBtn.setVisible(validationCode == BackglassValidationCode.CODE_B2SPRO_UNSUPPORTED);
+      validationServerBtn.setVisible(validationCode == BackglassValidationCode.CODE_B2SPRO_UNSUPPORTED && ComponentType.b2sbackglass.isEnabled(Features));
       boolean noScoreViewDmd = validationCode == BackglassValidationCode.CODE_NO_SCOREVIEW_DMD;
       validationPlaceDmdBtn.setVisible(noScoreViewDmd && !model.isNixieLayout());
       validationNixieBtn.setVisible(noScoreViewDmd && model.isNixieLayoutHidden());

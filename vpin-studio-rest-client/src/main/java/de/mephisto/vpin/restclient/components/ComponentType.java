@@ -6,7 +6,7 @@ import java.util.Arrays;
 
 public enum ComponentType {
   //do not change order of declaration, ordinal is used in DB
-  vpinmame(1), vpinball(0), b2sbackglass(2), freezy(3), flexdmd(4), serum(5), doflinx(6), dof(7), vpmu(8);
+  vpinmame(1), vpinball(0), b2sbackglass(2), freezy(3), flexdmd(4), serum(5), doflinx(6), dof(7), vpmu(8), rom2altsound(9);
 
   /**
    * The order for display
@@ -22,7 +22,7 @@ public enum ComponentType {
   }
 
   public static ComponentType[] getValues() {
-    return new ComponentType[]{vpinmame, vpinball, b2sbackglass, freezy, flexdmd, doflinx, dof, vpmu};
+    return new ComponentType[]{vpinmame, vpinball, b2sbackglass, freezy, flexdmd, doflinx, dof, vpmu, rom2altsound};
   }
 
   /**
@@ -33,7 +33,12 @@ public enum ComponentType {
   }
 
   public boolean isEnabled(FeaturesInfo features) {
-    return this != vpmu || features.VPMU_ENABLED;
+    return switch (this) {
+      case vpinball -> true;
+      case vpmu -> features.VPMU_ENABLED;
+      case rom2altsound -> features.ROM2ALTSOUND_ENABLED;
+      case vpinmame, b2sbackglass, freezy, flexdmd, serum, doflinx, dof -> features.WINDOWS_COMPONENTS_ENABLED;
+    };
   }
 
   @Override
@@ -48,6 +53,7 @@ public enum ComponentType {
           case dof -> "DOF";
           case doflinx -> "DOFLinx";
           case vpmu -> "VPMU";
+          case rom2altsound -> "rom2altsound";
           default -> throw new UnsupportedOperationException("Invalid component type " + this);
       };
   }
