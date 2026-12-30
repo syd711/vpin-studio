@@ -1,5 +1,7 @@
 package de.mephisto.vpin.server.components.facades;
 
+import de.mephisto.vpin.restclient.components.ComponentRepresentation;
+import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.server.dof.DOFService;
 import de.mephisto.vpin.server.doftester.DOFTesterService;
 import de.mephisto.vpin.server.frontend.FrontendService;
@@ -11,6 +13,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.io.File;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -36,11 +39,31 @@ public class DOFComponentTest {
   }
 
   @Test
-  void getReleasesUrl_containsDirectOutput() {
-    String url = component.getReleasesUrl();
+  void getReleasesUrl_isOriginalRepository() {
+    assertEquals("https://github.com/DirectOutput/DirectOutput/releases", component.getReleasesUrl());
+  }
 
-    assertNotNull(url);
-    assertTrue(url.contains("DirectOutput"));
+  @Test
+  void ignoredArtifacts_containInstallersOnly() {
+    List<String> artifacts = List.of(
+        "DirectOutput-3.3.39-82537e9-Release-x64.exe.zip",
+        "DirectOutput-3.3.39-82537e9-Release-x64.zip",
+        "DirectOutput-3.3.39-82537e9-Release-x86.exe.zip",
+        "DirectOutput-3.3.39-82537e9-Release-x86.zip",
+        "DirectOutput-x64-Release-20261217-059ef9d.exe",
+        "DirectOutput-mjr-x64-release-20251028.msi");
+
+    assertEquals(List.of("DirectOutput-3.3.39-82537e9-Release-x64.zip", "DirectOutput-3.3.39-82537e9-Release-x86.zip"),
+        artifacts.stream().filter(a -> DOFComponent.IGNORED_ARTIFACTS.stream().noneMatch(a::contains)).toList());
+  }
+
+  @Test
+  void installedForkVersion_isOutdated() {
+    ComponentRepresentation representation = new ComponentRepresentation();
+    representation.setType(ComponentType.dof);
+    representation.setInstalledVersion("v3.2");
+    representation.setLatestReleaseVersion("v3.3-pspico-mx-fix");
+    assertTrue(representation.isVersionDiff());
   }
 
   @Test

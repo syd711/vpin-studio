@@ -23,6 +23,8 @@ import java.util.List;
 
 @Service
 public class DOFComponent implements ComponentFacade {
+  /** the installers can't be extracted, they are released as ".msi", ".exe" and ".exe.zip" */
+  static final List<String> IGNORED_ARTIFACTS = List.of("Debug", "Source", ".msi", ".exe");
 
   @Autowired
   private DOFService dofService;
@@ -42,12 +44,12 @@ public class DOFComponent implements ComponentFacade {
   @NonNull
   @Override
   public String getReleasesUrl() {
-    return "https://github.com/mjrgh/DirectOutput/releases";
+    return "https://github.com/DirectOutput/DirectOutput/releases";
   }
 
   @Override
   public List<GithubRelease> loadReleases() throws IOException {
-    return GithubReleaseFactory.loadReleases(getReleasesUrl(), Collections.emptyList(), Arrays.asList("Debug", "Source", ".msi"));
+    return GithubReleaseFactory.loadReleases(getReleasesUrl(), Collections.emptyList(), IGNORED_ARTIFACTS);
   }
 
   @Nullable
