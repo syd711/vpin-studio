@@ -62,6 +62,7 @@ from the software of the manufacturer. ROMs are not included, you have to provid
 
 ### Fixes
 
+- **ALT Sound Editor**: The editor did not open, without any message, if the `.vpx` file of the table is missing.
 - **ALT Sound Upload**: A `.zip` file inside an ALT sound package, e.g. a `g-sound.zip` with a copy of the `g-sound.csv`,
   was detected and installed as ROM. It is treated as part of the package now.
 - **Future Pinball Emulators**: The template for new Future Pinball emulators had a wrong tables folder, and the `BAM`

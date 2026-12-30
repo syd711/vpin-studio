@@ -822,55 +822,49 @@ public class TableOverviewController extends BaseTableController<GameRepresentat
   }
 
   public void showAltSoundEditor(GameRepresentation game, AltSound altSound) {
-    String tableSource = client.getVpxService().getTableSource(game);
-    if (!StringUtils.isEmpty(tableSource)) {
-      try {
-        FXMLLoader loader = new FXMLLoader(AltSoundEditorController.class.getResource("editor-altsound.fxml"));
-        loader.setResources(Messages.getBundle());
-        BorderPane root = loader.load();
-        root.setMaxWidth(Double.MAX_VALUE);
-        root.setMaxHeight(Double.MAX_VALUE);
+    try {
+      FXMLLoader loader = new FXMLLoader(AltSoundEditorController.class.getResource("editor-altsound.fxml"));
+      loader.setResources(Messages.getBundle());
+      BorderPane root = loader.load();
+      root.setMaxWidth(Double.MAX_VALUE);
+      root.setMaxHeight(Double.MAX_VALUE);
 
-        StackPane editorRootStack = tablesController.getEditorRootStack();
-        if (isEditorOpen(editorRootStack)) {
-          return;
-        }
-
-        editorRootStack.getChildren().add(root);
-
-        AltSoundEditorController editorController = loader.getController();
-        editorController.setAltSound(game, altSound);
-        editorController.setTablesController(tablesController);
+      StackPane editorRootStack = tablesController.getEditorRootStack();
+      if (isEditorOpen(editorRootStack)) {
+        return;
       }
-      catch (IOException e) {
-        LOG.error("Failed to load alt sound editor: " + e.getMessage(), e);
-      }
+
+      editorRootStack.getChildren().add(root);
+
+      AltSoundEditorController editorController = loader.getController();
+      editorController.setAltSound(game, altSound);
+      editorController.setTablesController(tablesController);
+    }
+    catch (IOException e) {
+      LOG.error("Failed to load alt sound editor: " + e.getMessage(), e);
     }
   }
 
   public void showAltSound2Editor(GameRepresentation game, AltSound altSound) {
-    String tableSource = client.getVpxService().getTableSource(game);
-    if (!StringUtils.isEmpty(tableSource)) {
-      try {
-        FXMLLoader loader = new FXMLLoader(AltSound2EditorController.class.getResource("editor-altsound2.fxml"));
-        loader.setResources(Messages.getBundle());
-        BorderPane root = loader.load();
-        root.setMaxWidth(Double.MAX_VALUE);
-        root.setMaxHeight(Double.MAX_VALUE);
+    try {
+      FXMLLoader loader = new FXMLLoader(AltSound2EditorController.class.getResource("editor-altsound2.fxml"));
+      loader.setResources(Messages.getBundle());
+      BorderPane root = loader.load();
+      root.setMaxWidth(Double.MAX_VALUE);
+      root.setMaxHeight(Double.MAX_VALUE);
 
-        StackPane editorRootStack = tablesController.getEditorRootStack();
-        if (isEditorOpen(editorRootStack)) {
-          return;
-        }
+      StackPane editorRootStack = tablesController.getEditorRootStack();
+      if (isEditorOpen(editorRootStack)) {
+        return;
+      }
 
-        editorRootStack.getChildren().add(root);
-        AltSound2EditorController editorController = loader.getController();
-        editorController.setAltSound(game, altSound);
-        editorController.setTablesController(tablesController);
-      }
-      catch (IOException e) {
-        LOG.error("Failed to load alt sound2 editor: " + e.getMessage(), e);
-      }
+      editorRootStack.getChildren().add(root);
+      AltSound2EditorController editorController = loader.getController();
+      editorController.setAltSound(game, altSound);
+      editorController.setTablesController(tablesController);
+    }
+    catch (IOException e) {
+      LOG.error("Failed to load alt sound2 editor: " + e.getMessage(), e);
     }
   }
 
