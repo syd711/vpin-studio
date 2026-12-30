@@ -49,6 +49,7 @@ import de.mephisto.vpin.restclient.textedit.TextEditorServiceClient;
 import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.restclient.util.SystemUtil;
 import de.mephisto.vpin.restclient.vpauthenticators.VpAuthenticationServiceClient;
+import de.mephisto.vpin.restclient.vpmu.VpmuServiceClient;
 import de.mephisto.vpin.restclient.vpinmame.VPinMameServiceClient;
 import de.mephisto.vpin.restclient.vps.VpsServiceClient;
 import de.mephisto.vpin.restclient.vpx.VpxScriptOptionsServiceClient;
@@ -75,6 +76,7 @@ public class VPinStudioClient {
   private final RestClient restClient;
 
   private final AltSoundServiceClient altSoundServiceClient;
+  private final VpmuServiceClient vpmuServiceClient;
   private final AltColorServiceClient altColorServiceClient;
   private final VpAuthenticationServiceClient authenticationServiceClient;
   private final BackupServiceClient backupServiceClient;
@@ -140,6 +142,7 @@ public class VPinStudioClient {
     this.alxServiceClient = new AlxServiceClient(this);
     this.altColorServiceClient = new AltColorServiceClient(this);
     this.altSoundServiceClient = new AltSoundServiceClient(this);
+    this.vpmuServiceClient = new VpmuServiceClient(this);
     this.backupServiceClient = new BackupServiceClient(this);
     this.vpxzServiceClient = new VPXZServiceClient(this);
     this.assetServiceClient = new AssetServiceClient(this);
@@ -365,6 +368,10 @@ public class VPinStudioClient {
 
   public PupPackServiceClient getPupPackService() {
     return pupPackServiceClient;
+  }
+
+  public VpmuServiceClient getVpmuService() {
+    return vpmuServiceClient;
   }
 
   public AltSoundServiceClient getAltSoundService() {

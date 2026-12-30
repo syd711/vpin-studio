@@ -1,0 +1,37 @@
+package de.mephisto.vpin.restclient.vpmu;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class VpmuRomOptions {
+  /** the files with the software of the machine, on the computer of the server */
+  private List<String> files = new ArrayList<>();
+  /** the keys of an encrypted update, one per line. Only passed to VPMU, never logged or saved. */
+  private String key;
+  /** the user agreed to the download of the third-party parts the game needs */
+  private boolean download;
+
+  public List<String> getFiles() {
+    return files;
+  }
+
+  public void setFiles(List<String> files) {
+    this.files = files;
+  }
+
+  public String getKey() {
+    return key;
+  }
+
+  public void setKey(String key) {
+    this.key = key;
+  }
+
+  public boolean isDownload() {
+    return download;
+  }
+
+  public void setDownload(boolean download) {
+    this.download = download;
+  }
+}

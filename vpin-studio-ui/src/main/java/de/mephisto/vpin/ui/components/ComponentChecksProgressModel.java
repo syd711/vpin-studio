@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import static de.mephisto.vpin.ui.Studio.Features;
 import static de.mephisto.vpin.ui.Studio.client;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 
@@ -32,7 +33,7 @@ public class ComponentChecksProgressModel extends ProgressModel<ComponentInstall
     super(Messages.get("dialog.fetching_latest_github_releases"));
     this.refresh = refresh;
     ArrayList<ComponentInstallation> installs = new ArrayList<>();
-    for (ComponentType type : ComponentType.getValues()) {
+    for (ComponentType type : ComponentType.getValues(Features)) {
       ComponentInstallation install = new ComponentInstallation();
       install.setComponent(type);
       install.setReleaseTag("-latest-");
@@ -65,7 +66,7 @@ public class ComponentChecksProgressModel extends ProgressModel<ComponentInstall
 
   @Override
   public int getMax() {
-    return ComponentType.getValues().length;
+    return ComponentType.getValues(Features).length;
   }
 
   @Override

@@ -149,6 +149,12 @@ public class TableOverviewContextMenu {
     if (vpx) {
       section(ctxMenu, createUploadMenu(tableView, game));
 
+      if (VpmuSupport.isRomCreationSupported(game)) {
+        MenuItem createRomItem = item(Messages.get("tables.vpmu.create_rom"), "mdi2c-chip", () -> VpmuSupport.openRomDialog(game));
+        createRomItem.setDisable(multiSelection);
+        ctxMenu.getItems().add(createRomItem);
+      }
+
       List<GameEmulatorRepresentation> vpxEmulators = client.getEmulatorService().getVpxGameEmulators();
       if (vpxEmulators.size() > 1) {
         MenuItem moveCopyTableItem = item(Messages.get(multiSelection ? "tables.context_menu.move_copy_tables" : "tables.context_menu.move_copy_table"),

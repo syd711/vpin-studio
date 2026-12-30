@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.Hyperlink?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane fx:id="root" prefWidth="760.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.VpmuRomDialogController">
+   <top>
+      <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-resizeable-header.fxml" />
+   </top>
+   <center>
+      <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="sm-transparent-scroll" BorderPane.alignment="CENTER">
+         <content>
+            <VBox spacing="14.0">
+               <children>
+                  <VBox minHeight="-Infinity" spacing="6.0" styleClass="sm-inset">
+                     <children>
+                        <HBox alignment="CENTER_LEFT" spacing="6.0">
+                           <children>
+                              <Label styleClass="sm-text-bold" text="VPMU" />
+                              <Label fx:id="versionLabel" styleClass="sm-hint" text="-" />
+                              <Hyperlink onAction="#onProjectLink" styleClass="sm-link" text="https://github.com/VPMUnleashed/vpmu" />
+                           </children>
+                        </HBox>
+                        <Label maxWidth="1.7976931348623157E308" styleClass="sm-hint" text="%tables.vpmu.description" wrapText="true" />
+                     </children>
+                     <padding>
+                        <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
+                     </padding>
+                  </VBox>
+
+                  <GridPane hgap="16.0" minHeight="-Infinity" styleClass="sm-fact-grid" vgap="8.0">
+                     <columnConstraints>
+                        <ColumnConstraints hgrow="NEVER" minWidth="10.0" prefWidth="190.0" />
+                        <ColumnConstraints hgrow="ALWAYS" minWidth="10.0" />
+                     </columnConstraints>
+                     <children>
+                        <Label styleClass="sm-hint" text="%tables.rom2altsound.table" />
+                        <Label fx:id="tableLabel" styleClass="sm-text" text="-" GridPane.columnIndex="1" />
+                        <Label styleClass="sm-hint" text="%tables.rom2altsound.rom" GridPane.rowIndex="1" />
+                        <Label fx:id="romLabel" styleClass="sm-text, sm-mono" text="-" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                        <Label styleClass="sm-hint" text="%tables.vpmu.machine" GridPane.rowIndex="2" />
+                        <Label fx:id="machineLabel" styleClass="sm-text" text="-" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                        <Label styleClass="sm-hint" text="%tables.vpmu.played_by" GridPane.rowIndex="3" />
+                        <Label fx:id="playedByLabel" styleClass="sm-text" text="-" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+                        <Label styleClass="sm-hint" text="%tables.rom2altsound.target_folder" GridPane.rowIndex="4" />
+                        <Label fx:id="targetFolderLabel" styleClass="sm-text, sm-mono" text="-" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="4" />
+                     </children>
+                     <padding>
+                        <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
+                     </padding>
+                  </GridPane>
+
+                  <HBox fx:id="warningBox" alignment="TOP_LEFT" minHeight="-Infinity" spacing="10.0" styleClass="sm-inset">
+                     <children>
+                        <FontIcon iconLiteral="mdi2a-alert-outline" iconSize="18" styleClass="c-icon-warn" />
+                        <Label fx:id="warningLabel" maxWidth="1.7976931348623157E308" minHeight="-Infinity" styleClass="sm-hint" wrapText="true" HBox.hgrow="ALWAYS" />
+                     </children>
+                     <padding>
+                        <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
+                     </padding>
+                  </HBox>
+
+                  <VBox minHeight="-Infinity" spacing="12.0" styleClass="sm-tile, sm-tile-bordered">
+                     <children>
+                        <VBox spacing="6.0">
+                           <children>
+                              <HBox alignment="CENTER_LEFT" spacing="8.0">
+                                 <children>
+                                    <Label styleClass="sm-title" text="%tables.vpmu.software" />
+                                    <Region HBox.hgrow="ALWAYS" />
+                                    <Button fx:id="chooseBtn" mnemonicParsing="false" onAction="#onChooseFiles" styleClass="sm-button" text="%tables.vpmu.choose_files">
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2f-folder-open" iconSize="18" styleClass="c-icon-white" />
+                                       </graphic>
+                                    </Button>
+                                 </children>
+                              </HBox>
+                              <Label maxWidth="1.7976931348623157E308" minHeight="-Infinity" styleClass="sm-hint" text="%tables.vpmu.software_hint" wrapText="true" />
+                              <TextArea fx:id="filesText" minHeight="70.0" prefRowCount="3" promptText="%tables.vpmu.files_prompt" />
+                              <Label fx:id="remoteHint" maxWidth="1.7976931348623157E308" minHeight="-Infinity" styleClass="sm-small" text="%tables.vpmu.remote_hint" wrapText="true" />
+                           </children>
+                        </VBox>
+                        <VBox fx:id="keyBox" spacing="6.0">
+                           <children>
+                              <Label styleClass="sm-text" text="%tables.vpmu.key" />
+                              <TextArea fx:id="keyText" minHeight="50.0" prefRowCount="2" />
+                              <Label maxWidth="1.7976931348623157E308" minHeight="-Infinity" styleClass="sm-small" text="%tables.vpmu.key_hint" wrapText="true" />
+                           </children>
+                        </VBox>
+                        <VBox fx:id="downloadBox" spacing="6.0">
+                           <children>
+                              <CheckBox fx:id="downloadCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.vpmu.download" />
+                              <Label maxWidth="1.7976931348623157E308" minHeight="-Infinity" styleClass="sm-small, sm-checkbox-hint" text="%tables.vpmu.download_hint" wrapText="true" />
+                           </children>
+                        </VBox>
+                     </children>
+                     <padding>
+                        <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                     </padding>
+                  </VBox>
+               </children>
+               <padding>
+                  <Insets bottom="14.0" left="16.0" right="16.0" top="12.0" />
+               </padding>
+            </VBox>
+         </content>
+      </ScrollPane>
+   </center>
+   <bottom>
+      <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer" BorderPane.alignment="CENTER">
+         <children>
+            <Region HBox.hgrow="ALWAYS" />
+            <Button fx:id="cancelBtn" cancelButton="true" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%common.cancel" />
+            <Button fx:id="createBtn" mnemonicParsing="false" onAction="#onCreateClick" styleClass="submit-button" text="%tables.vpmu.create" />
+         </children>
+         <padding>
+            <Insets bottom="12.0" left="16.0" right="16.0" top="12.0" />
+         </padding>
+      </HBox>
+   </bottom>
+</BorderPane>

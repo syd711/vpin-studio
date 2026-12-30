@@ -24,6 +24,7 @@ import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import javax.sql.DataSource;
 import java.io.File;
 import java.io.IOException;
 import java.net.ConnectException;
@@ -31,11 +32,14 @@ import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 import static de.mephisto.vpin.restclient.components.ComponentProgressRepresentation.*;
+import static de.mephisto.vpin.server.VPinStudioServer.Features;
 
 @Service
 public class ComponentService implements InitializingBean {
@@ -75,6 +79,12 @@ public class ComponentService implements InitializingBean {
   private DOFComponent dofComponent;
 
   @Autowired
+  private VpmuComponent vpmuComponent;
+
+  @Autowired
+  private DataSource dataSource;
+
+  @Autowired
   private ComponentArchiveCache archiveCache;
 
   private final Map<ComponentType, List<GithubRelease>> releaseCache = new ConcurrentHashMap<>();
@@ -91,7 +101,7 @@ public class ComponentService implements InitializingBean {
 
   public List<Component> getComponents() {
     List<Component> result = new ArrayList<>();
-    ComponentType[] values = ComponentType.getValues();
+    ComponentType[] values = ComponentType.getValues(Features);
     // sort by visibility order
     Arrays.sort(values, (a, b) -> a.getOrder() - b.getOrder());
 
@@ -835,7 +845,9 @@ public class ComponentService implements InitializingBean {
   public boolean clearCache() {
     List<Component> all = componentRepository.findAll();
     for (Component component : all) {
-      loadReleases(component);
+      if (component.getType().isEnabled(Features)) {
+        loadReleases(component);
+      }
     }
     return true;
   }
@@ -864,12 +876,24 @@ public class ComponentService implements InitializingBean {
       case serum -> serumComponent;
       case doflinx -> dofLinxComponent;
       case dof -> dofComponent;
+      case vpmu -> vpmuComponent;
       default -> throw new UnsupportedOperationException("Invalid component type " + type);
     };
   }
 
   @Override
   public void afterPropertiesSet() throws Exception {
+    // the types of a table created by an older version are limited to the ones it knew
+    if (componentRepository.findByType(ComponentType.vpmu).isEmpty()) {
+      try (Connection connection = dataSource.getConnection()) {
+        ComponentTableMigration.removeTypeCheck(connection);
+      }
+      catch (SQLException e) {
+        LOG.error("Failed to migrate the Components table: {}", e.getMessage(), e);
+      }
+    }
+
+    // also the disabled ones, so that they can be enabled again
     ComponentType[] values = ComponentType.getValues();
     for (ComponentType value : values) {
       this.releaseCache.put(value, new ArrayList<>());
@@ -878,7 +902,17 @@ public class ComponentService implements InitializingBean {
         Component component = new Component();
         component.setType(value);
         component.setInstalledVersion("?");
-        componentRepository.saveAndFlush(component);
+        try {
+          componentRepository.saveAndFlush(component);
+        }
+        catch (RuntimeException e) {
+          if (value != ComponentType.vpmu) {
+            throw e;
+          }
+          // the migration above failed, the server has to start anyway
+          LOG.error("Failed to create the VPMU component, VPMU is disabled: {}", e.getMessage(), e);
+          Features.VPMU_ENABLED = false;
+        }
       }
     }
     LOG.info("{} initialization finished.", this.getClass().getSimpleName());

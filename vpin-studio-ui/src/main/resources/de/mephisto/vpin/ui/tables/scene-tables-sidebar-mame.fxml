@@ -35,6 +35,14 @@
                <Tooltip text="%competitions.competitions.reload" />
             </tooltip>
          </Button>
+         <Button fx:id="createRomBtn" mnemonicParsing="false" onAction="#onCreateRom" styleClass="sm-button" text="%tables.vpmu.create_rom">
+            <graphic>
+               <FontIcon iconLiteral="mdi2c-chip" iconSize="18" styleClass="c-icon-white" />
+            </graphic>
+            <tooltip>
+               <Tooltip text="%tables.vpmu.create_rom_tooltip" />
+            </tooltip>
+         </Button>
          <Separator orientation="VERTICAL" />
          <Button fx:id="aliasBtn" mnemonicParsing="false" onAction="#onVPMAlias" styleClass="sm-button, link-component" text="%tables.tables_sidebar_mame.vpmalias_txt">
             <graphic>

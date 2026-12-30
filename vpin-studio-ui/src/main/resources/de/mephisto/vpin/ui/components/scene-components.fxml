@@ -22,6 +22,7 @@
                         <!--<Tab fx:id="serumTab" closable="false" text="%components.components.serum" />-->
                         <Tab fx:id="doflinxTab" closable="false" text="%components.components.doflinx" />
                         <Tab fx:id="dofTab" closable="false" text="%components.components.dof" />
+                        <Tab fx:id="vpmuTab" closable="false" text="%components.components.vpmu" />
                      </tabs>
                   </TabPane>
                </center>

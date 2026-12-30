@@ -98,6 +98,42 @@ public class VpxPluginsServiceTest {
   }
 
   @Test
+  void hidesTheCoreOfVpx() throws Exception {
+    write("appdata/VPinballX/10.9/VPinballX.ini", "[Plugin.vpx]\nEnable = \n[Plugin.PUP]\nEnable = \n");
+    assertThat(service.getPlugins(emulator).getPlugins()).extracting(VpxPlugins.Plugin::getId).containsExactly("PUP");
+  }
+
+  @Test
+  void findsRenamedPlugins() throws Exception {
+    write("appdata/VPinballX/10.9/VPinballX.ini", "[Plugin.ScoreView]\nEnable = 1\n[Plugin.Old]\nEnable = 1\n");
+    assertThat(findRenamedPlugin("ScoreView")).isNull();
+
+    write("vpx/plugins/nixie/plugin.cfg", "[configuration]\nid = \"Nixie\"\nname = \"Nixie\"\n");
+    assertThat(findRenamedPlugin("ScoreView").getId()).isEqualTo("Nixie");
+    assertThat(findRenamedPlugin("Old")).isNull();
+    assertThat(findRenamedPlugin("Nixie")).isNull();
+
+    // an older VPX version
+    write("vpx/plugins/scoreview/plugin.cfg", "[configuration]\nid = \"ScoreView\"\nname = \"ScoreView\"\n");
+    assertThat(findRenamedPlugin("ScoreView")).isNull();
+  }
+
+  @Test
+  void findsTheReplacementOfRemovedPlugins() throws Exception {
+    write("appdata/VPinballX/10.9/VPinballX.ini", "[Plugin.PinUpEvents]\nEnable = \n");
+    assertThat(VpxPlugins.getReplacementOfRemovedPlugin(service.getPlugins(emulator).getPlugins().getFirst())).isEqualTo("PUP");
+
+    // an older VPX version
+    write("vpx/plugins/pinup-events/plugin.cfg", "[configuration]\nid = \"PinUpEvents\"\n");
+    assertThat(VpxPlugins.getReplacementOfRemovedPlugin(service.getPlugins(emulator).getPlugins().getFirst())).isNull();
+  }
+
+  private VpxPlugins.Plugin findRenamedPlugin(String id) throws Exception {
+    VpxPlugins plugins = service.getPlugins(emulator);
+    return plugins.findRenamedPlugin(plugins.getPlugins().stream().filter(p -> p.getId().equals(id)).findFirst().orElseThrow());
+  }
+
+  @Test
   void enablesAndDisablesPlugins() throws Exception {
     String ini = "appdata/VPinballX/10.9/VPinballX.ini";
     write("vpx/plugins/pup/plugin.cfg", "[configuration]\nid = \"PUP\"\nname = \"PUP\"\n");

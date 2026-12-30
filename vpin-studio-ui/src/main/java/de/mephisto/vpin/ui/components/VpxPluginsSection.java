@@ -128,10 +128,10 @@ public class VpxPluginsSection {
     }
     Map<String, VBox> tiles = new LinkedHashMap<>();
     for (Plugin plugin : sorted) {
-      tiles.put(plugin.getId(), pluginTile(plugin, check));
+      tiles.put(plugin.getId(), pluginTile(plugin, plugins.findRenamedPlugin(plugin), check));
     }
     if (tiles.size() > 1) {
-      rows.getChildren().add(filterPills(sorted, tiles));
+      rows.getChildren().add(filterPills(sorted, tiles, plugins));
     }
     rows.getChildren().addAll(tiles.values());
     return rows;
@@ -140,7 +140,7 @@ public class VpxPluginsSection {
   /**
    * "All" and one pill per plugin with a dot for its state, a plugin pill shows only the tile of the plugin.
    */
-  private Node filterPills(List<Plugin> plugins, Map<String, VBox> tiles) {
+  private Node filterPills(List<Plugin> plugins, Map<String, VBox> tiles, VpxPlugins vpxPlugins) {
     // e.g. another emulator without this plugin
     if (selectedPluginId != null && !tiles.containsKey(selectedPluginId)) {
       selectedPluginId = null;
@@ -159,7 +159,8 @@ public class VpxPluginsSection {
     for (Plugin plugin : plugins) {
       boolean enabled = plugin.isInstalled() && plugin.isEnabled();
       ToggleButton pill = FilterPills.create(group, plugin.getName(), enabled ? ThemeColors.OK : ThemeColors.DISABLED);
-      pill.setTooltip(new Tooltip(Messages.get(getStatusKey(plugin))));
+      Plugin renamed = vpxPlugins.findRenamedPlugin(plugin);
+      pill.setTooltip(new Tooltip(renamed != null ? Messages.get(KEY + "renamed", renamed.getName()) : Messages.get(getStatusKey(plugin))));
       pill.setSelected(plugin.getId().equals(selectedPluginId));
       pill.setOnAction(e -> {
         selectedPluginId = plugin.getId();
@@ -202,8 +203,10 @@ public class VpxPluginsSection {
   /**
    * A collapsible tile: name, id, description, folder state and the enabled check box in the header, the folder, its
    * search order and the other keys of the section below. Plugins that use a folder or have changed settings are open.
+   *
+   * @param renamed the installed plugin with the new name if VPX has renamed the plugin
    */
-  private VBox pluginTile(Plugin plugin, VpxSettingsCheck check) {
+  private VBox pluginTile(Plugin plugin, @Nullable Plugin renamed, VpxSettingsCheck check) {
     FolderCheck folder = findFolder(check, plugin);
     PluginFolder pluginFolder = folder != null ? findPluginFolder(plugin) : null;
     boolean folderUsed = folder != null && VpxSettingsCheckController.isFolderUsed(folder);
@@ -235,14 +238,14 @@ public class VpxPluginsSection {
     VBox tile = new VBox();
     tile.setId(plugin.getId());
     tile.getStyleClass().add("sm-plugin-tile");
-    tile.getChildren().add(header(plugin, folderUsed ? folder : null, changed, details, check.getIni().isCreated()));
+    tile.getChildren().add(header(plugin, renamed, folderUsed ? folder : null, changed, details, check.getIni().isCreated()));
     if (!details.getChildren().isEmpty()) {
       tile.getChildren().add(details);
     }
     return tile;
   }
 
-  private Node header(Plugin plugin, @Nullable FolderCheck folder, long changed, GridPane details, boolean editable) {
+  private Node header(Plugin plugin, @Nullable Plugin renamed, @Nullable FolderCheck folder, long changed, GridPane details, boolean editable) {
     FontIcon chevron = new FontIcon("mdi2c-chevron-right");
     chevron.setIconSize(18);
     chevron.getStyleClass().add("c-icon-muted");
@@ -279,7 +282,7 @@ public class VpxPluginsSection {
     }
     backglassPlugins.stream().filter(s -> s.getPluginId().equalsIgnoreCase(plugin.getId())).findFirst()
         .ifPresent(status -> header.getChildren().addAll(backglassPluginButtons(status)));
-    header.getChildren().add(plugin.isInstalled() ? enabledCheckBox(plugin, editable) : notInstalledPill());
+    header.getChildren().add(plugin.isInstalled() ? enabledCheckBox(plugin, editable) : renamed != null ? renamedPill(plugin, renamed) : notInstalledPill(plugin));
 
     if (details.getChildren().isEmpty()) {
       // keeps its space, so that the names of all tiles are aligned
@@ -464,7 +467,7 @@ public class VpxPluginsSection {
 
   private static String getStatusKey(Plugin plugin) {
     if (!plugin.isInstalled()) {
-      return KEY + "not_installed";
+      return KEY + (VpxPlugins.getReplacementOfRemovedPlugin(plugin) != null ? "removed" : "not_installed");
     }
     if (VpxPlugins.isBackglassPlugin(plugin.getId())) {
       return KEY + (plugin.isEnabled() ? "backglass_default" : "backglass_default_available");
@@ -509,7 +512,7 @@ public class VpxPluginsSection {
     List<Node> nodes = new ArrayList<>();
     if (status.isSupported()) {
       String latest = status.getLatestVersion();
-      Label version = VpxSettingsCheckController.small(latest == null ? Messages.get(KEY + "backglass_plugin.latest_unknown")
+      Label version = VpxSettingsCheckController.small(latest == null ? Messages.get(KEY + (VpxPlugins.VPMU.equalsIgnoreCase(status.getPluginId()) ? "vpmu.component_missing" : "backglass_plugin.latest_unknown"))
           : status.isInstalled() && !status.isUpdateAvailable() ? Messages.get(KEY + "backglass_plugin.up_to_date") : Messages.get(KEY + "backglass_plugin.latest", latest));
       version.setMinWidth(Region.USE_PREF_SIZE);
       if (latest == null && status.getLatestVersionError() != null) {
@@ -540,7 +543,28 @@ public class VpxPluginsSection {
     return button;
   }
 
-  private static Label notInstalledPill() {
+  private static Label renamedPill(Plugin plugin, Plugin renamed) {
+    return outdatedPill(Messages.get(KEY + "renamed", renamed.getName()),
+        Messages.get(KEY + "renamed_tooltip", renamed.getName(), "[Plugin." + plugin.getId() + "]"));
+  }
+
+  /** for the section of a plugin that is not part of VPX anymore */
+  private static Label outdatedPill(String text, String help) {
+    Label pill = VpxSettingsCheckController.pill(text, "sm-pill-unknown");
+    pill.setMinWidth(Region.USE_PREF_SIZE);
+    Tooltip tooltip = new Tooltip(help);
+    tooltip.setWrapText(true);
+    tooltip.setMaxWidth(400);
+    pill.setTooltip(tooltip);
+    return pill;
+  }
+
+  private static Label notInstalledPill(Plugin plugin) {
+    String replacement = VpxPlugins.getReplacementOfRemovedPlugin(plugin);
+    if (replacement != null) {
+      return outdatedPill(Messages.get(KEY + "removed"),
+          Messages.get(KEY + "removed_tooltip", replacement, "[Plugin." + plugin.getId() + "]"));
+    }
     Label pill = VpxSettingsCheckController.pill(Messages.get(KEY + "not_installed"), "sm-pill-unknown");
     pill.setTooltip(new Tooltip(Messages.get(KEY + "not_installed_tooltip")));
     return pill;

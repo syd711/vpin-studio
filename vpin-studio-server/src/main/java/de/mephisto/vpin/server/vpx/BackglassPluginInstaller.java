@@ -4,6 +4,7 @@ import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.restclient.vpx.BackglassPluginStatus;
 import de.mephisto.vpin.restclient.vpx.VpxPlugins;
 import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
+import de.mephisto.vpin.server.components.facades.VpmuComponent;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.server.games.GameEmulator;
@@ -44,9 +45,12 @@ import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
+import static de.mephisto.vpin.server.VPinStudioServer.Features;
+
 /**
  * Installs, updates and removes the plugins of a VPX 10.9 emulator that are not part of VPX: the backglass plugins B2S Pro
- * and B2SLegacy, and PinVolLink. They are no components of the component management: every VPX installation has its own plugins folder.
+ * and B2SLegacy, PinVolLink and VPMU. They are no components of the component management: every VPX installation has its own
+ * plugins folder. VPMU is both, its plugin is copied from the installed component.
  */
 @Service
 public class BackglassPluginInstaller {
@@ -59,7 +63,9 @@ public class BackglassPluginInstaller {
     /** all releases: until the first version is released, there is only the pre-release "latest" of the last build */
     LEGACY(VpxPlugins.B2S_LEGACY, "B2SLegacy", "https://api.github.com/repos/vpinball/vpx-b2slegacy-plugin/releases?per_page=20"),
     /** released together with PinVol (Ltek) */
-    PINVOL_LINK(VpxPlugins.PINVOL_LINK, "PinVolLink", PinVolReleases.URL);
+    PINVOL_LINK(VpxPlugins.PINVOL_LINK, "PinVolLink", PinVolReleases.URL),
+    /** part of the VPMU component, never downloaded here */
+    VPMU(VpxPlugins.VPMU, "VPMU", "");
 
     final String id;
     final String title;
@@ -87,6 +93,8 @@ public class BackglassPluginInstaller {
   private static final Pattern LEGACY_ARCHIVE = Pattern.compile("vpx-b2slegacy-plugin-(\\d+(?:\\.\\d+)*)-.*windows-x64\\.zip");
 
   private static final String PLUGIN_CFG = "plugin.cfg";
+  /** in the scripts of VPMU that only load the ones of its plugin */
+  private static final String VPMU_SCRIPT_MARKER = "VPMUSystemScript";
 
   private static final Duration CACHE_TIME = Duration.ofHours(1);
   /** GitHub limits the requests, so a failed one is not repeated at once */
@@ -110,6 +118,9 @@ public class BackglassPluginInstaller {
   @Autowired
   private VpxPluginsService vpxPluginsService;
 
+  @Autowired
+  private VpmuComponent vpmuComponent;
+
   private final ObjectMapper mapper = JsonMapper.builder().build();
   private final HttpClient http = HttpClient.newBuilder()
       .connectTimeout(Duration.ofSeconds(10))
@@ -123,7 +134,7 @@ public class BackglassPluginInstaller {
    */
   @NonNull
   public List<BackglassPluginStatus> getStatus(@NonNull GameEmulator emulator) {
-    return Stream.of(ExternalPlugin.values()).map(p -> getStatus(emulator, p.id)).toList();
+    return Stream.of(ExternalPlugin.values()).filter(p -> p != ExternalPlugin.VPMU || Features.VPMU_ENABLED).map(p -> getStatus(emulator, p.id)).toList();
   }
 
   /**
@@ -171,7 +182,7 @@ public class BackglassPluginInstaller {
     }
     checkVpxNotRunning();
     Release release = requireLatestRelease(plugin);
-    byte[] zip = download(plugin, release);
+    byte[] zip = plugin != ExternalPlugin.VPMU ? download(plugin, release) : null;
 
     File installed = findPluginFolder(emulator, plugin);
     File target = installed != null ? installed : getDefaultFolder(emulator, plugin);
@@ -186,7 +197,12 @@ public class BackglassPluginInstaller {
     FileUtils.deleteDirectory(staging);
     FileUtils.deleteDirectory(backup);
     try {
-      unzip(zip, plugin.folder, staging);
+      if (zip != null) {
+        unzip(zip, plugin.folder, staging);
+      }
+      else {
+        FileUtils.copyDirectory(vpmuComponent.getPluginFolder(), staging);
+      }
       if (!plugin.id.equalsIgnoreCase(readConfiguration(staging).get("id")) || !new File(staging, plugin.dll).isFile()) {
         throw new IOException("The release " + release.version() + " does not contain the " + plugin.title + " plugin.");
       }
@@ -210,6 +226,9 @@ public class BackglassPluginInstaller {
       }
       if (!FileUtils.deleteQuietly(backup) && backup.exists()) {
         LOG.warn("Failed to delete {}", backup.getAbsolutePath());
+      }
+      if (plugin == ExternalPlugin.VPMU) {
+        installVpmuScripts(new File(base, "scripts"));
       }
     }
     finally {
@@ -288,7 +307,47 @@ public class BackglassPluginInstaller {
     if (!FileUtils.deleteQuietly(removed) && removed.exists()) {
       LOG.warn("Failed to delete {}", removed.getAbsolutePath());
     }
+    if (plugin == ExternalPlugin.VPMU) {
+      deleteVpmuScripts(new File(folder.getParentFile().getParentFile(), "scripts"));
+    }
     LOG.info("Removed the {} plugin from {}", plugin.title, folder.getAbsolutePath());
+  }
+
+  /**
+   * Tables that load the system script of a machine need a script with its name, scripts of the user are not replaced.
+   */
+  private void installVpmuScripts(@NonNull File folder) throws IOException {
+    File[] scripts = vpmuComponent.getScriptsFolder().listFiles((dir, name) -> name.toLowerCase(Locale.ROOT).endsWith(".vbs"));
+    if (scripts == null) {
+      return;
+    }
+    for (File script : scripts) {
+      File target = new File(folder, script.getName());
+      if (!target.exists() || isVpmuScript(target)) {
+        FileUtils.copyFile(script, target);
+      }
+    }
+  }
+
+  private static void deleteVpmuScripts(@NonNull File folder) throws IOException {
+    for (String name : List.of("spike2.vbs", "cgc.vbs")) {
+      File script = new File(folder, name);
+      if (script.isFile() && isVpmuScript(script) && !script.delete()) {
+        LOG.warn("Failed to delete {}", script.getAbsolutePath());
+      }
+    }
+  }
+
+  private static boolean isVpmuScript(@NonNull File script) throws IOException {
+    return Files.readString(script.toPath(), StandardCharsets.ISO_8859_1).contains(VPMU_SCRIPT_MARKER);
+  }
+
+  /**
+   * @return the folder of the plugin the emulator uses, null if it is not installed
+   */
+  @Nullable
+  public File getInstalledPluginFolder(@NonNull GameEmulator emulator, @NonNull String pluginId) {
+    return findPluginFolder(emulator, ExternalPlugin.of(pluginId));
   }
 
   private void disable(@NonNull GameEmulator emulator, @NonNull ExternalPlugin plugin) throws IOException {
@@ -403,8 +462,13 @@ public class BackglassPluginInstaller {
 
   @NonNull
   private CachedRelease getLatestRelease(@NonNull ExternalPlugin plugin) {
-    CachedRelease cached = cachedReleases.get(plugin);
     long now = System.currentTimeMillis();
+    if (plugin == ExternalPlugin.VPMU) {
+      String version = vpmuComponent.getInstalledVersion();
+      return version != null ? new CachedRelease(new Release(version, "", ""), null, now)
+          : new CachedRelease(null, "VPMU is not installed.", now);
+    }
+    CachedRelease cached = cachedReleases.get(plugin);
     if (cached != null && now - cached.time() < (cached.release() != null ? CACHE_TIME : ERROR_CACHE_TIME).toMillis()) {
       return cached;
     }
@@ -432,6 +496,7 @@ public class BackglassPluginInstaller {
         }
         yield new Release(release.version(), release.zipUrl(), release.gitSha());
       }
+      case VPMU -> throw new IOException("VPMU is installed as component.");
     };
   }
 

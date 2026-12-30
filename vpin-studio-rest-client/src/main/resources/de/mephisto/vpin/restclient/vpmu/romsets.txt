@@ -1,0 +1,139 @@
+# The ROM sets VPMU (github.com/VPMUnleashed/vpmu) 1.4.6 creates: set|system|title|flags
+# flags: P = played by PinMAME, not by the VPMU plugin, K = needs a key, D = needs parts that are downloaded
+gbust_117h|Stern SPIKE 1|Ghostbusters LE 1.17.0|P
+gbust_117|Stern SPIKE 1|Ghostbusters Pro 1.17.0|P
+wnbjm_155|Stern SPIKE 1|Whoa Nellie! Big Juicy Melons 1.55.0|P
+primus_104|Stern SPIKE 1|Primus 1.04.0|P
+primus_103|Stern SPIKE 1|Primus 1.03.0|P
+pabst_102|Stern SPIKE 1|Pabst Can Crusher 1.02.0|P
+pabst_101|Stern SPIKE 1|Pabst Can Crusher 1.01.0|P
+got_137h|Stern SPIKE 1|Game of Thrones LE 1.37.0|P
+got_137|Stern SPIKE 1|Game of Thrones Pro 1.37.0|P
+kiss15_141h|Stern SPIKE 1|KISS LE 1.41.0|P
+kiss15_141|Stern SPIKE 1|KISS Pro 1.41.0|P
+wwe_135h|Stern SPIKE 1|WWE WrestleMania LE 1.35.0|PK
+wwe_135|Stern SPIKE 1|WWE WrestleMania Pro 1.35.0|P
+heavym20_102|Stern SPIKE 1|Heavy Metal 1.02.0|P
+supreme_101|Stern SPIKE 1|Supreme 1.01.0|P
+smancp_101|Stern SPIKE 1|Spider-Man CP 1.01|P
+tfcp_1018|Stern SPIKE 1|Transformers The Pin 1.0.18|P
+avscp_103|Stern SPIKE 1|Avengers The Pin 1.0.3|P
+aero_115h|Stern SPIKE 2|Aerosmith (Limited Edition 1.15.0)|
+aero_116h|Stern SPIKE 2|Aerosmith (Limited Edition 1.16.0)|
+aero_115|Stern SPIKE 2|Aerosmith (Pro 1.15.0)|
+aero_116|Stern SPIKE 2|Aerosmith (Pro 1.16.0)|
+aiq_110h|Stern SPIKE 2|Avengers: Infinity Quest (Limited Edition 1.10.0)|
+aiq_112h|Stern SPIKE 2|Avengers: Infinity Quest (Limited Edition 1.12.0)|
+aiq_112|Stern SPIKE 2|Avengers: Infinity Quest (Pro 1.12.0)|
+bm66_113h|Stern SPIKE 2|Batman 66 (Limited Edition 1.13.0)|
+bm66_114h|Stern SPIKE 2|Batman 66 (Limited Edition 1.14.0)|
+bm66_114s|Stern SPIKE 2|Batman 66 (Super Limited Edition 1.14.0)|
+beastie_116h|Stern SPIKE 2|Beastie Boys (Iron Maiden: Legacy of the Beast Limited Edition 1.16.0 unofficial MOD)|
+beastie_116|Stern SPIKE 2|Beastie Boys (Iron Maiden: Legacy of the Beast Pro 1.16.0 unofficial MOD)|
+bksor_119h|Stern SPIKE 2|Black Knight: Sword of Rage (Limited Edition 1.19.0)|
+bksor_119|Stern SPIKE 2|Black Knight: Sword of Rage (Pro 1.19.0)|
+dpool_116h|Stern SPIKE 2|Deadpool (Limited Edition 1.16.0)|
+dpool_116|Stern SPIKE 2|Deadpool (Pro 1.16.0)|
+dnd_101h|Stern SPIKE 2|Dungeons & Dragons (Limited Edition 1.01.0)|
+dnd_110h|Stern SPIKE 2|Dungeons & Dragons (Limited Edition 1.10.0)|
+dnd_111h|Stern SPIKE 2|Dungeons & Dragons (Limited Edition 1.11.0)|
+dnd_111|Stern SPIKE 2|Dungeons & Dragons (Pro 1.11.0)|
+ehoh_113h|Stern SPIKE 2|Elvira's House of Horrors (Limited Edition 1.13.0)|
+ff_104h|Stern SPIKE 2|Foo Fighters (Limited Edition 1.04.0)|
+ff_105h|Stern SPIKE 2|Foo Fighters (Limited Edition 1.05.0)|
+ff_106h|Stern SPIKE 2|Foo Fighters (Limited Edition 1.06.0)|
+ff_104|Stern SPIKE 2|Foo Fighters (Pro 1.04.0)|
+ff_105|Stern SPIKE 2|Foo Fighters (Pro 1.05.0)|
+ff_106|Stern SPIKE 2|Foo Fighters (Pro 1.06.0)|
+godzilla_114h|Stern SPIKE 2|Godzilla (Limited Edition 1.14.0)|
+godzilla_115h|Stern SPIKE 2|Godzilla (Limited Edition 1.15.0)|
+godzilla_116h|Stern SPIKE 2|Godzilla (Limited Edition 1.16.0)|
+godzilla_117h|Stern SPIKE 2|Godzilla (Limited Edition 1.17.0)|
+godzilla_116|Stern SPIKE 2|Godzilla (Pro 1.16.0)|
+godzilla_117|Stern SPIKE 2|Godzilla (Pro 1.17.0)|
+gotg_115h|Stern SPIKE 2|Guardians of the Galaxy (Limited Edition 1.15.0)|
+gotg_115|Stern SPIKE 2|Guardians of the Galaxy (Pro 1.15.0)|
+iron_117h|Stern SPIKE 2|Iron Maiden: Legacy of the Beast (Limited Edition 1.17.0)|
+iron_118h|Stern SPIKE 2|Iron Maiden: Legacy of the Beast (Limited Edition 1.18.0)|
+iron_118|Stern SPIKE 2|Iron Maiden: Legacy of the Beast (Pro 1.18.0)|
+jaws_102h|Stern SPIKE 2|JAWS (Limited Edition 1.02.0)|
+jaws_102|Stern SPIKE 2|JAWS (Pro 1.02.0)|
+jb007_106h|Stern SPIKE 2|James Bond 007 (Limited Edition 1.06.0)|
+jb007_106|Stern SPIKE 2|James Bond 007 (Pro 1.06.0)|
+jb60_111h|Stern SPIKE 2|James Bond 007 60th Anniversary (Limited Edition 1.11.0)|
+jw_102h|Stern SPIKE 2|John Wick (Limited Edition 1.02.0)|
+jw_102|Stern SPIKE 2|John Wick (Pro 1.02.0)|
+jpark_105e|Stern SPIKE 2|Jurassic Park (Home Edition 1.05.0)|
+jpark_115hc|Stern SPIKE 2|Jurassic Park (Limited Edition 1.15.0, unofficial custom assets MOD)|
+jpark_116h|Stern SPIKE 2|Jurassic Park (Limited Edition 1.16.0)|
+jpark_116hc|Stern SPIKE 2|Jurassic Park (Limited Edition 1.16.0, unofficial director's cut MOD)|
+jpark_116|Stern SPIKE 2|Jurassic Park (Pro 1.16.0)|
+kkong_097h|Stern SPIKE 2|King Kong: Myth of Terror Island (Limited Edition 0.97.0)|
+kkong_100h|Stern SPIKE 2|King Kong: Myth of Terror Island (Limited Edition 1.00.0)|
+kkong_101h|Stern SPIKE 2|King Kong: Myth of Terror Island (Limited Edition 1.01.0)|
+kkong_103h|Stern SPIKE 2|King Kong: Myth of Terror Island (Limited Edition 1.03.0)|
+kkong_101|Stern SPIKE 2|King Kong: Myth of Terror Island (Pro 1.01.0)|
+kkong_103|Stern SPIKE 2|King Kong: Myth of Terror Island (Pro 1.03.0)|
+lz_122h|Stern SPIKE 2|Led Zeppelin (Limited Edition 1.22.0)|
+lz_122|Stern SPIKE 2|Led Zeppelin (Pro 1.22.0)|
+mtlr_104h|Stern SPIKE 2|Metallica Remastered (Limited Edition 1.04.0)|
+mtlr_105h|Stern SPIKE 2|Metallica Remastered (Limited Edition 1.05.0)|
+rush_119h|Stern SPIKE 2|Rush (Limited Edition 1.19.0)|
+rush_119|Stern SPIKE 2|Rush (Pro 1.19.0)|
+swars_110e|Stern SPIKE 2|Star Wars (Home Edition 1.10.0)|
+swars_131h|Stern SPIKE 2|Star Wars (Limited Edition 1.31.0)|
+swars_131|Stern SPIKE 2|Star Wars (Pro 1.31.0)|
+stle_112h|Stern SPIKE 2|Stranger Things (Limited Edition 1.12.0)|
+stle_113h|Stern SPIKE 2|Stranger Things (Limited Edition 1.13.0)|
+stp_113|Stern SPIKE 2|Stranger Things (Pro 1.13.0)|
+tmnt_159h|Stern SPIKE 2|Teenage Mutant Ninja Turtles (Limited Edition 1.59.0)|
+tmnt_159|Stern SPIKE 2|Teenage Mutant Ninja Turtles (Pro 1.59.0)|
+beatles_128h|Stern SPIKE 2|The Beatles (1.28.0)|
+beatles_129h|Stern SPIKE 2|The Beatles (1.29.0)|
+mando_145h|Stern SPIKE 2|The Mandalorian (Limited Edition 1.45.0)|
+mando_145|Stern SPIKE 2|The Mandalorian (Pro 1.45.0)|
+munsters_128h|Stern SPIKE 2|The Munsters (Limited Edition 1.28.0)|
+munsters_128|Stern SPIKE 2|The Munsters (Pro 1.28.0)|
+uxm_098h|Stern SPIKE 2|The Uncanny X-Men (Limited Edition 0.98.0)|
+uxm_098hc|Stern SPIKE 2|The Uncanny X-Men (Limited Edition 0.98.0, unofficial Animated Series MOD)|
+uxm_098|Stern SPIKE 2|The Uncanny X-Men (Pro 0.98.0)|
+uxm_098c|Stern SPIKE 2|The Uncanny X-Men (Pro 0.98.0, unofficial Animated Series MOD)|
+venom_107h|Stern SPIKE 2|Venom (Limited Edition 1.07.0)|
+venom_107|Stern SPIKE 2|Venom (Pro 1.07.0)|
+afmr_100|Chicago Gaming|Attack From Mars (Chicago Gaming remake, 1.0)|
+ccr_117|Chicago Gaming|Cactus Canyon (Chicago Gaming remake, 1.1.7 Saloon)|
+ccr_115|Chicago Gaming|Cactus Canyon (Chicago Gaming remake, 1.15 Saloon)|
+mmr_300|Chicago Gaming|Medieval Madness (Chicago Gaming remake, 3.0.0)|
+mbr_103|Chicago Gaming|Monster Bash (Chicago Gaming remake, 1.0.3 B6)|
+pulpf_102|Chicago Gaming|Pulp Fiction (1.02)|
+pulpf_104|Chicago Gaming|Pulp Fiction (1.04)|
+fh2_11|Pedretti Gaming|FunHouse 2.0: Rudy's Nightmare (1.1)|
+totanr_0992|Pedretti Gaming|Tales of the Arabian Nights (Pedretti remake, 0.9.92)|
+whirltc_070|Pedretti Gaming|Whirlwind: Total Chaos (0.70)|
+acnc_1105|Spooky Pinball|Alice Cooper's Nightmare Castle (1.1.0.5)|KD
+beetlejuice_261119|Spooky Pinball|Beetlejuice (2026.11.19)|D
+evildead_261030|Spooky Pinball|Evil Dead (2026.10.30)|D
+halloween_119|Spooky Pinball|Halloween (v1.19)|KD
+looney_261016|Spooky Pinball|Looney Tunes (2026.10.16)|D
+rickmorty_230322|Spooky Pinball|Rick and Morty (2023.03.22)|KD
+scooby_260930|Spooky Pinball|Scooby-Doo, Where Are You! (2026.09.30)|D
+tcm_121|Spooky Pinball|Texas Chainsaw Massacre (v1.21)|D
+ultraman_119|Spooky Pinball|Ultraman: Kaiju Rumble! (v1.19)|KD
+tank_260727b|American Pinball|Galactic Tank Force (26.07.27B)|KD
+hotwheels_211024|American Pinball|Hot Wheels (21.10.24)|KD
+houdini_211025|American Pinball|Houdini (21.10.25)|KD
+lov_250827|American Pinball|Legends of Valhalla (25.08.27)|KD
+okto_220919|American Pinball|Oktoberfest (22.09.19)|KD
+bop2_121|Dutch Pinball|Bride of Pinbot 2.0 (1.21)|D
+tbl_115|Dutch Pinball|The Big Lebowski (1.15)|D
+dune_261117|Barrels of Fun|Dune (2026.11.17)|KD
+labyrinth_260130|Barrels of Fun|Labyrinth (2026.01.30)|KD
+winchester_261112|Barrels of Fun|Winchester Mystery House (2026.11.12)|KD
+alien_40|Pinball Brothers|Alien (4.0)|
+alien_414|Pinball Brothers|Alien (4.14)|
+predator_102|Pinball Brothers|Predator (1.0.2)|D
+alienh_14|Pinball Brothers|Alien (Heighway 1.4)|
+alienh_18|Pinball Brothers|Alien (Heighway 1.8)|
+fathomr_240529|Haggis Pinball|Fathom Revisited (2024.05.29)|D
+spacehunt_0998|HEXA Pinball|Space Hunt (0.998)|D
+t3m_1002|HEXA Pinball|The 3 Musketeers (1.002)|D

@@ -1,6 +1,7 @@
 package de.mephisto.vpin.server.vpx;
 
 import de.mephisto.vpin.restclient.vpx.BackglassPluginStatus;
+import de.mephisto.vpin.server.components.facades.VpmuComponent;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.games.GameEmulator;
@@ -36,6 +37,7 @@ public class BackglassPluginInstallerTest {
   private final Map<String, byte[]> downloads = new HashMap<>();
   private final GameEmulator emulator = mock(GameEmulator.class);
   private final FrontendService frontendService = mock(FrontendService.class);
+  private final VpmuComponent vpmuComponent = mock(VpmuComponent.class);
   private boolean vpxRunning;
   private BackglassPluginInstaller installer;
   private Path plugin;
@@ -76,6 +78,7 @@ public class BackglassPluginInstallerTest {
     ReflectionTestUtils.setField(installer, "emulatorService", emulatorService);
     ReflectionTestUtils.setField(installer, "vpxSettingsService", settingsService);
     ReflectionTestUtils.setField(installer, "vpxPluginsService", pluginsService);
+    ReflectionTestUtils.setField(installer, "vpmuComponent", vpmuComponent);
 
     when(emulator.isVpxEmulator()).thenReturn(true);
     when(emulator.getEmulatorVersion()).thenReturn("10.9.0.7482");
@@ -216,7 +219,7 @@ public class BackglassPluginInstallerTest {
   void installsTheLegacyPlugin() throws Exception {
     // only the pre-release of the last build
     legacyReleases("0.5.0");
-    assertThat(installer.getStatus(emulator)).extracting(BackglassPluginStatus::getPluginId).containsExactly("B2SPro", "B2SLegacy", "PinVolLink");
+    assertThat(installer.getStatus(emulator)).extracting(BackglassPluginStatus::getPluginId).containsExactly("B2SPro", "B2SLegacy", "PinVolLink", "VPMU");
     assertThat(installer.getStatus(emulator, "B2SLegacy").getLatestVersion()).isEqualTo("0.5.0");
     installer.install(emulator, "B2SLegacy");
     Path legacy = tempDir.resolve("vpx/plugins/b2slegacy");
@@ -249,6 +252,43 @@ public class BackglassPluginInstallerTest {
     BackglassPluginStatus status = installer.getStatus(emulator, "B2SLegacy");
     assertThat(status.getInstalledVersion()).isEqualTo("0.5.0");
     assertThat(status.isUpdateAvailable()).isFalse();
+  }
+
+  @Test
+  void installsVpmuFromTheComponent() throws Exception {
+    assertThat(installer.getStatus(emulator, "VPMU").getLatestVersion()).isNull();
+    assertThatThrownBy(() -> installer.install(emulator, "VPMU")).isInstanceOf(IOException.class);
+
+    when(vpmuComponent.getInstalledVersion()).thenReturn("1.4.6");
+    when(vpmuComponent.getPluginFolder()).thenReturn(tempDir.resolve("vpmu/plugins/vpmu").toFile());
+    when(vpmuComponent.getScriptsFolder()).thenReturn(tempDir.resolve("vpmu/scripts").toFile());
+    write("vpmu/plugins/vpmu/plugin.cfg", "[configuration]\nid = \"VPMU\"\nversion = \"1.4.6\"\n");
+    write("vpmu/plugins/vpmu/plugin-vpmu64.dll", "dll");
+    write("vpmu/scripts/spike2.vbs", "VPMUSystemScript \"spike2\"");
+    write("vpmu/scripts/cgc.vbs", "VPMUSystemScript \"cgc\"");
+    write("vpx/scripts/cgc.vbs", "script of the user");
+    write("appdata/VPinballX/10.9/VPinballX.ini", "[Plugin.PinMAME]\nPinMAMEPath = C:/pinmame\n");
+
+    installer.install(emulator, "VPMU");
+    BackglassPluginStatus status = installer.getStatus(emulator, "VPMU");
+    assertThat(status.getInstalledVersion()).isEqualTo("1.4.6");
+    assertThat(status.isUpdateAvailable()).isFalse();
+    assertThat(tempDir.resolve("vpx/scripts/spike2.vbs")).exists();
+    assertThat(tempDir.resolve("vpx/scripts/cgc.vbs")).hasContent("script of the user");
+
+    VpxPluginsService plugins = (VpxPluginsService) ReflectionTestUtils.getField(installer, "vpxPluginsService");
+    plugins.setPluginEnabled(emulator, "VPMU", true);
+    Path ini = tempDir.resolve("appdata/VPinballX/10.9/VPinballX.ini");
+    assertThat(ini).content().containsPattern("\\[Plugin.VPMU]\\s+Enable = 1\\s+PinMAMEPath = C:/pinmame");
+
+    when(vpmuComponent.getInstalledVersion()).thenReturn("1.4.7");
+    assertThat(installer.getStatus(emulator, "VPMU").isUpdateAvailable()).isTrue();
+
+    installer.uninstall(emulator, "VPMU");
+    assertThat(tempDir.resolve("vpx/plugins/vpmu")).doesNotExist();
+    assertThat(tempDir.resolve("vpx/scripts/spike2.vbs")).doesNotExist();
+    assertThat(tempDir.resolve("vpx/scripts/cgc.vbs")).hasContent("script of the user");
+    assertThat(ini).content().containsPattern("\\[Plugin.VPMU]\\s+Enable = 0");
   }
 
   @Test

@@ -139,6 +139,9 @@ public class TablesSidebarMameController implements Initializable {
   private Button aliasBtn;
 
   @FXML
+  private Button createRomBtn;
+
+  @FXML
   private Button reloadBtn;
 
   @FXML
@@ -313,6 +316,11 @@ public class TablesSidebarMameController implements Initializable {
   }
 
   @FXML
+  private void onCreateRom() {
+    game.ifPresent(VpmuSupport::openRomDialog);
+  }
+
+  @FXML
   private void onReload() {
     ProgressDialog.createProgressDialog(new MAMERefreshProgressModel(this.game.get()));
   }
@@ -383,6 +391,7 @@ public class TablesSidebarMameController implements Initializable {
     tablesBox.setVisible(false);
 
     mameBtn.managedProperty().bind(mameBtn.visibleProperty());
+    createRomBtn.managedProperty().bind(createRomBtn.visibleProperty());
     applyDefaultsBtn.managedProperty().bind(applyDefaultsBtn.visibleProperty());
     nvOffsetBtn.managedProperty().bind(nvOffsetBtn.visibleProperty());
     nvOffsetHelpLabel.managedProperty().bind(nvOffsetHelpLabel.visibleProperty());
@@ -462,6 +471,7 @@ public class TablesSidebarMameController implements Initializable {
   public void refreshView(Optional<GameRepresentation> gameOptional) {
     this.options = null;
     refreshPluginView(gameOptional.orElse(null));
+    createRomBtn.setVisible(VpmuSupport.isRomCreationSupported(gameOptional.orElse(null)));
 
     invalidDataBox.setVisible(false);
     emptyDataBox.setVisible(gameOptional.isEmpty());

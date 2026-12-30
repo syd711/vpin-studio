@@ -18,6 +18,7 @@ public class FeaturesInfoTest {
     assertFalse(features.DMD_DEVICE_INI);
     assertFalse(features.HIGHSCORE_MONITORING);
     assertFalse(features.VPINMAME_OPTIONS);
+    assertFalse(features.VPMU_ENABLED);
 
     // the pure java nvram parsers keep working on every platform
     assertTrue(features.NVRAM_PARSING_USE_JAVAMAPS);

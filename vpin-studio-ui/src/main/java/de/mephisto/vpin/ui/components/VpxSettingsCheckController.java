@@ -397,7 +397,7 @@ public class VpxSettingsCheckController {
   }
 
   private static String getPluginText(BackglassPluginStatus status, String key) {
-    return Messages.get("components.vpx.plugins." + (VpxPlugins.isBackglassPlugin(status.getPluginId()) ? "backglass_plugin." : "pinvollink.") + key);
+    return Messages.get("components.vpx.plugins." + (VpxPlugins.isBackglassPlugin(status.getPluginId()) ? "backglass_plugin" : status.getPluginId().toLowerCase(Locale.ROOT)) + "." + key);
   }
 
   /**

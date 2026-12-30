@@ -447,6 +447,21 @@ Spring tests (e.g. `AchievementsServiceIntegrationTest`) modify `testsystem/vpin
 - **VPX 10.8** (and as fallback while VPX is still running): files are swapped (`VRFileSwapper`, `VRTableIniSwapper`).
 - Settings without a value must stay unset: VPX has other defaults in VR than on the desktop.
 
+## VPMU
+
+[VPMU](https://github.com/VPMUnleashed/vpmu) creates ROMs of newer machines from the software of the manufacturer. Windows only.
+Never bundle ROMs, images or keys, also not for tests.
+
+- **Feature flag:** `FeaturesInfo.VPMU_ENABLED` hides everything: component + tab, VPX plugin, ROM creation, REST endpoints.
+- **Component:** `VpmuComponent`, extracted to `resources/vpmu` (`VPMU.exe`, `plugins/vpmu`, `scripts`). `ComponentType` is stored
+  by ordinal, append new types only; `ComponentTableMigration` removes the check of the ordinals Hibernate creates in new databases.
+- **VPX plugin:** `BackglassPluginInstaller` copies it from the component into the plugins folder of each emulator, there is no
+  download. The `spike2.vbs` / `cgc.vbs` of the user are never replaced. Enabling it copies the `PinMAMEPath` of the PinMAME plugin.
+- **ROM creation:** `server/vpmu/VpmuRomJob` runs `VPMU.exe --build <files> --out <staging>`; keys are only passed on stdin and
+  never logged. UI entry points: `VpmuSupport`. The files must be on the cabinet, they are not uploaded.
+- **Applicable tables:** `VpmuRomSets` reads the bundled `restclient/vpmu/romsets.txt` (known sets; other versions of the same
+  game match by family). Update it if VPMU supports new machines. SPIKE 1 sets, e.g. Ghostbusters, are played by PinMAME.
+
 ## Bug reports
 
 "Report a Problem" (Help & Support, and `WidgetFactory.showAlert` if an error was logged within the last 10 s, see

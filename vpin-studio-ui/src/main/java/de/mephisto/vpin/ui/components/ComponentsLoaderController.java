@@ -39,6 +39,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
 
+import static de.mephisto.vpin.ui.Studio.Features;
 import static de.mephisto.vpin.ui.Studio.client;
 
 /**
@@ -66,7 +67,7 @@ public class ComponentsLoaderController implements Initializable {
     root.managedProperty().bind(root.visibleProperty());
 
     // same order as the cards of the overview
-    List<ComponentType> types = Arrays.stream(ComponentType.getValues())
+    List<ComponentType> types = Arrays.stream(ComponentType.getValues(Features))
         .sorted(Comparator.comparingInt(ComponentType::getOrder)).toList();
     for (ComponentType type : types) {
       Row row = new Row(type, rowsByType.size() == types.size() - 1);

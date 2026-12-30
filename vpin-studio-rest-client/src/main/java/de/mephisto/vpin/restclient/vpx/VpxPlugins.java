@@ -2,6 +2,8 @@ package de.mephisto.vpin.restclient.vpx;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * The plugins of a VPX 10.9 emulator and their settings, as found in the {@code [Plugin.<id>]} sections of its
@@ -28,8 +30,18 @@ public class VpxPlugins {
    * plugin is its id in lowercase.
    */
   public static final String PINVOL_LINK = "PinVolLink";
+  /**
+   * github.com/VPMUnleashed/vpmu, plays the ROMs of newer machines PinMAME does not support. It is installed from the VPMU
+   * component of the server, the folder of the plugin is its id in lowercase.
+   */
+  public static final String VPMU = "VPMU";
   /** only one of them can show the backglass */
   public static final List<String> BACKGLASS_PLUGINS = List.of(B2S, B2S_PRO, B2S_LEGACY);
+
+  /** old id in lowercase → new id of the plugins VPX has renamed, the old section stays in the VPinballX.ini */
+  private static final Map<String, String> RENAMED_PLUGINS = Map.of("scoreview", "Nixie");
+  /** id in lowercase → id of the replacement of the plugins VPX has removed, the old section stays in the VPinballX.ini */
+  private static final Map<String, String> REMOVED_PLUGINS = Map.of("pinupevents", "PUP");
 
   private int emulatorId;
   /** the ini VPX reads, or the one it creates on its first start, null if unknown */
@@ -97,7 +109,7 @@ public class VpxPlugins {
    * @return true for a plugin that is not part of VPX and can be installed by the Studio, ids are case-insensitive
    */
   public static boolean isExternalPlugin(String id) {
-    return isExternalBackglassPlugin(id) || PINVOL_LINK.equalsIgnoreCase(id);
+    return isExternalBackglassPlugin(id) || PINVOL_LINK.equalsIgnoreCase(id) || VPMU.equalsIgnoreCase(id);
   }
 
   /**
@@ -112,6 +124,26 @@ public class VpxPlugins {
         .filter(id -> !b2sReplaced || !B2S.equalsIgnoreCase(id))
         .filter(id -> plugins.stream().anyMatch(p -> p.isInstalled() && !p.isEnabled() && id.equalsIgnoreCase(p.getId())))
         .toList();
+  }
+
+  /**
+   * @return the installed plugin that replaced the given one because VPX has renamed it, null if there is none or if the
+   * given plugin is still installed by an older VPX version
+   */
+  public Plugin findRenamedPlugin(Plugin plugin) {
+    String newId = RENAMED_PLUGINS.get(plugin.getId().toLowerCase(Locale.ROOT));
+    if (newId == null || plugin.isInstalled()) {
+      return null;
+    }
+    return plugins.stream().filter(p -> p.isInstalled() && newId.equalsIgnoreCase(p.getId())).findFirst().orElse(null);
+  }
+
+  /**
+   * @return the id of the plugin that replaces the given one because VPX has removed it, null if it has not been removed
+   * or if it is still installed by an older VPX version
+   */
+  public static String getReplacementOfRemovedPlugin(Plugin plugin) {
+    return plugin.isInstalled() ? null : REMOVED_PLUGINS.get(plugin.getId().toLowerCase(Locale.ROOT));
   }
 
   /**

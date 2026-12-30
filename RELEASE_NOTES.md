@@ -21,6 +21,18 @@
 - **DMD**: VPin Studio can start `dmdext.exe` together with Future Pinball tables, to show the DMD in a window or on a real
   DMD. It is enabled in "Preferences → Future Pinball", for all or for single tables.
 
+### VPMU
+
+VPin Studio supports [VPMU](https://github.com/VPMUnleashed/vpmu), which creates ROMs of newer machines, e.g. Stern SPIKE,
+from the software of the manufacturer. ROMs are not included, you have to provide the software yourself.
+
+- **Component**: VPMU is installed and updated in the new "VPMU" tab of the System Manager (Windows only).
+- **Create ROM**: "Create ROM…" is available in the PinMAME section, the context menu and the ROM validations of tables
+  VPMU has a ROM for, e.g. Ghostbusters. Select the image or update package of the machine, the ROM is saved in the ROM
+  folder of the table.
+- **VPX Plugin**: The VPMU plugin of VPX 10.9 plays the ROMs PinMAME does not support. It is installed and enabled for each
+  emulator in "System Manager → Visual Pinball → Plugins".
+
 ### Other Changes
 
 - **DOF Updates**: The releases are read from the original [DirectOutput](https://github.com/DirectOutput/DirectOutput)
@@ -28,6 +40,9 @@
 - **Media without a Media Folder**: For VPX 10.8.1+ emulators in PinUP Popper that have no media folder, the media of
   tables in their own folder is read from and written to the `medias` folder next to the table. This is for cabinets that
   use another frontend, e.g. the built-in one of VPX 10.9.
+- **Renamed and Removed VPX Plugins**: The plugins of "System Manager → Visual Pinball" show "Renamed to Nixie" for the old "ScoreView"
+  entry in the `VPinballX.ini` instead of "Not installed", and "Removed from VPX" for "PinUpEvents".
+  The internal "vpx" entry is no longer listed.
 
 ### Fixes
 

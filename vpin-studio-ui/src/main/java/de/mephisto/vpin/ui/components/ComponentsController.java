@@ -63,6 +63,9 @@ public class ComponentsController implements Initializable, StudioFXController, 
   private Tab flexDMDTab;
 
   @FXML
+  private Tab vpmuTab;
+
+  @FXML
   private TabPane tabPane;
 
   @FXML
@@ -114,6 +117,12 @@ public class ComponentsController implements Initializable, StudioFXController, 
 //    loadTab(serumTab, "tab-serum.fxml");
     loadTab(doflinxTab, "tab-doflinx.fxml");
     loadTab(dofTab, "tab-dof.fxml");
+    if (Features.VPMU_ENABLED) {
+      loadTab(vpmuTab, "tab-vpmu.fxml");
+    }
+    else {
+      tabPane.getTabs().remove(vpmuTab);
+    }
 
     tabPane.getSelectionModel().selectedItemProperty().addListener((observableValue, oldTab, newTab) -> {
       updateBreadCrumb();
@@ -186,6 +195,7 @@ public class ComponentsController implements Initializable, StudioFXController, 
       case flexdmd -> flexDMDTab;
       case doflinx -> doflinxTab;
       case dof -> dofTab;
+      case vpmu -> vpmuTab;
       default -> null;
     };
   }

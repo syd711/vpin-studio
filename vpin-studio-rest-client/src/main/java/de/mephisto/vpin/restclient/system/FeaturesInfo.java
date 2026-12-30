@@ -87,11 +87,14 @@ public class FeaturesInfo {
   public boolean VPXZ_ENABLED  = true;
   public boolean FP_HIGHSCORES_ENABLED  = true;
 
+  /** Whether VPMU is available: the component, its VPX plugin and the creation of ROMs */
+  public boolean VPMU_ENABLED = true;
+
   /**
    * Turns off the features that depend on Windows-only tools or APIs:
    * the recorder (ffmpeg gdigrab/ddagrab), PINemHi, the DOF tester (DirectOutput COM),
    * DmdDevice.ini (dmdext), the highscore monitor, which detects running tables by window title,
-   * and the VPinMAME options, which live in the registry.
+   * the VPinMAME options, which live in the registry, and VPMU, only its Windows package is supported.
    */
   public void disableWindowsOnlyFeatures() {
     RECORDER = false;
@@ -100,5 +103,6 @@ public class FeaturesInfo {
     DMD_DEVICE_INI = false;
     HIGHSCORE_MONITORING = false;
     VPINMAME_OPTIONS = false;
+    VPMU_ENABLED = false;
   }
 }

@@ -30,6 +30,9 @@ public class VpxPluginsService {
 
   private static final String SECTION_PREFIX = "plugin.";
 
+  /** VPX registers itself as plugin, it hides the entry in its own settings too: VPX would crash if it is disabled */
+  private static final String CORE_PLUGIN = "vpx";
+
   /** the plugins VPX 10.9 loads without an Enable value (vpinball Settings_properties.inl), all others are off */
   private static final Set<String> ENABLED_BY_DEFAULT = Set.of("altsound", "b2s", "flexdmd", "pinmame", "pup", "nixie", "serum", "wmp", "vni");
 
@@ -58,7 +61,9 @@ public class VpxPluginsService {
     for (Map.Entry<String, Map<String, String>> section : VpxIni.readSections(ini).entrySet()) {
       if (section.getKey().toLowerCase(Locale.ROOT).startsWith(SECTION_PREFIX)) {
         String id = section.getKey().substring(SECTION_PREFIX.length());
-        result.getPlugins().add(createPlugin(id, section.getValue(), installed.remove(id)));
+        if (!CORE_PLUGIN.equalsIgnoreCase(id)) {
+          result.getPlugins().add(createPlugin(id, section.getValue(), installed.remove(id)));
+        }
       }
     }
     // VPX adds the section with its next start, e.g. after an update
@@ -87,6 +92,9 @@ public class VpxPluginsService {
       vpxSettingsService.checkIniCreated(emulator);
       vpxSettingsService.setIniValue(emulator, "Plugin." + plugin.getId(), "Enable", enabled ? "1" : "0");
     }
+    if (enabled && VpxPlugins.VPMU.equalsIgnoreCase(pluginId)) {
+      copyPinMamePath(emulator, plugin.getId());
+    }
     if (!VpxPlugins.isBackglassPlugin(pluginId)) {
       return;
     }
@@ -112,6 +120,18 @@ public class VpxPluginsService {
     else if (plugin.isEnabled() && !others.isEmpty() && VpxPlugins.isExternalBackglassPlugin(others.getFirst())) {
       // several have been enabled in VPX, the switch is completed here
       vpxSettingsService.copyBackglassPluginSettings(emulator, pluginId, others.getFirst());
+    }
+  }
+
+  /**
+   * VPMU has its own setting for the folder with the ROMs, it has to be the one of the PinMAME plugin.
+   */
+  private void copyPinMamePath(@NonNull GameEmulator emulator, @NonNull String pluginId) throws IOException {
+    Map<String, Map<String, String>> values = vpxSettingsService.getIniValues(emulator);
+    String path = values.getOrDefault("plugin.pinmame", Map.of()).getOrDefault("pinmamepath", "");
+    String current = values.getOrDefault("plugin." + pluginId.toLowerCase(Locale.ROOT), Map.of()).getOrDefault("pinmamepath", "");
+    if (!path.isBlank() && current.isBlank()) {
+      vpxSettingsService.setIniValue(emulator, "Plugin." + pluginId, "PinMAMEPath", path);
     }
   }
 

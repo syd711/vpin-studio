@@ -2,7 +2,7 @@ package de.mephisto.vpin.restclient.vpx;
 
 /**
  * The installation of a plugin that is not part of VPX ({@link VpxPlugins#isExternalPlugin(String)}: the backglass plugins
- * and PinVolLink) in a VPX emulator and its latest release.
+ * PinVolLink and VPMU) in a VPX emulator and its latest release.
  */
 public class BackglassPluginStatus {
   private String pluginId;

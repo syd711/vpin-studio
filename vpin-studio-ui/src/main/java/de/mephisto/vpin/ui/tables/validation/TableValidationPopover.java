@@ -17,6 +17,7 @@ import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.tables.MediaSupport;
 import de.mephisto.vpin.ui.tables.TableDialogs;
+import de.mephisto.vpin.ui.tables.VpmuSupport;
 import de.mephisto.vpin.ui.tables.TableOverviewController;
 import de.mephisto.vpin.ui.tables.TablesSidebarController;
 import de.mephisto.vpin.ui.tables.TablesSidebarController.Section;
@@ -507,11 +508,13 @@ public class TableValidationPopover {
       }
       case CODE_ROM_NOT_EXISTS -> {
         addRomRepair(actions);
+        addRomCreation(actions);
         addSection(actions, Section.ScriptDetails);
         addSection(actions, Section.Mame);
       }
       case CODE_ROM_INVALID -> {
         addRomRepair(actions);
+        addRomCreation(actions);
         addSection(actions, Section.Mame);
         addPreferences(actions, "mame", "preferences.nav.mame");
       }
@@ -726,6 +729,18 @@ public class TableValidationPopover {
       hide();
       TableDialogs.openTableDataDialog(overviewController, game);
     }));
+  }
+
+  private void addRomCreation(List<Button> actions) {
+    if (!VpmuSupport.isRomCreationSupported(game)) {
+      return;
+    }
+    Button button = createButton(Messages.get("tables.vpmu.create_rom"), "mdi2c-chip", () -> {
+      hide();
+      VpmuSupport.openRomDialog(game);
+    });
+    button.setTooltip(new Tooltip(Messages.get("tables.vpmu.create_rom_tooltip")));
+    actions.add(button);
   }
 
   private void addRomRepair(List<Button> actions) {
