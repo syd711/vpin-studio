@@ -92,6 +92,30 @@ public class HighscoreResolver implements InitializingBean {
     return null;
   }
 
+  /**
+   * The text file the scores are read from: the one of the configured highscore file name, otherwise the one named after
+   * the table or the entry of the scoring database.
+   *
+   * @return null if none of them exists
+   */
+  @Nullable
+  public File findHighscoreTextFile(@NonNull Game game) {
+    File hsFile = folderLookupService.getHighscoreTextFile(game);
+    if ((hsFile == null || !hsFile.exists())) {
+      hsFile = getAlternateHighscoreTextFile(game, game.getTableName());
+    }
+
+    if ((hsFile == null || !hsFile.exists())) {
+      if (!StringUtils.isEmpty(game.getRom())) {
+        ScoringDBMapping highscoreMapping = systemService.getScoringDatabase().getHighscoreMapping(game.getRom());
+        if (highscoreMapping != null && !StringUtils.isEmpty(highscoreMapping.getTextFile())) {
+          hsFile = getAlternateHighscoreTextFile(game, highscoreMapping.getTextFile());
+        }
+      }
+    }
+    return hsFile != null && hsFile.exists() ? hsFile : null;
+  }
+
   @Nullable
   public File getHighscoreIniFile(Game game) {
     File iniFile = null;
@@ -131,21 +155,8 @@ public class HighscoreResolver implements InitializingBean {
   //--------------------------------------------
 
   public boolean deleteTextScore(Game game, long score) {
-    File hsFile = folderLookupService.getHighscoreTextFile(game);
-    if ((hsFile == null || !hsFile.exists())) {
-      hsFile = getAlternateHighscoreTextFile(game, game.getTableName());
-    }
-
-    if ((hsFile == null || !hsFile.exists())) {
-      if (!StringUtils.isEmpty(game.getRom())) {
-        ScoringDBMapping highscoreMapping = systemService.getScoringDatabase().getHighscoreMapping(game.getRom());
-        if (highscoreMapping != null && !StringUtils.isEmpty(highscoreMapping.getTextFile())) {
-          hsFile = getAlternateHighscoreTextFile(game, highscoreMapping.getTextFile());
-        }
-      }
-    }
-
-    if (hsFile != null && hsFile.exists()) {
+    File hsFile = findHighscoreTextFile(game);
+    if (hsFile != null) {
       return textHighscoreAdapters.resetHighscores(systemService.getScoringDatabase(), hsFile, score);
     }
     return false;
@@ -226,21 +237,8 @@ public class HighscoreResolver implements InitializingBean {
   }
 
   private String readHSFileHighscore(@NonNull Game game, @NonNull HighscoreMetadata metadata) throws IOException {
-    File hsFile = folderLookupService.getHighscoreTextFile(game);
-    if ((hsFile == null || !hsFile.exists())) {
-      hsFile = getAlternateHighscoreTextFile(game, game.getTableName());
-    }
-
-    if ((hsFile == null || !hsFile.exists())) {
-      if (!StringUtils.isEmpty(game.getRom())) {
-        ScoringDBMapping highscoreMapping = systemService.getScoringDatabase().getHighscoreMapping(game.getRom());
-        if (highscoreMapping != null && !StringUtils.isEmpty(highscoreMapping.getTextFile())) {
-          hsFile = getAlternateHighscoreTextFile(game, highscoreMapping.getTextFile());
-        }
-      }
-    }
-
-    if (hsFile != null && hsFile.exists()) {
+    File hsFile = findHighscoreTextFile(game);
+    if (hsFile != null) {
       metadata.setType(HighscoreType.EM);
       metadata.setFilename(hsFile.getCanonicalPath());
       metadata.setModified(OffsetDateTime.ofInstant(Instant.ofEpochMilli(hsFile.lastModified()), ZoneId.systemDefault()));

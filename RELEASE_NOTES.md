@@ -26,7 +26,8 @@
 VPin Studio supports [VPMU](https://github.com/VPMUnleashed/vpmu), which creates ROMs of newer machines, e.g. Stern SPIKE,
 from the software of the manufacturer. ROMs are not included, you have to provide the software yourself.
 
-- **Component**: VPMU is installed and updated in the new "VPMU" tab of the System Manager (Windows only).
+- **Component**: VPMU is installed and updated in the new "VPMU" tab of the System Manager, on Windows and
+  Linux (x64 and ARM64, glibc 2.38 or newer, e.g. Ubuntu 24.04).
 - **Create ROM**: "Create ROM…" is available in the PinMAME section, the context menu and the ROM validations of tables
   VPMU has a ROM for, e.g. Ghostbusters. Select the image or update package of the machine, the ROM is saved in the ROM
   folder of the table.
@@ -37,8 +38,11 @@ from the software of the manufacturer. ROMs are not included, you have to provid
 
 ### Other Changes
 
-- **PinMAME Section**: The "Table ROM Settings" of the sidebar show the ROM file of the table and if it exists. The ROM
-  file, the ROM alias and the NVOffset can be deleted there, and the header has a button to open the ROM folder.
+- **VPX 10.9 on Linux**: The server detects the version of VPX on Linux, so the settings check, plugins, display windows and
+  validations for VPX 10.9 are available there too.
+- **PinMAME Section**: The "Table ROM Settings" of the sidebar show the ROM file of tables that use PinMAME and if it
+  is missing. The ROM file, the ROM alias and the NVOffset can be deleted there, and the header has a button to open the
+  ROM folder.
 - **Table Filters**: The new filter "Enabled" above the table list shows all tables that are not disabled.
 - **DOF Updates**: The releases are read from the original [DirectOutput](https://github.com/DirectOutput/DirectOutput)
   repository now, which has newer versions (3.3) than the `mjrgh` fork used before.
@@ -59,6 +63,11 @@ from the software of the manufacturer. ROMs are not included, you have to provid
 - **Highscore Cards**: Centered, right and bottom aligned scores are now placed exactly inside their box. The position was
   shifted depending on the preview size, the font size and the length of the scores, so cards with the same template
   looked different. Generate your cards again to apply the fix.
+- **Copy and Move Tables**: The highscore type and scores were missing after a table was copied to another emulator, e.g. to
+  VPX 10.9, until the scores were scanned again. Highscore text files named after the table, e.g. of "Apache (Playmatic
+  1975)", and `_glf.ini` files were not copied at all.
+- **PinMAME Section**: The ROM settings are no longer shown for tables that save their scores in the `VPReg.stg` and have no
+  ROM file.
 - **Media Folder**: Media of emulators without a media folder was saved in the root folder of the drive.
 - **VPin Mania Score Dates**: New scores could be submitted with the date of the first scan of the table, e.g. from last
   year.

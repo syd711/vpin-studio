@@ -16,6 +16,7 @@ import de.mephisto.vpin.ui.tables.validation.GameValidationTexts;
 import de.mephisto.vpin.ui.tables.vbsedit.VBSManager;
 import de.mephisto.vpin.ui.util.Dialogs;
 import de.mephisto.vpin.ui.util.DismissalUtil;
+import de.mephisto.vpin.ui.util.GridRows;
 import de.mephisto.vpin.ui.util.LocalizedValidation;
 import de.mephisto.vpin.ui.util.ProgressDialog;
 import javafx.application.Platform;
@@ -29,6 +30,7 @@ import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
@@ -162,6 +164,9 @@ public class TablesSidebarMameController implements Initializable {
 
   @FXML
   private Button deleteNvOffsetBtn;
+
+  @FXML
+  private GridPane romGrid;
 
   @FXML
   private Label labelRomFile;
@@ -568,32 +573,30 @@ public class TablesSidebarMameController implements Initializable {
         : "tables.tables_sidebar_mame.in_visual_pinmame_vpinmame_the_vpmalias_mapping_feature"));
     aliasBtn.setDisable(game == null || (pluginUsed && pluginInfo.getAliasFile() == null));
 
-    refreshRomFile(game);
+    refreshRomFile();
     deleteAliasBtn.setVisible(game != null && !StringUtils.isEmpty(game.getRomAlias()));
     deleteNvOffsetBtn.setVisible(game != null && game.getNvOffset() > 0);
   }
 
-  private void refreshRomFile(@Nullable GameRepresentation game) {
+  private void refreshRomFile() {
     String romFile = pluginInfo.getRomFile();
     boolean exists = pluginInfo.isRomFileExists();
     deleteRomBtn.setVisible(exists);
-    if (romFile == null) {
-      labelRomFile.setGraphic(null);
-      labelRomFile.setText("-");
-      labelRomFile.setTooltip(null);
+    // tables without PinMAME may have a ROM name too, e.g. for the highscores, they need no file
+    if (romFile == null || (!exists && !pluginInfo.isRomRequired())) {
+      GridRows.showOnly(romGrid, List.of(labelRom, labelRomAlias, nvOffsetLabel));
       return;
     }
+    GridRows.showAll(romGrid);
 
-    // tables without PinMAME may have a ROM name too, e.g. for the highscores, they need no file
-    boolean required = game != null && game.isRomRequired();
     romFileIcon.setIconLiteral(exists ? "mdi2c-check-circle-outline" : "mdi2a-alert-circle-outline");
-    romFileIcon.getStyleClass().removeAll("c-icon-ok", "c-icon-error", "c-icon-muted");
-    romFileIcon.getStyleClass().add(exists ? "c-icon-ok" : required ? "c-icon-error" : "c-icon-muted");
-    labelRomFile.setGraphic(romFileIcon);
+    romFileIcon.getStyleClass().removeAll("c-icon-ok", "c-icon-error");
+    romFileIcon.getStyleClass().add(exists ? "c-icon-ok" : "c-icon-error");
 
-    String text = exists ? romFile : Messages.get("tables.tables_sidebar_mame.rom_file_missing", romFile);
-    labelRomFile.setText(text);
-    Tooltip tooltip = new Tooltip(text);
+    // the server may run on another OS
+    String name = romFile.substring(Math.max(romFile.lastIndexOf('/'), romFile.lastIndexOf('\\')) + 1);
+    labelRomFile.setText(exists ? romFile : Messages.get("tables.tables_sidebar_mame.rom_file_missing", name));
+    Tooltip tooltip = new Tooltip(exists ? romFile : Messages.get("tables.tables_sidebar_mame.rom_file_missing_tooltip", romFile));
     tooltip.setWrapText(true);
     tooltip.setMaxWidth(500);
     labelRomFile.setTooltip(tooltip);
@@ -708,11 +711,13 @@ public class TablesSidebarMameController implements Initializable {
         copyRomBtn.setDisable(false);
       }
 
-      invalidDataBox.setVisible(HighscoreType.VPReg.name().equals(game.getHighscoreType()));
+      // an existing ROM file is a sign that the table uses PinMAME, although it saves its scores in the VPReg.stg
+      invalidDataBox.setVisible(HighscoreType.VPReg.equals(game.getHighscoreType()) && !pluginInfo.isRomFileExists());
       if (invalidDataBox.isVisible()) {
         pluginHintBox.setVisible(false);
         applyDefaultsBtn.setDisable(true);
         dataBox.setVisible(false);
+        dataScrollPane.setVisible(false);
         errorBox.setVisible(false);
         return;
       }

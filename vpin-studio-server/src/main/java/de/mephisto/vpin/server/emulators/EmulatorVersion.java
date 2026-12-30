@@ -29,15 +29,20 @@ public class EmulatorVersion {
    */
   private static final String[] VPX_EXES = SystemInfo.VPX_EXES;
 
+  private static final String[] LINUX_VPX_EXES = {"VPinballX_BGFX", "VPinballX_GL", "VPinballX"};
+
   private static final int[] VPX_PER_TABLE_FILE_LAYOUT_VERSION = {10, 8, 1};
   private static final int[] VPX_109_COMMAND_LINE_VERSION = {10, 9, 0};
 
   /**
    * @return the file version of the executable of the emulator, e.g. "10.8.1.3788", or null if it can't be
-   * determined, which is always the case on other platforms than Windows
+   * determined, which is always the case on macOS
    */
   @Nullable
   public static String resolve(@NonNull GameEmulator emulator) {
+    if (OSUtil.isLinux()) {
+      return emulator.isVpxEmulator() ? resolveLinux(emulator) : null;
+    }
     if (!OSUtil.isWindows()) {
       return null;
     }
@@ -55,6 +60,41 @@ public class EmulatorVersion {
       return newestVersion(getRenamedVpxExes(emulator.getInstallationFolder()));
     }
     return null;
+  }
+
+  @Nullable
+  private static String resolveLinux(@NonNull GameEmulator emulator) {
+    for (File exe : getLinuxCandidates(emulator.getExe(), emulator.getInstallationFolder())) {
+      String version = readVersion(exe);
+      if (version != null) {
+        return version;
+      }
+    }
+    return newestVersion(getRenamedLinuxVpxExes(emulator.getInstallationFolder()));
+  }
+
+  /**
+   * The executable configured for the emulator first, it may be a launcher script though.
+   */
+  @NonNull
+  static List<File> getLinuxCandidates(@Nullable File exe, @Nullable File installationFolder) {
+    List<File> candidates = new ArrayList<>();
+    if (exe != null) {
+      candidates.add(exe);
+    }
+    if (installationFolder != null) {
+      for (String name : LINUX_VPX_EXES) {
+        candidates.add(new File(installationFolder, name));
+      }
+    }
+    return candidates;
+  }
+
+  @NonNull
+  static List<File> getRenamedLinuxVpxExes(@Nullable File installationFolder) {
+    File[] files = installationFolder != null ? installationFolder.listFiles(f -> f.isFile() && f.getName().startsWith("VPinballX")
+        && !f.getName().endsWith(".ini") && !List.of(LINUX_VPX_EXES).contains(f.getName())) : null;
+    return files != null ? List.of(files) : List.of();
   }
 
   /**
@@ -135,18 +175,18 @@ public class EmulatorVersion {
   }
 
   /**
-   * @return the file version of the executable, null if it does not exist or on other platforms than Windows
+   * @return the file version of the executable, null if it does not exist or can't be determined
    */
   @Nullable
   public static String resolveExe(@NonNull File exe) {
-    return OSUtil.isWindows() ? readVersion(exe) : null;
+    return OSUtil.isWindows() || OSUtil.isLinux() ? readVersion(exe) : null;
   }
 
   @Nullable
   private static String readVersion(@NonNull File exe) {
     try {
       if (exe.isFile()) {
-        String version = FileVersion.fetch(exe);
+        String version = OSUtil.isLinux() ? LinuxVpxVersion.read(exe) : FileVersion.fetch(exe);
         if (!StringUtils.isEmpty(version) && !version.startsWith("0.")) {
           return version;
         }

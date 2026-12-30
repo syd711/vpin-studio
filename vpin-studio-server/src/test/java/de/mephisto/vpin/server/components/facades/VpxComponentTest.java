@@ -210,4 +210,11 @@ public class VpxComponentTest {
     assertNotNull(indicators);
     assertTrue(indicators.contains("VPinballX64.exe"));
   }
+
+  @Test
+  @org.junit.jupiter.api.condition.EnabledOnOs(org.junit.jupiter.api.condition.OS.LINUX)
+  void installsNothingOnLinux() {
+    // also into a new folder
+    org.assertj.core.api.Assertions.assertThat(new VpxComponent().getInstallBlocker(new java.io.File("missing"))).contains("Linux");
+  }
 }

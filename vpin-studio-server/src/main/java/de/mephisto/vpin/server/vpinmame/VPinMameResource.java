@@ -116,6 +116,8 @@ public class VPinMameResource {
     if (!StringUtils.isEmpty(game.getRom()) && game.getEmulator() != null) {
       File romFile = vPinMameService.getRomFile(game);
       info.setRomFileExists(romFile != null && romFile.exists());
+      // the highscore type of a table that has not been played yet may be unknown
+      info.setRomRequired(game.isRomRequired() || (game.getHighscoreType() == null && RomSets.get(game.getRom()) != null));
       info.setRomFile((romFile != null ? romFile : new File(folderLookupService.getRomFolder(game), game.getRom() + ".zip")).getAbsolutePath());
     }
     return info;

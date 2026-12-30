@@ -1,0 +1,87 @@
+[
+  {
+    "area": "changelog",
+    "paths": ["docs/Changelog.txt", "docs/Changelog_Scripts.txt", "docs/Upgrading Table 10.9.0.md"],
+    "studio": "Everything. The section \"may need attention when updating\" is the best single source"
+  },
+  {
+    "area": "settings",
+    "paths": ["src/core/Settings_properties.inl", "src/core/Settings.cpp", "src/core/Settings.h", "src/core/LayeredINIPropertyStore.cpp", "src/core/LayeredINIPropertyStore.h", "src/core/PropertyDef.h", "docs/VR.md", "docs/View Setup.md"],
+    "studio": "ini keys, sections, defaults, enum values and file format: server/achievements/scoreserver/VpxIni, server/vr (VRIniSettings, VRIniOverrides, VRTableIniSwapper), server/vpx (VpxSettingsCheckService, VpxSettingsService, VpxPluginSettingsService, VpxInputService, VpxTableIniWindows, POVParser, POVSerializer), server/directb2s/B2SPluginSettings"
+  },
+  {
+    "area": "files",
+    "paths": ["docs/FileLayout.md", "src/core/FileLocator.cpp", "src/core/FileLocator.h", "src/core/TableCatalog.cpp", "src/core/TableCatalog.h", "src/core/TableDB.cpp", "src/core/TableDB.h"],
+    "studio": "Table folder layout, music and user folders, medias/ names, .info files: server/vpx (FolderLookupService, VpxMediasFolder, VpxTableInfoFile), restclient VpxMediaFiles, server/games (GameMoveCopyService, LegacyAssetsService, GameMediaService), server/frontend/standalone"
+  },
+  {
+    "area": "command-line",
+    "paths": ["docs/Command Line.md", "docs/CommandLineParameters.txt", "src/core/VPApp.cpp", "src/core/VPApp.h", "src/core/AppCommands.cpp", "src/core/AppCommands.h", "src/core/AttractCapture.cpp", "src/core/CaptureSpec.cpp", "src/core/vpversion.h"],
+    "studio": "Launch options, -Ini, -PrefPath, captures, version and log texts: server/vpx (VpxLaunchOptions, VPXCommandLineService, VPXService, VpxFirstStartService, VpxTableLog, VPXCrashReport), server/emulators (EmulatorVersion, LinuxVpxVersion), server/recorder"
+  },
+  {
+    "area": "windows",
+    "paths": ["src/renderer/Window.cpp", "src/renderer/Window.h"],
+    "studio": "Window titles, display names, position and size settings: VpxPlayerWindow, VpxWindowTarget, server/vpx (DmdWindowsService, VideoDisplays, VpxTableIniWindows), server/recorder, server/dmd (DMDPositionService, DMDPositionDetector), SdlDisplayTool"
+  },
+  {
+    "area": "frontend",
+    "paths": ["docs/Frontend.md", "src/ui/live/frontend/"],
+    "studio": "Built-in frontend, only relevant for media names and the detection of a running frontend: VpxMediaFiles, server/frontend/standalone, overlay and pause menu"
+  },
+  {
+    "area": "plugin-api",
+    "paths": ["plugins/plugins/", "plugins/README.md", "src/core/VPXPluginAPIImpl.cpp", "src/core/VPXPluginAPIImpl.h"],
+    "studio": "Plugin folders and API: server/vpx (VpxPluginsService, VpxPluginFolders, BackglassPluginInstaller), server/achievements/scoreserver/VpxPluginInstaller. The patch scripts .github/vpx-plugins/*.py build against this API (build-vpx-plugins.yml)"
+  },
+  {
+    "area": "plugin-pinmame",
+    "paths": ["plugins/pinmame/", "plugins/alphadmd/"],
+    "studio": "ROM, NVRAM, alias and NVOffset lookup: server/vpx/FolderLookupService, server/vpinmame, server/highscores, restclient PinMamePluginInfo, server/achievements/scoreserver. .github/vpx-plugins/patch_pinmame_plugin.py"
+  },
+  {
+    "area": "plugin-backglass",
+    "paths": ["plugins/b2s/", "plugins/nixie/"],
+    "studio": "server/directb2s, server/vpx (NixieLayoutService, NixieLayoutFile, DmdWindowsService, PinmameDisplays), server/dmd/DMDPositionService, B2SDmdLayout, the B2S DMD position dialog"
+  },
+  {
+    "area": "plugin-pup",
+    "paths": ["plugins/pup/"],
+    "studio": "server/puppack (PupPacksService, ScreensPub, TriggersPup), PupPackLocation"
+  },
+  {
+    "area": "plugin-altsound",
+    "paths": ["plugins/altsound/"],
+    "studio": "server/altsound (AltSoundService, AltSoundCsvValidator)"
+  },
+  {
+    "area": "plugin-color",
+    "paths": ["plugins/serum/", "plugins/vni/", "plugins/dmdutil/", "plugins/upscaledmd/", "plugins/flexdmd/"],
+    "studio": "server/altcolor (AltColorService, CROMcFile, PacFile), server/dmd (DMDService, DMDDeviceIniService), server/vpx/DmdWindowsService"
+  },
+  {
+    "area": "plugin-dof",
+    "paths": ["plugins/dof/"],
+    "studio": "server/dof (DOFService, VpxDofTarget), DOFVpxConfigFolder, server/doftester"
+  },
+  {
+    "area": "plugin-other",
+    "paths": ["plugins/bam/", "plugins/wmp/", "plugins/remote-control/"],
+    "studio": "server/vpx/VpxPluginsService"
+  },
+  {
+    "area": "scripts",
+    "paths": ["src/scripts/", "docs/Scripts.txt", "docs/Script API Reference.md", "src/core/vpinball.idl"],
+    "studio": "Scan of table scripts: server/util/VPXFileScanner, server/vpx (VPXUtil, VpxScriptOptionsService), server/games (GameValidationService, GameMoveCopyService)"
+  },
+  {
+    "area": "input",
+    "paths": ["src/input/InputAction.cpp", "src/input/InputManager.cpp", "src/input/ButtonMapping.h", "docs/Hotkeys.txt"],
+    "studio": "Key bindings: server/vpx/VpxInputService, InputEventService, pause menu, overlay and recorder keys"
+  },
+  {
+    "area": "file-format",
+    "paths": ["docs/VPZ File Format.md", "src/core/TournamentFile.cpp", "src/parts/pintable.cpp"],
+    "studio": "Reading and writing of .vpx files: server/vpx/VPXUtil, server/util/VPXFileScanner. The .vpz format is not supported on purpose"
+  }
+]

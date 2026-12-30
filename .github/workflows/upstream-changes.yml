@@ -1,0 +1,297 @@
+name: Upstream Changes
+
+# Runs /upstream-changes (.claude/skills/upstream-changes) for each new VPX 10.9+ release and opens a pull request with the changes
+# that affect the Studio: with a fix if something critical breaks and the confidence is high, otherwise a draft without changes that
+# contains the suggestions. Nothing is merged automatically.
+#
+# Checks every hour for a new release. It is compared with the last release that has a pull request (branch "upstream/vpx-<tag>", also
+# if it is closed), so releases in between are included. Without one it is compared with the release before it.
+#
+# The sources and commit messages of VPX are written by others, same split as in bug-reports.yml:
+#
+#   * select   looks for a new release. Claude is not started if there is none.
+#   * review   Claude reads the changes. It has no shell, no web access and no GitHub token.
+#   * verify   compiles the fix. It runs changed code, so it has no secrets and writes no cache.
+#   * publish  creates the pull request, without running anything of the fix.
+#   * cleanup  deletes old runs of this workflow, most of the hourly runs find no release.
+#
+# A failed review opens an issue and is not tried again while this issue is open: close it to retry.
+#
+# Repository secret: CLAUDE_CODE_OAUTH_TOKEN, see bug-reports.yml
+
+on:
+  schedule:
+    - cron: "53 * * * *"
+  workflow_dispatch:
+    inputs:
+      vpx_ref:
+        description: "VPX release tag (10.9+), also if it has already been reviewed, e.g. v10.9.0-7546-3c0fa80d6. Empty: the newest release without a review"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+# a review can take longer than the interval
+concurrency:
+  group: upstream-changes
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  select:
+    # not in forks
+    if: github.repository == 'syd711/vpin-studio'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    outputs:
+      tag: ${{ steps.select.outputs.tag }}
+      base: ${{ steps.select.outputs.base }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .claude/skills/upstream-changes
+
+      - name: Select the release
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VPX_REF: ${{ inputs.vpx_ref }}
+        run: |
+          set -euo pipefail
+          gh api "repos/vpinball/vpinball/releases?per_page=100" > releases.json
+          # not the ones of forks, everybody can name a branch like this
+          gh api --paginate "repos/$GH_REPO/pulls?state=all&per_page=100" \
+            --jq '.[] | select(.head.repo.full_name == .base.repo.full_name) | .head.ref' > branches.txt
+          gh issue list --state open --limit 1000 --json title \
+            --jq '.[].title | select(startswith("VPX change review failed: "))' > issues.txt
+          FOUND=$(python3 -I .claude/skills/upstream-changes/upstream_changes.py select releases.json branches.txt issues.txt "$VPX_REF")
+          echo "Release and base: ${FOUND:-none}"
+          read -r TAG BASE <<< "$FOUND" || true
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+
+  review:
+    needs: select
+    if: needs.select.outputs.tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ needs.select.outputs.tag }}
+      BASE: ${{ needs.select.outputs.base }}
+    outputs:
+      fix: ${{ steps.result.outputs.fix }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Collect the changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git clone --quiet --no-checkout --single-branch https://github.com/vpinball/vpinball.git "$RUNNER_TEMP/vpinball"
+          git -C "$RUNNER_TEMP/vpinball" fetch --quiet origin "refs/tags/$TAG:refs/tags/$TAG" "refs/tags/$BASE:refs/tags/$BASE"
+          python3 -I .claude/skills/upstream-changes/upstream_changes.py prepare "$RUNNER_TEMP/vpinball" "$TAG" "$BASE" --source
+
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+
+      # --restricted: file tools only in the repository and the folder with the changes, no project settings and hooks
+      - name: Review the changes
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then echo "The secret CLAUDE_CODE_OAUTH_TOKEN is missing."; exit 1; fi
+          claude -p "/upstream-changes workflow $TAG $BASE" \
+            --restricted --strict-mcp-config --no-session-persistence \
+            --model opus \
+            --permission-mode acceptEdits \
+            --add-dir "$HOME/.vpin-upstream" \
+            --output-format json --json-schema "$(cat .github/upstream-changes/result-schema.json)" \
+            --tools "Read,Grep,Glob,Edit,Write" \
+            > "$RUNNER_TEMP/claude.json" 2> "$RUNNER_TEMP/claude.err" \
+            || echo "Claude Code failed with exit code $?, reproduce it locally with /upstream-changes $TAG $BASE"
+
+      - name: Create the result
+        id: result
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/result"
+          git add -A
+          git diff --cached --binary > "$RUNNER_TEMP/result/fix.patch"
+          python3 -I .claude/skills/upstream-changes/upstream_changes.py result "$TAG" "$RUNNER_TEMP/claude.json" \
+            "$RUNNER_TEMP/result/fix.patch" "$RUNNER_TEMP/result"
+          python3 -I .github/bug-reports/bug_report_ci.py check-paths
+          if [ -s "$RUNNER_TEMP/result/fix.patch" ]; then echo "fix=true" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: upstream-changes-result
+          path: ${{ runner.temp }}/result
+          retention-days: 1
+
+  # same as in bug-reports.yml
+  verify:
+    needs: [select, review]
+    if: needs.review.outputs.fix == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/checkout@v6
+        with:
+          repository: syd711/java-pinmame-nvmaps
+          path: ./java-pinmame-nvmaps
+          persist-credentials: false
+          submodules: recursive
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: 'zulu'
+          java-package: 'jdk+fx'
+          java-version: '25'
+
+      # restore only: the cache is shared with the release build
+      - uses: actions/cache/restore@v5
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-${{ runner.os }}-${{ runner.arch }}-
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: upstream-changes-result
+          path: ${{ runner.temp }}/result
+
+      - name: Compile the fix
+        run: |
+          set -euo pipefail
+          cp .github/maven-settings.xml ~/.m2/settings.xml
+          mvn -B -q -f java-pinmame-nvmaps/pom.xml install -DskipTests
+          git apply "$RUNNER_TEMP/result/fix.patch"
+          # without the JRE download of the UI module
+          mvn -B -Plinux test-compile -Ddownload.plugin.skip=true -Dmaven.antrun.skip=true
+
+  publish:
+    needs: [select, review, verify]
+    if: ${{ !cancelled() && needs.select.outputs.tag != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.select.outputs.tag }}
+      BASE: ${{ needs.select.outputs.base }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - if: needs.review.result == 'success'
+        uses: actions/checkout@v6
+
+      - if: needs.review.result == 'success'
+        uses: actions/download-artifact@v7
+        with:
+          name: upstream-changes-result
+          path: ${{ runner.temp }}/result
+
+      - name: Create the pull request
+        id: pr
+        if: needs.review.result == 'success'
+        env:
+          FIX: ${{ needs.review.outputs.fix }}
+          COMPILED: ${{ needs.verify.result }}
+        run: |
+          set -euo pipefail
+          RESULT="$RUNNER_TEMP/result"
+          # the select job looks for this branch name
+          BRANCH="upstream/vpx-$TAG"
+          TITLE=$(cat "$RESULT/title.txt")
+          DRAFT=(--draft)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          if [ "$FIX" = "true" ]; then
+            git apply --index "$RESULT/fix.patch"
+            python3 -I .github/bug-reports/bug_report_ci.py check-paths
+            if [ "$COMPILED" = "success" ]; then
+              DRAFT=()
+              NOTE="Contains a code change. It compiles, but no tests were run and it was not tried in the app."
+            else
+              NOTE="Contains a code change that **does not compile** (or could not be checked), see the [workflow run]($RUN_URL)."
+            fi
+          else
+            NOTE="Contains no changes, only the review. Close it when it is done."
+          fi
+          git commit --quiet --allow-empty -m "$TITLE" -m "Co-Authored-By: Claude <noreply@anthropic.com>"
+          git push --quiet --force origin "$BRANCH"
+          {
+            echo "> [Changes](https://github.com/vpinball/vpinball/compare/$BASE...$TAG) of VPX \`$TAG\` since \`$BASE\`, impact: \`$(cat "$RESULT/impact.txt")\`. $NOTE"
+            echo
+            cat "$RESULT/body.md"
+            echo
+            echo
+            echo "Continue locally: \`/upstream-changes $TAG $BASE\`"
+            echo
+            echo "🤖 Generated with [Claude Code](https://claude.com/claude-code) by the [workflow run]($RUN_URL)"
+          } > "$RUNNER_TEMP/body.md"
+          URL=$(gh pr list --state open --head "$BRANCH" --json url --jq '.[0].url // ""')
+          if [ -n "$URL" ]; then
+            gh pr edit "$URL" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
+          else
+            URL=$(gh pr create --base "$GITHUB_REF_NAME" --head "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md" "${DRAFT[@]}")
+          fi
+          echo "$URL"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+
+      - name: Report the failed review
+        if: ${{ !cancelled() && steps.pr.outputs.url == '' }}
+        run: |
+          set -euo pipefail
+          # the select job looks for exactly this title
+          TITLE="VPX change review failed: $TAG"
+          if [ -z "$(gh issue list --state open --limit 1000 --json title --jq ".[].title | select(. == \"$TITLE\")")" ]; then
+            gh issue create --title "$TITLE" --body "The automatic review of the changes in VPX $TAG failed: $RUN_URL
+
+          It is not tried again while this issue is open. Close the issue to retry, or run \`/upstream-changes $TAG $BASE\` locally."
+          fi
+
+  # same retention as in workflow.yml, but only for the runs of this workflow
+  cleanup:
+    name: Delete Old Workflow Runs
+    needs: [select, review, verify, publish]
+    # also if there was no release or a job failed, but not in forks
+    if: ${{ !cancelled() && github.repository == 'syd711/vpin-studio' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    steps:
+      - name: Delete old workflow runs
+        uses: Mattraks/delete-workflow-runs@v2
+        with:
+          token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          delete_workflow_pattern: upstream-changes.yml
+          retain_days: 1
+          keep_minimum_runs: 2

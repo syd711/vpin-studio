@@ -9,6 +9,11 @@ another machine like it would to a Windows cabinet.
 - Table management: scanning, uploads, VPS matching, backglasses, ROMs, nvram, deleting, cloning.
 - Launching tables from the client.
 - Highscores read from nvram (the Java parsers) and from `VPReg.stg`.
+- Creating ROMs with [VPMU](https://github.com/VPMUnleashed/vpmu) (x64 and ARM64, needs glibc 2.38 or newer, e.g.
+  Ubuntu 24.04 or Debian 13). Install it in the "VPMU" tab of the System Manager, and its VPX plugin in
+  "System Manager → Visual Pinball → Plugins".
+- The features for VPX 10.9 (plugins, folders, display windows, validations). The server reads the version from the VPX
+  executable. If the emulator starts a launcher script, it uses the executable in the installation folder.
 - The pause menu and overlay start when the server runs on the cabinet's display. Their key
   bindings need read access to `/dev/input` (the `input` group).
 
@@ -26,6 +31,7 @@ it skips one.
 | PinVol, system volume | PinVol, nircmd |
 | `DmdDevice.ini` | dmdext |
 | PinUP Popper, PinballX, PinballY | Windows frontends |
+| Installing and updating VPX | the server only offers the Windows archives, extract the Linux build yourself |
 | Server restart, tray icon, idle shutdown | Windows launchers |
 
 A feature can be switched back on with `system.featuresOn` in `resources/system-linux.properties`.

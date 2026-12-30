@@ -5,6 +5,7 @@ VPin Studio version **6.5.0** has been released. Please read the summary of the 
 - **Fix**: Scores on highscore cards are now aligned the same way on all cards of a template.
 - **Fix**: Zip files inside ALT sound packages are no longer installed as ROM.
 - **Fix**: New scores are no longer submitted to VPin Mania with a much older date.
+- **Fix**: Tables copied to VPX 10.9 show their highscores right away, and no score files are left behind.
 - **DOF updates**: The System Manager offers the latest DOF versions (3.3) again.
 - **Media next to the table**: VPX 10.9 emulators without a media folder now show and use the media in the `medias` folder of each table.
 - **Create ROMs**: VPin Studio can install VPMU and use it to create ROMs of newer machines from the software of the manufacturer (not included).

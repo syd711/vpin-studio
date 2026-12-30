@@ -13,9 +13,10 @@ import java.io.InputStream;
 import java.lang.invoke.MethodHandles;
 import java.util.List;
 import java.util.stream.Collectors;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
 
+/**
+ * Extracts the zip and tar.gz archives of releases, or compares them with an installation.
+ */
 public class ArchiveHandler {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
@@ -73,44 +74,14 @@ public class ArchiveHandler {
 
       boolean skipRoot = isRootSkipped();
 
-      byte[] buffer = new byte[1024];
       ReleaseArtifactProgressListener.Phase phase = diff ? ReleaseArtifactProgressListener.Phase.COMPARE
           : simulate ? ReleaseArtifactProgressListener.Phase.SIMULATE : ReleaseArtifactProgressListener.Phase.EXTRACT;
       long archiveSize = archiveFile.length();
       installLog.progress(phase, 0, archiveSize);
       InputStream fileInputStream = new ProgressInputStream(new FileInputStream(archiveFile), phase, archiveSize);
-      ZipInputStream zis = new ZipInputStream(fileInputStream);
-      ZipEntry zipEntry = zis.getNextEntry();
-
-      while (zipEntry != null) {
-        String name = zipEntry.getName();
-        if (skipRoot && name.contains("/")) {
-          name = name.substring(name.indexOf("/"));
-        }
-
-        File newFile = new File(destinationDir, name);
-
-        if (zipEntry.isDirectory() || name.endsWith("\\")) {
-          checkDirectory(newFile);
-        }
-        else {
-          // fix for Windows-created archives
-          File parent = newFile.getParentFile();
-          if (!simulate && !parent.exists() && !newFile.mkdirs()) {
-            installLog.setStatus("Failed to create directory " + parent.getAbsolutePath());
-            throw new IOException("Failed to create directory " + parent.getAbsolutePath());
-          }
-
-          if (checkFile(zipEntry, zis, newFile)) {
-            unzipFile(newFile, zis, buffer);
-          }
-        }
-        zis.closeEntry();
-        zipEntry = zis.getNextEntry();
+      try (ArchiveReader reader = ArchiveReader.open(archiveFile.getName(), fileInputStream)) {
+        extract(reader, destinationDir, skipRoot);
       }
-      fileInputStream.close();
-      zis.closeEntry();
-      zis.close();
       installLog.progress(phase, archiveSize, archiveSize);
     }
     catch (Exception e) {
@@ -119,37 +90,59 @@ public class ArchiveHandler {
     }
   }
 
-  private boolean isRootSkipped() {
-    boolean doSkip = false;
-    try {
-      FileInputStream fileInputStream = new FileInputStream(archiveFile);
-      ZipInputStream zis = new ZipInputStream(fileInputStream);
-      ZipEntry zipEntry = zis.getNextEntry();
+  private void extract(@NonNull ArchiveReader reader, @NonNull File destinationDir, boolean skipRoot) throws IOException {
+    byte[] buffer = new byte[1024];
+    ArchiveReader.Entry entry = reader.next();
 
-      while (zipEntry != null) {
-        String name = zipEntry.getName();
-        for (String rootFileIndicator : rootFileIndicators) {
-          if (name.contains(rootFileIndicator) && name.contains("/")) {
-            doSkip = true;
-          }
-        }
-
-        zis.closeEntry();
-        if (doSkip) {
-          break;
-        }
-
-        zipEntry = zis.getNextEntry();
+    while (entry != null) {
+      String name = entry.name();
+      if (skipRoot && name.contains("/")) {
+        name = name.substring(name.indexOf("/"));
       }
 
-      zis.closeEntry();
-      zis.close();
-      fileInputStream.close();
+      File newFile = new File(destinationDir, name);
+      if (!newFile.toPath().normalize().startsWith(destinationDir.toPath().normalize())) {
+        throw new IOException("Invalid path in the archive: " + entry.name());
+      }
+
+      if (entry.directory() || name.endsWith("\\")) {
+        checkDirectory(newFile);
+      }
+      else {
+        // fix for Windows-created archives
+        File parent = newFile.getParentFile();
+        if (!simulate && !parent.exists() && !newFile.mkdirs()) {
+          installLog.setStatus("Failed to create directory " + parent.getAbsolutePath());
+          throw new IOException("Failed to create directory " + parent.getAbsolutePath());
+        }
+
+        if (checkFile(entry, reader.stream(), newFile)) {
+          unzipFile(newFile, reader.stream(), buffer);
+          if (!simulate && entry.executable() && !newFile.setExecutable(true, false)) {
+            LOG.warn("Failed to make {} executable", newFile.getAbsolutePath());
+          }
+        }
+      }
+      entry = reader.next();
+    }
+  }
+
+  private boolean isRootSkipped() {
+    try (ArchiveReader reader = ArchiveReader.open(archiveFile.getName(), new FileInputStream(archiveFile))) {
+      ArchiveReader.Entry entry;
+      while ((entry = reader.next()) != null) {
+        String name = entry.name();
+        for (String rootFileIndicator : rootFileIndicators) {
+          if (name.contains(rootFileIndicator) && name.contains("/")) {
+            return true;
+          }
+        }
+      }
     }
     catch (IOException e) {
       LOG.error("Error determining root folder of \"" + archiveFile.getAbsolutePath() + "\": " + e.getMessage(), e);
     }
-    return doSkip;
+    return false;
   }
 
   private void checkDirectory(File newFile) throws IOException {
@@ -165,10 +158,10 @@ public class ArchiveHandler {
     }
   }
 
-  private boolean checkFile(ZipEntry entry, ZipInputStream zis, File newFile) throws IOException {
-    if (isExcluded(entry.getName())) {
+  private boolean checkFile(ArchiveReader.Entry entry, InputStream in, File newFile) throws IOException {
+    if (isExcluded(entry.name())) {
       if (simulate || newFile.exists() || diff) {
-        installLog.log("Skipped excluded file " + entry.getName());
+        installLog.log("Skipped excluded file " + entry.name());
         installLog.addDiffEntry(newFile.getAbsolutePath(), DiffState.SKIPPED, -1, -1);
         return false;
       }
@@ -207,14 +200,14 @@ public class ArchiveHandler {
 
     if (diff) {
       if (newFile.exists()) {
-        long zipSize = entry.getSize();
+        long zipSize = entry.size();
         long fileSize = newFile.length();
 
         if (zipSize == -1) {
           byte[] buffer = new byte[1024];
           File tempFile = File.createTempFile(newFile.getName(), ".tmp");
           tempFile.deleteOnExit();
-          doUnzip(tempFile, zis, buffer);
+          doUnzip(tempFile, in, buffer);
           zipSize = tempFile.length();
           tempFile.delete();
         }
@@ -255,9 +248,9 @@ public class ArchiveHandler {
     return false;
   }
 
-  private void unzipFile(File newFile, ZipInputStream zis, byte[] buffer) throws IOException {
+  private void unzipFile(File newFile, InputStream in, byte[] buffer) throws IOException {
     if (!simulate) {
-      doUnzip(newFile, zis, buffer);
+      doUnzip(newFile, in, buffer);
     }
   }
 
@@ -314,10 +307,10 @@ public class ArchiveHandler {
     }
   }
 
-  private void doUnzip(File newFile, ZipInputStream zis, byte[] buffer) throws IOException {
+  private void doUnzip(File newFile, InputStream in, byte[] buffer) throws IOException {
     FileOutputStream fos = new FileOutputStream(newFile);
     int len;
-    while ((len = zis.read(buffer)) > 0) {
+    while ((len = in.read(buffer)) > 0) {
       fos.write(buffer, 0, len);
     }
     fos.close();

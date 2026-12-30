@@ -102,10 +102,10 @@ public class VPXService implements InitializingBean {
 
   /**
    * @return the VPinballX.ini the given VPX emulator uses (it depends on its version, folder and the -PrefPath / -Ini
-   * option of its launch line), the default ini if the emulator has none (yet) or on other platforms than Windows
+   * option of its launch line), the default ini if the emulator has none (yet)
    */
   public File getVPXFile(@Nullable GameEmulator emulator) {
-    if (emulator != null && emulator.isVpxEmulator() && OSUtil.isWindows()) {
+    if (emulator != null && emulator.isVpxEmulator()) {
       File ini = vpxSettingsService.findIniFile(emulator);
       if (ini != null) {
         return ini;

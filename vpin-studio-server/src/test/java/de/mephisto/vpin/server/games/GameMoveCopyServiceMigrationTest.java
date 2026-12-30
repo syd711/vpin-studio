@@ -59,6 +59,9 @@ public class GameMoveCopyServiceMigrationTest {
   @Mock
   private de.mephisto.vpin.server.vps.VpsService vpsService;
 
+  @Mock
+  private de.mephisto.vpin.server.highscores.HighscoreService highscoreService;
+
   @InjectMocks
   private GameMoveCopyService service;
 
@@ -404,6 +407,24 @@ public class GameMoveCopyServiceMigrationTest {
     // the original stays untouched
     assertThat(new File(originalFolder, "TZ.vbs")).hasContent("old script");
     assertThat(new File(originalFolder, "pinmame/nvram/tz_94h.nv")).hasContent("scores");
+  }
+
+  @Test
+  void copyCloneFiles_highscoreFilesNotNamedInTheScript() throws IOException {
+    // found by the table name, the configured highscore file name does not exist
+    File textFile = write(new File(source.getInstallationFolder(), "User/Apache-playmatic1975.txt"), "0");
+    File iniFile = write(new File(source.getGamesFolder(), "apache_glf.ini"), "scores");
+    original.setHsFileName("unknown");
+    when(highscoreService.findHighscoreTextFile(original)).thenReturn(textFile);
+    when(highscoreService.getHighscoreIniFile(original)).thenReturn(iniFile);
+    mockLookups();
+
+    service.copyCloneFiles(original, imported);
+
+    File targetFolder = imported.getGameFile().getParentFile();
+    assertThat(new File(targetFolder, "user/Apache-playmatic1975.txt")).hasContent("0");
+    assertThat(new File(targetFolder, "apache_glf.ini")).hasContent("scores");
+    assertThat(textFile).exists();
   }
 
   @Test

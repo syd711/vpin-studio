@@ -262,6 +262,13 @@ The server runs on Linux in Standalone mode, see `LINUX-SERVER.md`. Windows-only
 - **ISCored** - Leaderboard system
 - **MAME** - Arcade emulator support
 
+## VPX on Linux
+
+- `EmulatorVersion` reads the version from the log text inside the executable (`LinuxVpxVersion`); 10.8.0 has no build number.
+- `VpxSettingsService#appData` is `$XDG_DATA_HOME` or `~/.local/share`, `visualPinball.configFile` overrides the ini of all emulators.
+- Installing VPX is blocked (`VpxComponent#getInstallBlocker`): only Windows zips are offered, `ArchiveReader` rejects symlinks.
+- `VpxBuild` is unknown on Linux, `VPX_EXES` only has the Windows names.
+
 ## Branches
 
 - `main` - Stable release branch
@@ -449,15 +456,17 @@ Spring tests (e.g. `AchievementsServiceIntegrationTest`) modify `testsystem/vpin
 
 ## VPMU
 
-[VPMU](https://github.com/VPMUnleashed/vpmu) creates ROMs of newer machines from the software of the manufacturer. Windows only.
+[VPMU](https://github.com/VPMUnleashed/vpmu) creates ROMs of newer machines from the software of the manufacturer. Windows and Linux
+(x64, ARM64).
 Never bundle ROMs, images or keys, also not for tests.
 
 - **Feature flag:** `FeaturesInfo.VPMU_ENABLED` hides everything: component + tab, VPX plugin, ROM creation, REST endpoints.
 - **Component:** `VpmuComponent`, extracted to `resources/vpmu` (`VPMU.exe`, `plugins/vpmu`, `scripts`). `ComponentType` is stored
   by ordinal, append new types only; `ComponentTableMigration` removes the check of the ordinals Hibernate creates in new databases.
+- **Linux:** the archive is a `.tar.gz` (`ArchiveReader` of the GitHub connector), the program is `vpmu`.
 - **VPX plugin:** `BackglassPluginInstaller` copies it from the component into the plugins folder of each emulator, there is no
   download. The `spike2.vbs` / `cgc.vbs` of the user are never replaced. Enabling it copies the `PinMAMEPath` of the PinMAME plugin.
-- **ROM creation:** `server/vpmu/VpmuRomJob` runs `VPMU.exe --build <files> --out <staging>`; keys are only passed on stdin and
+- **ROM creation:** `server/vpmu/VpmuRomJob` runs `VPMU.exe` / `vpmu --build <files> --out <staging>`; keys are only passed on stdin and
   never logged. UI entry points: `VpmuSupport`. Remote clients upload the files as request body
   (`VpmuUploads`, `resources/vpmu-uploads/<id>/`, no multipart: the server would save them twice) or enter paths of the cabinet.
   Uploads are deleted after the job, if it is refused or cancelled, and on server start.
@@ -487,6 +496,19 @@ Never bundle ROMs, images or keys, also not for tests.
   feature requests are changed directly if the confidence is high, otherwise a draft with the analysis only; limits in the skill). It starts
   itself again while there are new reports, but not after a failure. Repository, workflow logs and artifacts are public:
   never print report content there. Claude has no shell and no secrets except its own token; keep the job split (analyze / verify / publish), helper `.github/bug-reports/bug_report_ci.py`.
+
+## Upstream changes (VPX)
+
+`/upstream-changes [new tag] [old tag]` (`.claude/skills/upstream-changes/`) reviews what changed between two VPX releases.
+
+- `watchlist.json` maps VPX sources to the Studio code that depends on them. Extend it if new code relies on behavior of VPX
+  (ini keys, file lookup, window titles, log texts, plugin settings). `overview.md` reports watched paths that VPX moved.
+- `upstream-changes.yml` checks every hour for a new VPX 10.9+ release and opens a pull request `upstream/vpx-<tag>`: critical
+  problems are fixed if the confidence is high, everything else is a draft with suggestions. The branch name marks a release as
+  reviewed, also if the pull request is closed. A failed review opens an issue, closing it retries.
+- Same job split as `bug-reports.yml` (Claude has no shell and no secrets except its own token), it also uses
+  `bug_report_ci.py check-paths`.
+- VPX is GPL: never copy its code.
 
 ## Release Notes
 

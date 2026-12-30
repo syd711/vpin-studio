@@ -10,11 +10,14 @@ import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -63,6 +66,29 @@ public class HighscoreResolverTest {
 
     assertSame(expected, result);
     verify(folderLookupService).getHighscoreTextFile(game);
+  }
+
+  // ---- findHighscoreTextFile ----
+
+  @Test
+  void findHighscoreTextFile_usesTableName_whenConfiguredFileIsMissing(@TempDir File userFolder) throws IOException {
+    File expected = new File(userFolder, "Apache-playmatic1975.txt");
+    Files.writeString(expected.toPath(), "0");
+    Game game = mock(Game.class);
+    when(game.getTableName()).thenReturn("Apache-playmatic1975");
+    when(folderLookupService.getHighscoreTextFile(game)).thenReturn(new File(userFolder, "unknown"));
+    when(folderLookupService.getUserFolder(game)).thenReturn(userFolder);
+
+    assertEquals(expected, resolver.findHighscoreTextFile(game));
+  }
+
+  @Test
+  void findHighscoreTextFile_returnsNull_whenNoFileExists(@TempDir File userFolder) {
+    Game game = mock(Game.class);
+    when(game.getTableName()).thenReturn("Apache-playmatic1975");
+    when(folderLookupService.getUserFolder(game)).thenReturn(userFolder);
+
+    assertNull(resolver.findHighscoreTextFile(game));
   }
 
   // ---- getHighscoreFile: VPReg type ----

@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "properties": {
+    "impact": {"type": "string", "enum": ["critical", "relevant", "none"], "description": "The highest impact of a finding, also if it is fixed in the working tree"},
+    "title": {"type": "string", "description": "Title of the pull request: the most important finding in a few words, without the VPX version"},
+    "body": {"type": "string", "description": "Text of the pull request in GitHub markdown, see 'GitHub workflow' of the skill"}
+  },
+  "required": ["impact", "title", "body"],
+  "additionalProperties": false
+}

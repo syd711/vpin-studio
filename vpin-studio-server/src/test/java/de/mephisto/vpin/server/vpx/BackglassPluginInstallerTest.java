@@ -71,7 +71,7 @@ public class BackglassPluginInstallerTest {
       }
 
       @Override
-      boolean isSupported(GameEmulator e) {
+      boolean isSupported(GameEmulator e, ExternalPlugin p) {
         return true;
       }
     };
@@ -99,7 +99,7 @@ public class BackglassPluginInstallerTest {
     ByteArrayOutputStream out = new ByteArrayOutputStream();
     try (ZipOutputStream zip = new ZipOutputStream(out)) {
       for (Map.Entry<String, String> e : Map.of("plugin.cfg", "[configuration]\nid = \"B2SPro\"\nversion = \"" + version + "\"\n",
-          "plugin-b2spro64.dll", "dll " + version).entrySet()) {
+          BackglassPluginInstaller.ExternalPlugin.PRO.library, "dll " + version).entrySet()) {
         zip.putNextEntry(new ZipEntry(root + e.getKey()));
         zip.write(e.getValue().getBytes(StandardCharsets.UTF_8));
         zip.closeEntry();
@@ -136,7 +136,7 @@ public class BackglassPluginInstallerTest {
     assertThat(installer.getStatus(emulator, "B2SPro").isUpdateAvailable()).isTrue();
     installer.install(emulator, "B2SPro");
     assertThat(installer.getStatus(emulator, "B2SPro").getInstalledVersion()).isEqualTo("1.10.0");
-    assertThat(plugin.resolve("plugin-b2spro64.dll")).hasContent("dll 1.10.0");
+    assertThat(plugin.resolve(BackglassPluginInstaller.ExternalPlugin.PRO.library)).hasContent("dll 1.10.0");
     assertThat(plugin.resolve("notes.txt")).hasContent("mine");
     assertNoLeftovers();
   }
@@ -197,7 +197,7 @@ public class BackglassPluginInstallerTest {
       ByteArrayOutputStream out = new ByteArrayOutputStream();
       try (ZipOutputStream zip = new ZipOutputStream(out)) {
         for (Map.Entry<String, String> e : Map.of("plugin.cfg", "[configuration]\nid = \"B2SLegacy\"\nversion = \"" + version
-            + "\"\nlink = \"https://github.com/vpinball/vpx-b2slegacy-plugin\"\n", "plugin-b2slegacy64.dll", "dll", "licenses/license.txt", "GPL").entrySet()) {
+            + "\"\nlink = \"https://github.com/vpinball/vpx-b2slegacy-plugin\"\n", BackglassPluginInstaller.ExternalPlugin.LEGACY.library, "dll", "licenses/license.txt", "GPL").entrySet()) {
           zip.putNextEntry(new ZipEntry("b2slegacy/" + e.getKey()));
           zip.write(e.getValue().getBytes(StandardCharsets.UTF_8));
           zip.closeEntry();
@@ -263,7 +263,7 @@ public class BackglassPluginInstallerTest {
     when(vpmuComponent.getPluginFolder()).thenReturn(tempDir.resolve("vpmu/plugins/vpmu").toFile());
     when(vpmuComponent.getScriptsFolder()).thenReturn(tempDir.resolve("vpmu/scripts").toFile());
     write("vpmu/plugins/vpmu/plugin.cfg", "[configuration]\nid = \"VPMU\"\nversion = \"1.4.6\"\n");
-    write("vpmu/plugins/vpmu/plugin-vpmu64.dll", "dll");
+    write("vpmu/plugins/vpmu/" + BackglassPluginInstaller.ExternalPlugin.VPMU.library, "dll");
     write("vpmu/scripts/spike2.vbs", "VPMUSystemScript \"spike2\"");
     write("vpmu/scripts/cgc.vbs", "VPMUSystemScript \"cgc\"");
     write("vpx/scripts/cgc.vbs", "script of the user");
@@ -297,7 +297,7 @@ public class BackglassPluginInstallerTest {
     try (ZipOutputStream zip = new ZipOutputStream(out)) {
       zip.putNextEntry(new ZipEntry("pinvollink/plugin.cfg"));
       zip.write("[configuration]\nid = \"PinVolLink\"\nversion = \"2026.12.26.22\"\n".getBytes(StandardCharsets.UTF_8));
-      zip.putNextEntry(new ZipEntry("pinvollink/plugin-pinvollink64.dll"));
+      zip.putNextEntry(new ZipEntry("pinvollink/" + BackglassPluginInstaller.ExternalPlugin.PINVOL_LINK.library));
       zip.putNextEntry(new ZipEntry("PinVol/PinVol.exe"));
     }
     downloads.put("pinvol", out.toByteArray());

@@ -85,6 +85,22 @@ public class HighscoreService implements InitializingBean {
     return highscoreResolver.getHighscoreFile(game);
   }
 
+  /**
+   * @see HighscoreResolver#findHighscoreTextFile(Game)
+   */
+  @Nullable
+  public File findHighscoreTextFile(@NonNull Game game) {
+    return highscoreResolver.findHighscoreTextFile(game);
+  }
+
+  /**
+   * @see HighscoreResolver#getHighscoreIniFile(Game)
+   */
+  @Nullable
+  public File getHighscoreIniFile(@NonNull Game game) {
+    return highscoreResolver.getHighscoreIniFile(game);
+  }
+
   public boolean isSupportedRom(String rom) {
     return RamOutputToScoreTextConverter.isSupportedRom(rom);
   }

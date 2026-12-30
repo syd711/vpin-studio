@@ -19,6 +19,7 @@
         <sqlite.version>3.53.0.0</sqlite.version>
         <commons-io.version>2.22.0</commons-io.version>
         <commons-lang3.version>3.20.0</commons-lang3.version>
+        <commons-compress.version>1.28.0</commons-compress.version>
         <commons-codec.version>1.22.0</commons-codec.version>
         <httpclient5.version>5.6.1</httpclient5.version>
         <httpcore5.version>5.4.2</httpcore5.version> <!-- Added httpcore5 version -->

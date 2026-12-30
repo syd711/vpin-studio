@@ -9,6 +9,7 @@ public class PinMamePluginInfo {
   private String aliasFile;
   private String romFile;
   private boolean romFileExists;
+  private boolean romRequired;
 
   /**
    * @return false for older VPX versions and for VPX 10.9 tables that still use the legacy VPinMAME
@@ -50,5 +51,16 @@ public class PinMamePluginInfo {
 
   public void setRomFileExists(boolean romFileExists) {
     this.romFileExists = romFileExists;
+  }
+
+  /**
+   * @return false for tables without PinMAME, e.g. EM tables, their ROM name is only used for the highscores or the DOF
+   */
+  public boolean isRomRequired() {
+    return romRequired;
+  }
+
+  public void setRomRequired(boolean romRequired) {
+    this.romRequired = romRequired;
   }
 }

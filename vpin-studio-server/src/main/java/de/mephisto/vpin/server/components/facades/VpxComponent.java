@@ -7,6 +7,7 @@ import de.mephisto.vpin.connectors.github.ReleaseArtifactActionLog;
 import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.frontend.FrontendType;
+import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.server.components.Component;
 import de.mephisto.vpin.server.components.ComponentRepository;
 import de.mephisto.vpin.server.emulators.EmulatorService;
@@ -14,6 +15,7 @@ import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.vpx.BackglassPluginInstaller;
 import de.mephisto.vpin.server.system.SystemService;
+import de.mephisto.vpin.server.util.ServerMessages;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -140,11 +142,15 @@ public class VpxComponent implements ComponentFacade {
   }
 
   /**
-   * The files of a running VPX are locked, the extraction would stop in the middle.
+   * The files of a running VPX are locked, the extraction would stop in the middle. Only the archives for Windows are
+   * offered, so nothing is installed on Linux.
    */
   @Nullable
   @Override
   public String getInstallBlocker(@NonNull File targetFolder) {
+    if (OSUtil.isLinux()) {
+      return ServerMessages.msg("vpx.error.install_linux");
+    }
     if (EmulatorVersion.findVpxExe(targetFolder) == null) {
       return null;
     }

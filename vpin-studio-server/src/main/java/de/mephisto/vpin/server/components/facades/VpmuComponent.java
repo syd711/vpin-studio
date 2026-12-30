@@ -3,6 +3,7 @@ package de.mephisto.vpin.server.components.facades;
 import de.mephisto.vpin.connectors.github.GithubRelease;
 import de.mephisto.vpin.connectors.github.GithubReleaseFactory;
 import de.mephisto.vpin.restclient.components.ComponentType;
+import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.components.Component;
 import de.mephisto.vpin.server.components.ComponentRepository;
@@ -37,6 +38,7 @@ public class VpmuComponent implements ComponentFacade {
 
   private static final String FOLDER_NAME = "vpmu";
   private static final String EXE_NAME = "VPMU.exe";
+  private static final String LINUX_EXE_NAME = "vpmu";
 
   @Autowired
   private ComponentRepository componentRepository;
@@ -46,7 +48,7 @@ public class VpmuComponent implements ComponentFacade {
   @NonNull
   @Override
   public String[] getDiffList() {
-    return new String[]{".exe", ".dll", ".cfg"};
+    return OSUtil.isLinux() ? new String[]{LINUX_EXE_NAME, ".so", ".cfg"} : new String[]{".exe", ".dll", ".cfg"};
   }
 
   @NonNull
@@ -58,8 +60,19 @@ public class VpmuComponent implements ComponentFacade {
   @Override
   public List<GithubRelease> loadReleases() throws IOException {
     // the repository also has releases of the Python versions VPMU uses, e.g. "python-3.14.11-linux-1"
-    return GithubReleaseFactory.loadReleases(getReleasesUrl(), List.of("windows-x64", ".zip"), List.of("setup")).stream()
+    return GithubReleaseFactory.loadReleases(getReleasesUrl(), getArtifactFilter(OSUtil.isLinux(), System.getProperty("os.arch", "")), List.of("setup")).stream()
         .filter(release -> isVpmuRelease(release.getTag())).toList();
+  }
+
+  /**
+   * @return the name parts of the archive for the platform of the server
+   */
+  @NonNull
+  static List<String> getArtifactFilter(boolean linux, @NonNull String arch) {
+    if (linux) {
+      return List.of(arch.equals("aarch64") || arch.equals("arm64") ? "linux-aarch64" : "linux-x64", ".tar.gz");
+    }
+    return List.of("windows-x64", ".zip");
   }
 
   static boolean isVpmuRelease(@NonNull String tag) {
@@ -86,7 +99,7 @@ public class VpmuComponent implements ComponentFacade {
    */
   @NonNull
   public File getExecutable() {
-    return new File(getInstallationFolder(), EXE_NAME);
+    return new File(getInstallationFolder(), OSUtil.isLinux() ? LINUX_EXE_NAME : EXE_NAME);
   }
 
   /**
@@ -150,7 +163,8 @@ public class VpmuComponent implements ComponentFacade {
 
   @Override
   public List<String> getRootFolderInArchiveIndicators() {
-    return List.of(EXE_NAME);
+    // the plugin folder has the name of the Linux program, so it is no indicator
+    return List.of(EXE_NAME, "/install.sh");
   }
 
   @Nullable

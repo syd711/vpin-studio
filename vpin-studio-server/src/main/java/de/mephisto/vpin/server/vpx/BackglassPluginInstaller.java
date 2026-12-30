@@ -71,14 +71,15 @@ public class BackglassPluginInstaller {
     final String title;
     final String releasesUrl;
     final String folder;
-    final String dll;
+    /** the library VPX loads */
+    final String library;
 
     ExternalPlugin(@NonNull String id, @NonNull String title, @NonNull String releasesUrl) {
       this.id = id;
       this.title = title;
       this.releasesUrl = releasesUrl;
       this.folder = id.toLowerCase(Locale.ROOT);
-      this.dll = "plugin-" + folder + "64.dll";
+      this.library = "plugin-" + folder + (OSUtil.isLinux() ? ".so" : "64.dll");
     }
 
     @NonNull
@@ -145,7 +146,7 @@ public class BackglassPluginInstaller {
     ExternalPlugin plugin = ExternalPlugin.of(pluginId);
     BackglassPluginStatus status = new BackglassPluginStatus();
     status.setPluginId(plugin.id);
-    status.setSupported(isSupported(emulator));
+    status.setSupported(isSupported(emulator, plugin));
     File installed = findPluginFolder(emulator, plugin);
     status.setInstalled(installed != null);
     status.setFolder((installed != null ? installed : getDefaultFolder(emulator, plugin)).getAbsolutePath());
@@ -177,8 +178,9 @@ public class BackglassPluginInstaller {
    */
   public synchronized void install(@NonNull GameEmulator emulator, @NonNull String pluginId) throws IOException {
     ExternalPlugin plugin = ExternalPlugin.of(pluginId);
-    if (!isSupported(emulator)) {
-      throw new IllegalStateException("The " + plugin.title + " plugin needs the 64-bit version of VPX 10.9 on Windows.");
+    if (!isSupported(emulator, plugin)) {
+      throw new IllegalStateException("The " + plugin.title + " plugin needs the 64-bit version of VPX 10.9 on Windows"
+          + (plugin == ExternalPlugin.VPMU ? " or Linux." : "."));
     }
     checkVpxNotRunning();
     Release release = requireLatestRelease(plugin);
@@ -203,7 +205,7 @@ public class BackglassPluginInstaller {
       else {
         FileUtils.copyDirectory(vpmuComponent.getPluginFolder(), staging);
       }
-      if (!plugin.id.equalsIgnoreCase(readConfiguration(staging).get("id")) || !new File(staging, plugin.dll).isFile()) {
+      if (!plugin.id.equalsIgnoreCase(readConfiguration(staging).get("id")) || !new File(staging, plugin.library).isFile()) {
         throw new IOException("The release " + release.version() + " does not contain the " + plugin.title + " plugin.");
       }
       // may have been started during the download
@@ -380,9 +382,15 @@ public class BackglassPluginInstaller {
   }
 
   /** package visible for tests */
-  boolean isSupported(@NonNull GameEmulator emulator) {
-    return OSUtil.isWindows() && isVpx109(emulator) && emulator.getInstallationFolder() != null
-        && !EmulatorVersion.getInstalled64BitVersions(emulator.getInstallationFolder()).isEmpty();
+  boolean isSupported(@NonNull GameEmulator emulator, @NonNull ExternalPlugin plugin) {
+    if (!isVpx109(emulator) || emulator.getInstallationFolder() == null) {
+      return false;
+    }
+    if (OSUtil.isLinux()) {
+      // the other plugins are only released for Windows
+      return plugin == ExternalPlugin.VPMU;
+    }
+    return OSUtil.isWindows() && !EmulatorVersion.getInstalled64BitVersions(emulator.getInstallationFolder()).isEmpty();
   }
 
   private static boolean isVpx109(@NonNull GameEmulator emulator) {

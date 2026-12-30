@@ -150,7 +150,7 @@
                         <VBox styleClass="sidebar-section">
                            <children>
                               <Label styleClass="sm-caption" text="%tables.tables_sidebar_mame.table_rom_settings" />
-                              <GridPane styleClass="sm-fact-grid">
+                              <GridPane fx:id="romGrid" styleClass="sm-fact-grid">
                                  <columnConstraints>
                                     <ColumnConstraints minWidth="120.0" prefWidth="120.0" />
                                     <ColumnConstraints hgrow="ALWAYS" minWidth="10.0" />

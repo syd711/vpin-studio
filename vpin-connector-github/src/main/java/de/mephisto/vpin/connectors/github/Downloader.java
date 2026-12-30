@@ -47,7 +47,7 @@ public class Downloader {
     else {
       String[] split = downloadUrl.split("/");
       String name = split[split.length - 1];
-      targetFile = File.createTempFile(FilenameUtils.getBaseName(name), "." + FilenameUtils.getExtension(name));
+      targetFile = File.createTempFile(FilenameUtils.getBaseName(name), name.endsWith(".tar.gz") ? ".tar.gz" : "." + FilenameUtils.getExtension(name));
       //delete the file again, we only need the reference before writing.
       targetFile.delete();
     }

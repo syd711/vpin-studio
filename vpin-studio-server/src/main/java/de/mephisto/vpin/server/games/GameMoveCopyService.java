@@ -26,6 +26,7 @@ import de.mephisto.vpin.restclient.system.ScoringDBMapping;
 import de.mephisto.vpin.connectors.vps.model.VpsTable;
 import de.mephisto.vpin.restclient.games.descriptors.SubfolderNaming;
 import de.mephisto.vpin.restclient.highscores.HighscoreType;
+import de.mephisto.vpin.server.listeners.EventOrigin;
 import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.server.altcolor.AltColorService;
 import de.mephisto.vpin.server.altsound.AltSoundService;
@@ -522,6 +523,9 @@ public class GameMoveCopyService {
     cardTemplatesService.copyAssignments(original, gameService.getGame(importedGame.getId()));
     copyBackglassRandomized(original, importedGame.getId());
 
+    //the table has been scanned before its highscore files were copied, the highscore type is only known afterwards
+    gameService.scanScore(returningGameId, EventOrigin.USER_INITIATED);
+
     if (move) {
       //before the scores of the original are deleted
       competitionGameMoveService.reassign(original.getId(), returningGameId);
@@ -886,17 +890,23 @@ public class GameMoveCopyService {
   }
 
   /**
-   * Copies the highscore files kept in the user folder: the highscore text file of EM tables, and the entries of the
-   * table in the VPReg.stg file (VPReg.ini of VPX 10.9) for tables saving values via the script, see
+   * Copies the highscore files that do not belong to PinMAME: the highscore text file of EM tables, the "_glf.ini" file
+   * next to the table, and the entries of the table in the VPReg.stg file (VPReg.ini of VPX 10.9) for tables saving
+   * values via the script, see
    * {@link #copyVPRegEntries(Game, File)}.
    */
   private void copyHighscoreFiles(Game original, Game importedGame) {
     try {
       File targetUserFolder = folderLookupService.getUserFolder(importedGame);
 
-      File sourceHsFile = folderLookupService.getHighscoreTextFile(original);
-      if (sourceHsFile != null && sourceHsFile.exists()) {
+      File sourceHsFile = highscoreService.findHighscoreTextFile(original);
+      if (sourceHsFile != null) {
         copyAssetFile(sourceHsFile, new File(targetUserFolder, sourceHsFile.getName()), "highscore text file", true);
+      }
+
+      File sourceIniFile = highscoreService.getHighscoreIniFile(original);
+      if (sourceIniFile != null && sourceIniFile.exists()) {
+        copyAssetFile(sourceIniFile, new File(importedGame.getGameFile().getParentFile(), sourceIniFile.getName()), "highscore ini file", true);
       }
 
       copyVPRegEntries(original, targetUserFolder);

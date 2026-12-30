@@ -1,11 +1,13 @@
 package de.mephisto.vpin.server.vpx;
 
 import de.mephisto.vpin.restclient.directb2s.TableBackglassPlugin;
+import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.restclient.vpx.VpxPlugins;
 import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.directb2s.B2SPluginSettings;
 import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.server.frontend.FrontendService;
+import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.achievements.scoreserver.VpxIni.Location;
 import de.mephisto.vpin.server.vpx.VpxLaunchOptions.LaunchLine;
 import de.mephisto.vpin.server.games.Game;
@@ -44,6 +46,9 @@ public class VpxSettingsService implements org.springframework.beans.factory.Ini
   @Autowired
   @Lazy
   private FrontendService frontendService;
+
+  @Autowired
+  private SystemService systemService;
 
   @Override
   public void afterPropertiesSet() {
@@ -112,7 +117,10 @@ public class VpxSettingsService implements org.springframework.beans.factory.Ini
 
   @NonNull
   public VpxLaunchOptions getLaunchOptions(@Nullable GameEmulator emulator) {
-    return VpxLaunchOptions.of(emulator);
+    VpxLaunchOptions options = VpxLaunchOptions.of(emulator);
+    // visualPinball.configFile of the system properties applies to all emulators, see VPXService#getVPXFile
+    File configFile = !OSUtil.isWindows() && systemService != null ? systemService.getStandaloneConfigFile() : null;
+    return configFile != null ? new VpxLaunchOptions(options.prefPath(), configFile) : options;
   }
 
   /**
@@ -680,10 +688,24 @@ public class VpxSettingsService implements org.springframework.beans.factory.Ini
     }
   }
 
+  /**
+   * The parent of the preference folder "VPinballX", {@code SDL_GetPrefPath} on Linux and macOS.
+   */
   @NonNull
   File appData() {
+    if (OSUtil.isLinux()) {
+      return linuxAppData(System.getenv("XDG_DATA_HOME"), System.getProperty("user.home"));
+    }
+    if (OSUtil.isMac()) {
+      return new File(System.getProperty("user.home"), "Library/Application Support");
+    }
     String appData = System.getenv("APPDATA");
     return appData != null ? new File(appData) : new File(System.getProperty("user.home"), "AppData/Roaming");
+  }
+
+  @NonNull
+  static File linuxAppData(@Nullable String dataHome, @NonNull String userHome) {
+    return dataHome != null && !dataHome.isBlank() ? new File(dataHome) : new File(userHome, ".local/share");
   }
 
   private record CachedFolders(long lastModified, @Nullable String version, @NonNull VpxPluginFolders folders) {

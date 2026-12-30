@@ -33,11 +33,18 @@ public class VpmuComponentTest {
     assertThat(component.getInstalledReleaseTag()).isNull();
     assertThat(component.getModificationDate()).isNull();
 
-    Files.writeString(folder.resolve("VPMU.exe"), "exe");
+    Files.writeString(component.getExecutable().toPath(), "exe");
     Files.createDirectories(folder.resolve("plugins/vpmu"));
     Files.writeString(folder.resolve("plugins/vpmu/plugin.cfg"), "[configuration]\nid = \"VPMU\"\nversion = \"1.4.6\"\n");
     assertThat(component.isInstalled()).isTrue();
     assertThat(component.getInstalledReleaseTag()).isEqualTo("v1.4.6");
+  }
+
+  @Test
+  void selectsTheArchiveOfThePlatform() {
+    assertThat(VpmuComponent.getArtifactFilter(false, "amd64")).containsExactly("windows-x64", ".zip");
+    assertThat(VpmuComponent.getArtifactFilter(true, "amd64")).containsExactly("linux-x64", ".tar.gz");
+    assertThat(VpmuComponent.getArtifactFilter(true, "aarch64")).containsExactly("linux-aarch64", ".tar.gz");
   }
 
   @Test
