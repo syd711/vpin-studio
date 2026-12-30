@@ -16,7 +16,6 @@ import de.mephisto.vpin.server.frontend.FrontendStatusService;
 import de.mephisto.vpin.server.frontend.TableStatusChangeListener;
 import de.mephisto.vpin.server.games.*;
 import de.mephisto.vpin.server.highscores.*;
-import de.mephisto.vpin.server.listeners.EventOrigin;
 import de.mephisto.vpin.server.players.Player;
 import de.mephisto.vpin.server.players.PlayerService;
 import de.mephisto.vpin.server.preferences.PreferenceChangedListener;
@@ -244,7 +243,7 @@ public class ManiaService implements InitializingBean, FrontendStatusChangeListe
           tableScore.setVpsVersionId(game.getExtTableVersionId());
           tableScore.setTableName(game.getGameDisplayName());
           tableScore.setAccountId(account.getId());
-          tableScore.setCreationDate(score.getCreatedAt() != null ? Date.from(score.getCreatedAt()) : getFirstScanDate(game));
+          tableScore.setCreationDate(Date.from(score.getCreatedAt() != null ? score.getCreatedAt() : highscoreService.getEstimatedScoreDate(serverId, game, score)));
           tableScore.setCreationDateUnknown(score.getCreatedAt() == null);
           tableScore.setScoreSource(game.getRom());
 
@@ -292,12 +291,6 @@ public class ManiaService implements InitializingBean, FrontendStatusChangeListe
   static boolean isNewerLowerScore(@NonNull Score submitted, @NonNull Score score) {
     return score.getScore() < submitted.getScore() && score.getCreatedAt() != null
         && (submitted.getCreatedAt() == null || score.getCreatedAt().isAfter(submitted.getCreatedAt()));
-  }
-
-  @NonNull
-  private Date getFirstScanDate(@NonNull Game game) {
-    return highscoreService.getHighscore(game, false, EventOrigin.USER_INITIATED)
-        .map(Highscore::getCreatedAt).map(Date::from).orElseGet(Date::new);
   }
 
   public VPinManiaClient getClient() {

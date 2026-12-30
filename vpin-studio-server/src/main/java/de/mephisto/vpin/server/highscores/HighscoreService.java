@@ -519,8 +519,8 @@ public class HighscoreService implements InitializingBean {
       HighscoreVersion initialVersion = skipInitialScores ? versions.stream()
           .filter(version -> version.getChangedPosition() < 0 && version.getOldRaw() == null)
           .findFirst().orElse(null) : null;
-      // to avoid parsing a version multiple time, use a local cache
-      Map<HighscoreVersion, List<Score>> parsedVersions = new HashMap<>(versions.size());
+      // to avoid parsing the same scores multiple times, use a local cache
+      Map<String, List<Score>> parsedScores = new HashMap<>(versions.size());
 
       // for each line of scores, check when it has been lastly changed
       int offset = 0;
@@ -533,11 +533,7 @@ public class HighscoreService implements InitializingBean {
           // last version where line has been changed
           // As better score could have been inserted before, check changedPos <= pos
           if (((pos - offset) <= changedPos) && (changedPos <= pos)) {
-            List<Score> versionScores = parsedVersions.get(version);
-            if (versionScores == null) {
-              versionScores = highscoreParser.parseScores(version.getCreatedAt(), version.getNewRaw(), game, serverId);
-              parsedVersions.put(version, versionScores);
-            }
+            List<Score> versionScores = parseVersionScores(version, version.getNewRaw(), game, serverId, parsedScores);
           // Guard against historical snapshots with fewer entries than changedPos implies
           if (changedPos >= versionScores.size()) {
               LOG.warn("Changed Position of {} is out of bounds for high score version {} with {} scores (game: {})",
@@ -549,21 +545,72 @@ public class HighscoreService implements InitializingBean {
             if (newScore.matches(oldScore)) {
               found = true;
               offset++;
-              boolean undated = initialVersion != null && initialVersion.getNewRaw() != null
-                  && initialVersion.getNewRaw().equals(version.getOldRaw())
-                  && (initialVersion.getChangedPosition() == HighscoreVersion.INITIAL_VERSION_EXISTING_SCORES || newScore.getPlayer() == null);
-              newScore.setCreatedAt(undated ? null : version.getCreatedAt());
+              newScore.setCreatedAt(isUndated(initialVersion, version, newScore) ? null : version.getCreatedAt());
               // found score so stop iteration
               break;
             }
           }
         }
-        // empty the date as it is the last modification date of the Highscore
         if (!found) {
-          newScore.setCreatedAt(null);
+          // the positions of the summary differ from the ones of the version, e.g. if the scores of the file are not sorted
+          HighscoreVersion version = findVersionOfNewScore(newScore, versions, game, serverId, parsedScores);
+          // otherwise empty the date as it is the last modification date of the Highscore
+          newScore.setCreatedAt(version == null || isUndated(initialVersion, version, newScore) ? null : version.getCreatedAt());
         }
       }
     }
+  }
+
+  private static boolean isUndated(@Nullable HighscoreVersion initialVersion, @NonNull HighscoreVersion version, @NonNull Score score) {
+    return initialVersion != null && initialVersion.getNewRaw() != null
+        && initialVersion.getNewRaw().equals(version.getOldRaw())
+        && (initialVersion.getChangedPosition() == HighscoreVersion.INITIAL_VERSION_EXISTING_SCORES || score.getPlayer() == null);
+  }
+
+  /**
+   * @return the latest version that has the score while its predecessor does not
+   */
+  @Nullable
+  private HighscoreVersion findVersionOfNewScore(@NonNull Score score, @NonNull List<HighscoreVersion> versions, @NonNull Game game,
+                                                 long serverId, @NonNull Map<String, List<Score>> parsedScores) {
+    if (score.getScore() <= 0) {
+      return null;
+    }
+    for (HighscoreVersion version : versions) {
+      if (version.getChangedPosition() > 0
+          && parseVersionScores(version, version.getNewRaw(), game, serverId, parsedScores).stream().anyMatch(score::matches)
+          && parseVersionScores(version, version.getOldRaw(), game, serverId, parsedScores).stream().noneMatch(score::matches)) {
+        return version;
+      }
+    }
+    return null;
+  }
+
+  @NonNull
+  private List<Score> parseVersionScores(@NonNull HighscoreVersion version, @Nullable String raw, @NonNull Game game, long serverId,
+                                         @NonNull Map<String, List<Score>> parsedScores) {
+    if (StringUtils.isEmpty(raw)) {
+      return Collections.emptyList();
+    }
+    return parsedScores.computeIfAbsent(raw, r -> highscoreParser.parseScores(version.getCreatedAt(), r, game, serverId));
+  }
+
+  /**
+   * The best known date of a score that has no exact one, see {@link #getScoreSummaryWithDates(long, Game, boolean)}:
+   * the first time it was recorded. If it is in no version, it is newer than all of them, so the date of the highscore
+   * file is used and not the one of the first scan, which may be years ago.
+   */
+  @NonNull
+  public Instant getEstimatedScoreDate(long serverId, @NonNull Game game, @NonNull Score score) {
+    Map<String, List<Score>> parsedScores = new HashMap<>();
+    for (HighscoreVersion version : getHighscoreVersionsByGame(game.getId()).reversed()) {
+      if (parseVersionScores(version, version.getNewRaw(), game, serverId, parsedScores).stream().anyMatch(score::matches)) {
+        return version.getCreatedAt();
+      }
+    }
+    return highscoreRepository.findByGameId(game.getId())
+        .map(h -> h.getLastModified() != null ? h.getLastModified() : h.getLastScanned())
+        .orElseGet(Instant::now);
   }
 
   /**

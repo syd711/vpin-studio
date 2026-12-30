@@ -115,7 +115,6 @@ public class ManiaServiceTest {
     account.setId(7);
     when(maniaServiceCache.getAccountForInitials("AAA")).thenReturn(account);
     when(highscoreClient.getDeniedScoresByTableId("t1")).thenReturn(List.of());
-    when(highscoreService.getHighscore(any(), anyBoolean(), any())).thenReturn(Optional.empty());
   }
 
   @AfterEach
@@ -156,12 +155,13 @@ public class ManiaServiceTest {
   @Test
   void synchronizeHighscore_marksScoresWithoutDate() throws Exception {
     mockScores(score(1000, null));
+    when(highscoreService.getEstimatedScoreDate(anyLong(), eq(game), any())).thenReturn(NEW);
 
     maniaService.synchronizeHighscore("t1");
 
     TableScore submitted = submittedScores(1).getFirst();
     assertTrue(submitted.isCreationDateUnknown());
-    assertNotNull(submitted.getCreationDate());
+    assertEquals(NEW, submitted.getCreationDate().toInstant());
   }
 
   // ---- retry ----

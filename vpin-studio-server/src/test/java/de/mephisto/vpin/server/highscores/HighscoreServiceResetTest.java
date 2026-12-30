@@ -198,4 +198,55 @@ class HighscoreServiceResetTest {
     assertEquals(SCAN, scores.get(0).getCreatedAt());
     assertEquals(SCAN, scores.get(1).getCreatedAt());
   }
+
+  private static final Instant GAME = SCAN.plusSeconds(365 * 24 * 3600L);
+
+  /**
+   * The table was scanned a year before the game, the file has the best score at the second position.
+   */
+  private Game unsortedScores(boolean versionOfGame) {
+    Game game = game(1, HighscoreType.NVRam);
+    Highscore highscore = new Highscore();
+    highscore.setGameId(1);
+    highscore.setRaw("new");
+    highscore.setCreatedAt(SCAN);
+    highscore.setLastModified(GAME);
+    when(highscoreRepository.findByGameId(1)).thenReturn(Optional.of(highscore));
+    HighscoreVersion gameVersion = version(2, "old", "new");
+    gameVersion.setCreatedAt(GAME);
+    List<HighscoreVersion> versions = new ArrayList<>(List.of(version(1, "empty", "old"), version(HighscoreVersion.INITIAL_VERSION, null, "empty")));
+    if (versionOfGame) {
+      versions.addFirst(gameVersion);
+    }
+    when(highscoreVersionRepository.findByGameIdOrderByCreatedAtDesc(1)).thenReturn(versions);
+    when(highscoreParser.parseScores(any(), eq("old"), any(), anyLong())).thenAnswer(i -> new ArrayList<>(List.of(
+        new Score(SCAN, 1, "MFA", mock(Player.class), "", 4000, 1))));
+    when(highscoreParser.parseScores(any(), eq("new"), any(), anyLong())).thenAnswer(i -> new ArrayList<>(List.of(
+        new Score(SCAN, 1, "MFA", mock(Player.class), "", 4000, 1), new Score(SCAN, 1, "MFA", mock(Player.class), "", 5000, 2))));
+    return game;
+  }
+
+  @Test
+  void unsortedScores_haveTheDateOfTheirGame() {
+    List<Score> scores = highscoreService.getScoreSummaryWithDates(-1, unsortedScores(true), true).getScores();
+    assertEquals(5000, scores.get(0).getScore());
+    assertEquals(GAME, scores.get(0).getCreatedAt());
+    assertEquals(4000, scores.get(1).getScore());
+    assertEquals(SCAN, scores.get(1).getCreatedAt());
+  }
+
+  @Test
+  void estimatedDate_ofScoreWithoutVersion_isNotTheFirstScan() {
+    Game game = unsortedScores(false);
+    Score score = highscoreService.getScoreSummaryWithDates(-1, game, true).getScores().getFirst();
+    assertEquals(5000, score.getScore());
+    assertNull(score.getCreatedAt());
+    assertEquals(GAME, highscoreService.getEstimatedScoreDate(-1, game, score));
+  }
+
+  @Test
+  void estimatedDate_ofExistingScore_isTheFirstScan() {
+    Game game = unsortedScores(true);
+    assertEquals(SCAN, highscoreService.getEstimatedScoreDate(-1, game, new Score(null, 1, "MFA", null, "", 4000, 1)));
+  }
 }
