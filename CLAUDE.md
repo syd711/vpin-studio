@@ -513,9 +513,11 @@ Never bundle ROMs, images or keys, also not for tests.
 
 - `watchlist.json` maps VPX sources to the Studio code that depends on them. Extend it if new code relies on behavior of VPX
   (ini keys, file lookup, window titles, log texts, plugin settings). `overview.md` reports watched paths that VPX moved.
-- `upstream-changes.yml` checks every hour for a new VPX 10.9+ release and opens a pull request `upstream/vpx-<tag>`: critical
+- `upstream-changes.yml` is started by `build-vpx-plugins.yml` (hourly check) if there is a new VPX 10.9+ release, it has no
+  schedule. It opens a pull request `upstream/vpx-<tag>`: critical
   problems are fixed if the confidence is high, everything else is a draft with suggestions. The branch name marks a release as
-  reviewed, also if the pull request is closed. A failed review opens an issue, closing it retries.
+  reviewed, also if the pull request is closed. A failed review opens an issue, retry it by running the workflow with the
+  release tag.
 - Same job split as `bug-reports.yml` (Claude has no shell and no secrets except its own token), it also uses
   `bug_report_ci.py check-paths`.
 - VPX is GPL: never copy its code.

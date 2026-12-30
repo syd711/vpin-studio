@@ -16,6 +16,8 @@ name: Build VPX Plugins
 # an issue and is not tried again while this issue is open: close it to retry. Run the workflow by hand to rebuild a
 # release, e.g. after changes of the patch scripts or the score-server.
 #
+# A new release also starts upstream-changes.yml, which has no schedule of its own.
+#
 # Both plugins are GPLv3+, their sources are the repositories above plus the patch scripts in .github/vpx-plugins.
 
 on:
@@ -82,6 +84,20 @@ jobs:
           fi
           echo "To build: $REFS"
           echo "refs=$REFS" >> "$GITHUB_OUTPUT"
+
+  # does not wait for the build. If the release has already been reviewed, that workflow ends without a review
+  review:
+    needs: check
+    if: ${{ needs.check.outputs.refs != '[]' && !inputs.vpx_ref && github.repository == 'syd711/vpin-studio' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Start the review of the VPX changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run upstream-changes.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
 
   build:
     needs: check

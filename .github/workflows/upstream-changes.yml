@@ -4,8 +4,9 @@ name: Upstream Changes
 # that affect the Studio: with a fix if something critical breaks and the confidence is high, otherwise a draft without changes that
 # contains the suggestions. Nothing is merged automatically.
 #
-# Checks every hour for a new release. It is compared with the last release that has a pull request (branch "upstream/vpx-<tag>", also
-# if it is closed), so releases in between are included. Without one it is compared with the release before it.
+# Has no schedule: build-vpx-plugins.yml checks every hour for new releases and starts it. The release is compared with the last
+# one that has a pull request (branch "upstream/vpx-<tag>", also if it is closed), so releases in between are included. Without one
+# it is compared with the release before it.
 #
 # The sources and commit messages of VPX are written by others, same split as in bug-reports.yml:
 #
@@ -13,15 +14,14 @@ name: Upstream Changes
 #   * review   Claude reads the changes. It has no shell, no web access and no GitHub token.
 #   * verify   compiles the fix. It runs changed code, so it has no secrets and writes no cache.
 #   * publish  creates the pull request, without running anything of the fix.
-#   * cleanup  deletes old runs of this workflow, most of the hourly runs find no release.
+#   * cleanup  deletes old runs of this workflow.
 #
-# A failed review opens an issue and is not tried again while this issue is open: close it to retry.
+# A failed review opens an issue. It is not tried again automatically: run the workflow by hand with the release tag. The review of
+# the next release includes the changes.
 #
 # Repository secret: CLAUDE_CODE_OAUTH_TOKEN, see bug-reports.yml
 
 on:
-  schedule:
-    - cron: "53 * * * *"
   workflow_dispatch:
     inputs:
       vpx_ref:
@@ -32,7 +32,7 @@ on:
 permissions:
   contents: read
 
-# a review can take longer than the interval
+# one review after the other
 concurrency:
   group: upstream-changes
   cancel-in-progress: false
@@ -273,7 +273,7 @@ jobs:
           if [ -z "$(gh issue list --state open --limit 1000 --json title --jq ".[].title | select(. == \"$TITLE\")")" ]; then
             gh issue create --title "$TITLE" --body "The automatic review of the changes in VPX $TAG failed: $RUN_URL
 
-          It is not tried again while this issue is open. Close the issue to retry, or run \`/upstream-changes $TAG $BASE\` locally."
+          It is not tried again automatically. Run the workflow \"Upstream Changes\" with the release tag to retry, or run \`/upstream-changes $TAG $BASE\` locally."
           fi
 
   # same retention as in workflow.yml, but only for the runs of this workflow
