@@ -21,7 +21,9 @@ public class VpxTableLog {
   private static final String START_MARKER = "] Starting VPX - ";
   private static final String LOAD_MARKER = "] LoadGameFromFilename ";
   /** the markers of the player, see player.cpp */
-  private static final String PLAYER_START_MARKER = "] Creating main window";
+  private static final String PLAYER_START_MARKER = "] Setting up main window";
+  /** up to VPX 10.9 build 7482 at least, build 7546 reuses its windows and logs the text above */
+  private static final String PLAYER_START_MARKER_OLD = "] Creating main window";
   private static final String PLAYER_SWITCH_MARKER = "] Table switch converted to in-place transition";
   private static final String PLAYER_CLOSED_MARKER = "] Player closed.";
   /** see vpinball {@code Player::SetPlayState}, only logged by VPX 10.8.1 and newer */
@@ -180,7 +182,7 @@ public class VpxTableLog {
       }
       // else the frontend of VPX loads the table while its own player is still open
     }
-    else if (line.endsWith(PLAYER_START_MARKER)) {
+    else if (line.endsWith(PLAYER_START_MARKER) || line.endsWith(PLAYER_START_MARKER_OLD)) {
       if (loadedTable == null) {
         frontend = true;
       }
