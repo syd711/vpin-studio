@@ -341,6 +341,15 @@ public class VpxIni {
   }
 
   /**
+   * VPX trims the values of its ini files. Newer VPX 10.9 builds (7546 at least) keep outer spaces of quoted values, e.g.
+   * of X11 display names. Older builds don't find such a display either way.
+   */
+  @NonNull
+  public static String quoteOuterSpaces(@NonNull String value) {
+    return value.equals(value.strip()) ? value : '"' + value + '"';
+  }
+
+  /**
    * Removes the given keys (matched case-insensitively) from the given section, everything else is kept.
    *
    * @return true if the file was changed

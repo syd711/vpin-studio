@@ -79,6 +79,10 @@ from the software of the manufacturer. ROMs are not included, you have to provid
 - **Media Folder**: Media of emulators without a media folder was saved in the root folder of the drive.
 - **VPin Mania Score Dates**: New scores could be submitted with the date of the first scan of the table, e.g. from last
   year.
+- **Standalone Mode**: With the latest VPX 10.9 builds, the end of a table started from the VPX frontend was only detected
+  when VPX was closed or the next table was loaded, and the overlay was not shown on startup.
+- **Display Windows on Linux**: Windows of VPX 10.9 moved to the primary display after a change in the Studio if the name of
+  their display starts with a space. This needs the latest VPX 10.9 build.
 
 ---
 

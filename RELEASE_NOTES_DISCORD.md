@@ -2,17 +2,22 @@ Hi there!
 
 VPin Studio version **6.5.0** has been released. Please read the summary of the release notes below.
 
-- **Fix**: Scores on highscore cards are now aligned the same way on all cards of a template.
-- **Fix**: Zip files inside ALT sound packages are no longer installed as ROM.
-- **Fix**: New scores are no longer submitted to VPin Mania with a much older date.
-- **Fix**: Tables copied to VPX 10.9 show their highscores right away, and no score files are left behind.
-- **DOF updates**: The System Manager offers the latest DOF versions (3.3) again.
-- **Media next to the table**: VPX 10.9 emulators without a media folder now show and use the media in the `medias` folder of each table.
-- **Create ROMs**: VPin Studio can install VPMU and use it to create ROMs of newer machines from the software of the manufacturer (not included).
-- **VR profiles**: Create several VR setups, e.g. for a smaller player or for faster graphics, and switch between them in the toolbar.
-- **VR setup made easy**: Tune VR in VPX, then save it as your VR settings with one click. No file uploads needed anymore.
-- **VR and desktop stay separate**: Graphics settings you change in VR with VPX 10.9 no longer change your desktop settings.
-- **Future Pinball**: PUP packs of PinEvent tables are no longer covered by the backbox when you start them from VPin Studio, and the DMD can be shown with dmdext.
+- **VR profiles**: Create several VR setups, e.g. for a smaller player or faster graphics, and switch between them in the toolbar.
+- **Easier VR setup**: Save your current VPX settings as VR settings with one click. With VPX 10.9, changes made in VR no longer affect your desktop settings.
+- **Create ROMs**: Install VPMU in the System Manager and create ROMs of newer machines, e.g. Stern SPIKE, from the manufacturer's software (not included). VPX 10.9 can play them with the VPMU plugin.
+- **Future Pinball**: The backbox no longer covers the PUP pack of PinEvent tables, and the DMD can be shown with dmdext.
+- **Linux**: VPX 10.9 is fully detected on Linux servers, including its settings check, plugins and display windows.
+- **rom2altsound**: The tool that creates ALT sounds from ROMs is now installed and updated in the System Manager.
+- **ROM files**: See if the ROM of a table is missing, and delete ROM files or open their folder from the sidebar.
+- **Media next to the table**: VPX 10.9 emulators without a media folder in Popper now use the `medias` folder of each table.
+- **DOF updates**: The latest DOF versions (3.3) are offered again.
+
+**Fixes**
+- Scores on highscore cards are aligned correctly. Generate your cards again to apply the fix.
+- Copied tables show their highscores right away, and no score files are left behind.
+- New scores are no longer sent to VPin Mania with an old date.
+- Standalone: Tables started from the VPX 10.9 frontend are tracked correctly again with the latest VPX builds.
+- Zip files inside ALT sound packages are no longer installed as ROM.
 
 Full release notes and download:
 https://github.com/syd711/vpin-studio/releases/tag/6.5.0

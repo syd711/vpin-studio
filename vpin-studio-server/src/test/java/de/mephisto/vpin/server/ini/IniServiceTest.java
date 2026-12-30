@@ -138,4 +138,31 @@ public class IniServiceTest {
     assertFalse(result);
     verifyNoInteractions(gameLifecycleService);
   }
+
+  @Test
+  void save_onlyWritesChangedValues(@TempDir Path tempDir) throws Exception {
+    Path iniPath = tempDir.resolve("table.ini");
+    String content = """
+        ; comment
+        [Backglass]
+        BackglassDisplay = " HP X27 [0, 0]"
+        Editor = "C:\\a b\\n.exe" "{file}"
+        Priority.B2S = 1
+        Empty =
+        """;
+    Files.writeString(iniPath, content);
+    Game game = mock(Game.class);
+    when(game.getEffectiveIniFile()).thenReturn(iniPath.toFile());
+    when(game.prepareTableIniFile()).thenReturn(iniPath.toFile());
+    when(gameService.getGame(5)).thenReturn(game);
+
+    IniRepresentation ini = iniService.getIniFile(5);
+    assertTrue(iniService.save(5, ini));
+    assertEquals(content, Files.readString(iniPath));
+
+    ini.getSections().getFirst().getValues().put("Priority.B2S", 2);
+    ini.getSections().getFirst().getValues().put("BackglassDisplay", " DELL [1920, 0]");
+    assertTrue(iniService.save(5, ini));
+    assertEquals(content.replace("B2S = 1", "B2S = 2").replace("HP X27 [0, 0]", "DELL [1920, 0]"), Files.readString(iniPath));
+  }
 }

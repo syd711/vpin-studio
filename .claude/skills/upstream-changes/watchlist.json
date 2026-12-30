@@ -16,8 +16,8 @@
   },
   {
     "area": "command-line",
-    "paths": ["docs/Command Line.md", "docs/CommandLineParameters.txt", "src/core/VPApp.cpp", "src/core/VPApp.h", "src/core/AppCommands.cpp", "src/core/AppCommands.h", "src/core/AttractCapture.cpp", "src/core/CaptureSpec.cpp", "src/core/vpversion.h"],
-    "studio": "Launch options, -Ini, -PrefPath, captures, version and log texts: server/vpx (VpxLaunchOptions, VPXCommandLineService, VPXService, VpxFirstStartService, VpxTableLog, VPXCrashReport), server/emulators (EmulatorVersion, LinuxVpxVersion), server/recorder"
+    "paths": ["docs/Command Line.md", "docs/CommandLineParameters.txt", "src/core/VPApp.cpp", "src/core/VPApp.h", "src/core/AppCommands.cpp", "src/core/AppCommands.h", "src/core/AttractCapture.cpp", "src/core/CaptureSpec.cpp", "src/core/vpversion.h", "src/core/player.cpp"],
+    "studio": "Launch options, -Ini, -PrefPath, captures, version and log texts: server/vpx (VpxLaunchOptions, VPXCommandLineService, VPXService, VpxFirstStartService, VpxTableLog, VPXCrashReport), server/emulators (EmulatorVersion, LinuxVpxVersion), server/recorder (VpxStartupLog). player.cpp has the log texts and the title of the player window"
   },
   {
     "area": "windows",

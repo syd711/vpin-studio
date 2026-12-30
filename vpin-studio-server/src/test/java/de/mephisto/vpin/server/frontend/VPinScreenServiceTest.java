@@ -635,6 +635,26 @@ public class VPinScreenServiceTest {
         .isEqualTo(Map.of("ScoreViewDisplay", "DELL [-1920, 0]", "ScoreViewFullScreen", "1"));
   }
 
+  /** X11 names may start with a space, VPX 10.9 build 7546 saves them in quotes */
+  @Test
+  void vpxPlacement_displayNameWithOuterSpaces() {
+    MonitorInfo primary = vpxMonitor(0, 0, 0, 3840, 2160, true);
+    primary.setVpxDisplayId("Primary [0, 0]");
+    MonitorInfo right = vpxMonitor(1, 3840, 0, 1920, 1080, false);
+    right.setVpxDisplayId(" HP X27 [3840, 0]");
+    List<MonitorInfo> monitors = List.of(primary, right);
+    Map<String, Map<String, String>> unplaced = Map.of("scoreview", Map.of());
+    Map<String, Map<String, String>> placed = Map.of("scoreview", Map.of("scoreviewdisplay", " HP X27 [3840, 0]"));
+    Map<String, Map<String, String>> trimmed = Map.of("scoreview", Map.of("scoreviewdisplay", "HP X27 [3840, 0]"));
+
+    Map<String, String> quoted = Map.of("ScoreViewDisplay", "\" HP X27 [3840, 0]\"", "ScoreViewFullScreen", "1");
+    assertThat(VPinScreenService.toVpxPlacementValues("10.9.0", unplaced, DisplayWindow.ScoreView, 1, 1, monitors)).isEqualTo(quoted);
+    assertThat(VPinScreenService.toVpxPlacementValues("10.9.0", trimmed, DisplayWindow.ScoreView, 1, 1, monitors)).isEqualTo(quoted);
+    assertThat(VPinScreenService.toVpxPlacementValues("10.9.0", placed, DisplayWindow.ScoreView, 1, 1, monitors))
+        .isEqualTo(Map.of("ScoreViewFullScreen", "1"));
+    assertThat(VPinScreenService.findVpxDisplay(" HP X27 [3840, 0]", monitors)).isSameAs(right);
+  }
+
   @Test
   void vpxPlacement_unknownDisplayNames() {
     Map<String, Map<String, String>> values = Map.of("backglass", Map.of("backglassdisplay", "PnP [3840, 0]"));

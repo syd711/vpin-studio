@@ -396,14 +396,15 @@ public class VPinScreenService implements InitializingBean {
 
     String prefix = window.name().toLowerCase(Locale.ROOT);
     Map<String, String> section = iniValues.getOrDefault(prefix, Map.of());
-    String currentId = StringUtils.strip(StringUtils.defaultString(section.get(prefix + "display")), "\" \t");
+    // with outer spaces: VPX does not find a display without the ones of its name
+    String currentId = StringUtils.defaultString(section.get(prefix + "display"));
     MonitorInfo current = findVpxDisplay(currentId, monitors);
     boolean moved = !monitor.equals(current);
 
     Map<String, String> result = new LinkedHashMap<>();
     // also if the monitor has been replaced by another one at the same position, VPX does not find the old name
     if (moved || (!currentId.isEmpty() && !currentId.equals(displayId))) {
-      result.put(window.name() + "Display", displayId);
+      result.put(window.name() + "Display", VpxIni.quoteOuterSpaces(displayId));
     }
     result.put(window.getFullScreenKey(), String.valueOf(fullScreenMode));
     if (fullScreenMode != 0) {
@@ -595,7 +596,8 @@ public class VPinScreenService implements InitializingBean {
     DisplayEditing editing = current.getEditing();
     Map<String, String> result = new LinkedHashMap<>();
     if (area.getId() != editing.getAreaId()) {
-      result.put(prefix + "Display", getVpxDisplayIds(version, iniValues, monitors).get(area.getId()));
+      String displayId = getVpxDisplayIds(version, iniValues, monitors).get(area.getId());
+      result.put(prefix + "Display", displayId != null ? VpxIni.quoteOuterSpaces(displayId) : null);
     }
     if (editing.isFullscreenSupported() && editing.isFullscreen() != update.isFullscreen()) {
       result.put(prefix + "FullScreen", update.isFullscreen() ? "1" : "0");
@@ -992,7 +994,7 @@ public class VPinScreenService implements InitializingBean {
     String id = StringUtils.strip(StringUtils.defaultString(displayId), "\" \t");
     // on Wayland, the position of VPX may differ from the one of the monitor
     for (MonitorInfo monitor : monitors) {
-      if (!id.isEmpty() && id.equals(monitor.getVpxDisplayId())) {
+      if (!id.isEmpty() && id.equals(StringUtils.strip(monitor.getVpxDisplayId()))) {
         return monitor;
       }
     }
