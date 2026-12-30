@@ -101,4 +101,37 @@ class VpxTableLogTest {
     append(load("B.vpx") + player("Table switch converted to in-place transition"));
     assertEquals("B.vpx", log.readTable());
   }
+
+  /** VPX 10.9 build 7546 keeps its windows and logs another text on the start of a player */
+  @Test
+  void frontendWithReusedWindows() throws IOException {
+    VpxTableLog log = new VpxTableLog(new File(folder, "vpinball.log"));
+    append(START + player("Setting up main window"));
+    assertNull(log.readTable());
+    assertTrue(log.isFrontendShown());
+    append(load("A.vpx"));
+    assertNull(log.readTable(), "the player of the frontend is still open");
+    append(player("Table switch converted to in-place transition"));
+    assertEquals("A.vpx", log.readTable());
+    assertFalse(log.isFrontendShown());
+    append(player("Table switch converted to in-place transition"));
+    assertNull(log.readTable(), "returned to the frontend");
+    assertTrue(log.isFrontendShown());
+    append(load("B.vpx") + player("Player closed.") + player("Setting up main window"));
+    assertEquals("B.vpx", log.readTable());
+    append(player("Player closed.") + player("Setting up main window"));
+    assertNull(log.readTable(), "returned to the frontend with a new player");
+    assertTrue(log.isFrontendShown());
+  }
+
+  @Test
+  void closedPlayerWithReusedWindows_editorPlaysTheTableAgain() throws IOException {
+    VpxTableLog log = new VpxTableLog(new File(folder, "vpinball.log"));
+    append(START + load("A.vpx") + player("Setting up main window"));
+    assertEquals("A.vpx", log.readTable());
+    append(player("Player closed."));
+    assertNull(log.readTable());
+    append(player("Setting up main window"));
+    assertEquals("A.vpx", log.readTable());
+  }
 }
