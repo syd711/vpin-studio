@@ -313,6 +313,18 @@ public class NixieLayoutServiceTest {
   }
 
   @Test
+  void relativeLayoutFolderOfPortableInstallation() throws Exception {
+    write("vpx/own/dmd.nix", DMD);
+    VpxIni.setValues(ini, "Plugin.Nixie", Map.of("LayoutFolder", "own"));
+    assertThat(service.getSettings(emulator, null).getGlobal().isCustom()).isTrue();
+
+    service.save(emulator, null, layout("Red LED", null, null, null, null));
+    assertThat(read("vpx/own/dmd.nix")).contains("Style: Red LED");
+    assertThat(VpxIni.readValues(ini).get("plugin.nixie")).containsEntry("layoutfolder", "own");
+    assertThat(tempDir.resolve("appdata/VPinballX/10.9/NixieLayouts")).doesNotExist();
+  }
+
+  @Test
   void rejectsInvalidRequests() {
     assertThatThrownBy(() -> service.save(emulator, game, layout("Pink", null, null, null, null))).isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> service.save(emulator, game, layout(null, null, null, "../x.webp", null))).isInstanceOf(IllegalArgumentException.class);

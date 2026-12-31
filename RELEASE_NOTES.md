@@ -113,6 +113,9 @@ from the software of the manufacturer. ROMs are not included, you have to provid
 - **All VPX Tables**: Tables of VPX emulators without a valid launch folder were missing if "All VPX Tables" was selected.
 - **PinUP Popper Emulators**: The calls that report the start and end of a table were not added to the launch scripts of
   emulators whose display name differs from their name.
+- **Portable VPX Installations**: If the `VPinballX.ini` is next to the VPX executable, the DOF config files were synchronized
+  to the VPX folder instead of the settings folder in `%AppData%`, where the DOF plugin reads them. A relative folder for
+  the Nixie layouts was not found.
 
 ---
 

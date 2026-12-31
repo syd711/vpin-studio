@@ -233,6 +233,20 @@ public class VpxSettingsCheckServiceTest {
   }
 
   @Test
+  void dofOfPortableInstallation_usesPreferenceFolder() throws Exception {
+    Files.writeString(new File(vpx, "VPinballX.ini").toPath(), "[Plugin.DOF]\nEnable = 1\n");
+    File prefFolder = tempDir.resolve("appdata/VPinballX/10.9").toFile();
+    mkdirs(prefFolder, new File(vpx, "directoutputconfig"));
+
+    VpxSettingsCheck check = service.check(emulator("10.9.0", ""));
+    assertThat(folder(check, FolderKind.DOF).getFolder()).isEqualTo(prefFolder.getAbsolutePath());
+    assertThat(folder(check, FolderKind.DOF).getCode()).isEqualTo(Code.DOF_PATH_MISSING);
+
+    mkdirs(new File(prefFolder, "directoutputconfig"));
+    assertThat(folder(service.check(emulator("10.9.0", "")), FolderKind.DOF).getStatus()).isEqualTo(Severity.OK);
+  }
+
+  @Test
   void pupFolder() throws Exception {
     File ini = writeIni("appdata/VPinballX/10.9/VPinballX.ini", "");
     new File(pinup, "PUPVideos/afm").mkdirs();

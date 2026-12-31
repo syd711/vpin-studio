@@ -280,8 +280,8 @@ public class DOFService implements InitializingBean {
     File baseFolder = VpxPluginFolders.folderValue(values, "plugin.DOF", "DOFPath", emulator.getInstallationFolder());
     boolean dofPathSet = baseFolder != null;
     if (baseFolder == null) {
-      File ini = vpxSettingsService.findIniFile(emulator);
-      baseFolder = ini != null ? ini.getAbsoluteFile().getParentFile() : null;
+      // not the folder of the ini: it may be next to the executable (portable installation) or set with -Ini
+      baseFolder = vpxSettingsService.getPrefFolder(emulator);
     }
     return baseFolder != null ? new VpxDofTarget(emulator, new File(baseFolder, VPX_CONFIG_FOLDER), dofPathSet) : null;
   }

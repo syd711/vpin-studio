@@ -2,16 +2,22 @@ package de.mephisto.vpin.server.dof;
 
 import de.mephisto.vpin.restclient.dof.DOFSettings;
 import de.mephisto.vpin.restclient.dof.DOFVpxConfigFolder.Status;
+import de.mephisto.vpin.server.games.GameEmulator;
+import de.mephisto.vpin.server.vpx.VpxSettingsService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 public class DOFServiceTest {
 
@@ -133,6 +139,31 @@ public class DOFServiceTest {
 
     Files.writeString(legacy.resolve("directoutputconfig30.ini"), "teensy");
     assertEquals(Status.OUTDATED, DOFService.getVpxConfigStatus(vpx.toFile(), legacy.toFile()));
+  }
+
+  @Test
+  void vpxTargetUsesDofPathOrPreferenceFolder() {
+    GameEmulator emulator = mock(GameEmulator.class);
+    when(emulator.isVpxEmulator()).thenReturn(true);
+    when(emulator.getEmulatorVersion()).thenReturn("10.9.0");
+    when(emulator.getInstallationFolder()).thenReturn(folder.resolve("vpx").toFile());
+    VpxSettingsService settingsService = mock(VpxSettingsService.class);
+    DOFService service = new DOFService();
+    ReflectionTestUtils.setField(service, "vpxSettingsService", settingsService);
+
+    // portable installation: the ini is next to the executable, the DOF plugin still uses the preference folder
+    File prefFolder = folder.resolve("appdata/VPinballX/10.9").toFile();
+    when(settingsService.findIniFile(emulator)).thenReturn(folder.resolve("vpx/VPinballX.ini").toFile());
+    when(settingsService.getPrefFolder(emulator)).thenReturn(prefFolder);
+    when(settingsService.getIniValues(emulator)).thenReturn(Map.of("plugin.dof", Map.of("enable", "1")));
+    VpxDofTarget target = service.getVpxDofTarget(emulator);
+    assertEquals(new File(prefFolder, "directoutputconfig"), target.configFolder());
+    assertFalse(target.dofPathSet());
+
+    when(settingsService.getIniValues(emulator)).thenReturn(Map.of("plugin.dof", Map.of("enable", "1", "dofpath", "dof")));
+    target = service.getVpxDofTarget(emulator);
+    assertEquals(folder.resolve("vpx/dof/directoutputconfig").toFile(), target.configFolder());
+    assertTrue(target.dofPathSet());
   }
 
   @Test

@@ -412,7 +412,9 @@ public class VpxSettingsCheckService {
       setFolder(row, folder, SetBy.INI);
     }
     else if (c.ini != null) {
-      setFolder(row, c.ini.getParentFile(), SetBy.PREF_PATH);
+      // the plugin uses the preference folder, also if the ini is next to the executable or set with -Ini
+      File prefFolder = vpxSettingsService.getPrefFolder(c.emulator);
+      setFolder(row, prefFolder != null ? prefFolder : c.ini.getParentFile(), SetBy.PREF_PATH);
     }
     File checked = row.getFolder() != null ? new File(row.getFolder()) : null;
     if (checked == null || !new File(checked, "directoutputconfig").isDirectory()) {

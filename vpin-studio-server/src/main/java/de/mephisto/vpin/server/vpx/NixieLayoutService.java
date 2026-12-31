@@ -64,7 +64,7 @@ public class NixieLayoutService {
     settings.setPupFirst(scoreView.isPupFirst());
 
     File folder = getLayoutFolder(emulator, values);
-    File customFolder = getCustomFolder(values);
+    File customFolder = getCustomFolder(emulator, values);
     settings.setLayoutsAvailable(folder != null);
     if (folder != null) {
       settings.setGlassImages(getGlassImages(folder));
@@ -171,7 +171,7 @@ public class NixieLayoutService {
       saveTableRenderer(emulator, game, values, null, getTableRenderer(emulator, game, values), false);
       return;
     }
-    File custom = getCustomFolder(values);
+    File custom = getCustomFolder(emulator, values);
     if (custom != null) {
       File ini = requireWritableIni(emulator);
       VpxIni.setValues(ini, SECTION, Map.of(LAYOUT_FOLDER, ""));
@@ -399,7 +399,7 @@ public class NixieLayoutService {
                                  @NonNull NixieLayout layout) throws IOException {
     File target = folder;
     File ini = null;
-    if (!folder.equals(getCustomFolder(values))) {
+    if (!folder.equals(getCustomFolder(emulator, values))) {
       ini = requireWritableIni(emulator);
       target = getStudioFolder(ini);
       FileUtils.copyDirectory(folder, target);
@@ -434,7 +434,7 @@ public class NixieLayoutService {
   /** the custom folder if it has layouts, otherwise the one of the plugin */
   @Nullable
   private File getLayoutFolder(@NonNull GameEmulator emulator, @NonNull Map<String, Map<String, String>> values) {
-    File custom = getCustomFolder(values);
+    File custom = getCustomFolder(emulator, values);
     if (custom != null && !listLayouts(custom).isEmpty()) {
       return custom;
     }
@@ -448,9 +448,8 @@ public class NixieLayoutService {
   }
 
   @Nullable
-  private static File getCustomFolder(@NonNull Map<String, Map<String, String>> values) {
-    String folder = values.getOrDefault(SECTION.toLowerCase(Locale.ROOT), Map.of()).get(LAYOUT_FOLDER.toLowerCase(Locale.ROOT));
-    return folder != null && !folder.isBlank() ? new File(folder.strip()) : null;
+  private static File getCustomFolder(@NonNull GameEmulator emulator, @NonNull Map<String, Map<String, String>> values) {
+    return VpxPluginFolders.folderValue(values, SECTION, LAYOUT_FOLDER, emulator.getInstallationFolder());
   }
 
   @NonNull
