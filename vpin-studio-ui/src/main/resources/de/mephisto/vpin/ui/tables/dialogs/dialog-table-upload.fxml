@@ -115,7 +115,7 @@
                                     </Button>
                                  </children>
                               </HBox>
-                              <!-- only shown for the match of a new table -->
+                              <!-- only shown for the match of a new table, its space is always reserved -->
                               <ComboBox fx:id="vpsVersionCombo" maxWidth="1.7976931348623157E308" minWidth="0.0" prefWidth="200.0">
                                  <tooltip>
                                     <Tooltip text="%tables.table_upload.vps_version_tooltip" />
@@ -288,6 +288,12 @@
                               <CheckBox fx:id="keepNamesCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.keep_existing_file_name" wrapText="true">
                                  <tooltip>
                                     <Tooltip prefWidth="320.0" text="%tables.table_upload.keep_existing_file_name_description" wrapText="true" />
+                                 </tooltip>
+                              </CheckBox>
+                              <!-- only shown if the table is the only one in its folder -->
+                              <CheckBox fx:id="renameFolderCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.rename_folder" wrapText="true">
+                                 <tooltip>
+                                    <Tooltip prefWidth="320.0" text="%tables.table_upload.rename_folder_description" wrapText="true" />
                                  </tooltip>
                               </CheckBox>
                               <CheckBox fx:id="keepDisplayNamesCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.keep_existing_display_name" wrapText="true">

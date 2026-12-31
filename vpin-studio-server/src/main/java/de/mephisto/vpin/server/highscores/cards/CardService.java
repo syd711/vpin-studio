@@ -335,8 +335,7 @@ public class CardService implements InitializingBean, HighscoreChangeListener, P
       }
     });
     // wait for termination of FX thread, but never block forever:
-    // this thread may be holding the sole Hikari/JPA connection (open-in-view), so an
-    // unbounded wait here can wedge the entire database if the FX thread is stuck.
+    // the caller may hold locks, so an unbounded wait here can block the server if the FX thread is stuck.
     if (!latch.await(CARD_GENERATION_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
       LOG.error("Timed out after {}s waiting for JavaFX card generation of \"{}\"", CARD_GENERATION_TIMEOUT_SECONDS, game.getGameDisplayName());
       SLOG.error("Timed out waiting for card generation of \"" + game.getGameDisplayName() + "\"");

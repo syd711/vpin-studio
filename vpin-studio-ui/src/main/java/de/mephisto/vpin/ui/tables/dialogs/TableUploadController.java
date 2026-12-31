@@ -14,6 +14,7 @@ import de.mephisto.vpin.restclient.frontend.EmulatorType;
 import de.mephisto.vpin.restclient.frontend.Frontend;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.games.descriptors.SubfolderNaming;
+import de.mephisto.vpin.restclient.games.descriptors.TableFolderRenameResult;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.UploadType;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
@@ -110,6 +111,9 @@ public class TableUploadController implements Initializable, DialogController {
   private CheckBox keepDisplayNamesCheckbox;
 
   @FXML
+  private CheckBox renameFolderCheckbox;
+
+  @FXML
   private CheckBox autofillCheckbox;
 
   @FXML
@@ -153,6 +157,11 @@ public class TableUploadController implements Initializable, DialogController {
    */
   private boolean perTableGame = false;
 
+  /**
+   * True if the selected VPX table is the only one in its folder. A folder shared with other tables is not renamed after one of them.
+   */
+  private boolean renameFolderSupported = false;
+
   @FXML
   private VBox enablePluginsBox;
 
@@ -179,6 +188,11 @@ public class TableUploadController implements Initializable, DialogController {
    */
   private static final String IMPORT_MEDIAS = "tableUploadImportMedias";
   private static final String AUTO_MATCH = "tableUploadAutoMatch";
+
+  /**
+   * Whether the folder of a replaced table is renamed too, false if not set.
+   */
+  private static final String RENAME_FOLDER = "tableUploadRenameFolder";
 
   /**
    * Characters that are not allowed in a folder name on Windows (the subfolder is a single folder, no path).
@@ -389,6 +403,7 @@ public class TableUploadController implements Initializable, DialogController {
       int gameId = getGameId();
       Boolean copySharedRomFiles = copySharedRomFilesBox.isVisible() ? copySharedRomFilesCheckbox.isSelected() : null;
       List<String> enablePlugins = enablePluginsBox.isVisible() && enablePluginsCheckbox.isSelected() ? disabledPlugins : List.of();
+      String newFolderName = getNewFolderName();
 
       uploadBtn.setDisable(true);
       Platform.runLater(() -> {
@@ -416,11 +431,49 @@ public class TableUploadController implements Initializable, DialogController {
         result = UniversalUploadUtil.postProcess(progressModel);
 
         if (result.isPresent()) {
+          if (newFolderName != null) {
+            renameTableFolder(newFolderName);
+          }
+
           UploadFinalizer.run(finalizer, result.get());
 
           // notify listeners of table import done
           EventManager.getInstance().notifyTableUploaded(result.get());
         }
+      }
+    }
+  }
+
+  /**
+   * Renames the folder of the replaced table. The table has already been replaced, so a failure is only reported.
+   */
+  private void renameTableFolder(@NonNull String name) {
+    int gameId = game.getId();
+    ProgressResultModel progressResult = ProgressDialog.createProgressDialog(new WaitProgressModel<>(
+        Messages.get("tables.table_folder_rename.title"), Messages.get("tables.table_upload.renaming_folder", name), () -> {
+      try {
+        return client.getGameService().renameTableFolder(gameId, name);
+      }
+      catch (Exception e) {
+        LOG.error("Failed to rename the table folder of game {} to \"{}\": {}", gameId, name, e.getMessage(), e);
+        TableFolderRenameResult failed = new TableFolderRenameResult();
+        failed.setError(String.valueOf(e.getMessage()));
+        return failed;
+      }
+    }));
+
+    TableFolderRenameResult renameResult = progressResult.getFirstTypedResult();
+    if (renameResult == null) {
+      return;
+    }
+    if (renameResult.getError() != null) {
+      WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"),
+          Messages.get("tables.table_folder_rename.failed", TableDataController.getTableFolderName(game.getGameFileName())), renameResult.getError());
+    }
+    // the same table of another emulator, the replaced one is refreshed by the upload event
+    for (Integer id : renameResult.getGameIds()) {
+      if (id != gameId) {
+        EventManager.getInstance().notifyTableChange(id, null);
       }
     }
   }
@@ -670,6 +723,7 @@ public class TableUploadController implements Initializable, DialogController {
     boolean sharedFolders = applies && uploadType == UploadType.uploadAndImport && isPerTableEmulator() && !subfolderCheckbox.isSelected();
     subfolderHint.setText(Messages.get(sharedFolders ? "tables.table_upload.subfolder_shared_hint" : "tables.table_upload.subfolder_description"));
     copySharedRomFilesBox.setVisible(isCopySharedRomFilesSupported());
+    renameFolderCheckbox.setVisible(renameFolderSupported);
     updateTargetPath();
   }
 
@@ -697,6 +751,58 @@ public class TableUploadController implements Initializable, DialogController {
         .onErrorLater(e -> LOG.warn("Failed to read the folders of the existing table: {}", e.getMessage(), e));
   }
 
+  private void loadRenameFolderSupported(@NonNull GameRepresentation game) {
+    String folder = getFolderPath(game.getGameFileName());
+    if (folder.isEmpty() || !client.getEmulatorService().isVpxGame(game)) {
+      return;
+    }
+    JFXFuture.supplyAsync(() -> client.getGameService().getVpxGamesCached().stream()
+            .noneMatch(g -> isOtherTableOfFolder(g, game, folder)))
+        .thenAcceptLater(supported -> {
+          renameFolderSupported = supported;
+          updateSubfolderControls();
+        })
+        .onErrorLater(e -> LOG.warn("Failed to read the tables of the folder \"{}\": {}", folder, e.getMessage(), e));
+  }
+
+  /**
+   * Emulators may share the games folder, the same table file of another emulator is no other table.
+   */
+  private static boolean isOtherTableOfFolder(@NonNull GameRepresentation other, @NonNull GameRepresentation game, @NonNull String folder) {
+    if (other.getId() == game.getId() || !StringUtils.startsWithIgnoreCase(getFolderPath(other.getGameFileName()), folder)
+        || StringUtils.equalsIgnoreCase(other.getGameFileName(), game.getGameFileName())) {
+      return false;
+    }
+    return other.getEmulatorId() == game.getEmulatorId() || StringUtils.equalsIgnoreCase(getGamesDirectory(other), getGamesDirectory(game));
+  }
+
+  @Nullable
+  private static String getGamesDirectory(@NonNull GameRepresentation game) {
+    GameEmulatorRepresentation emulator = client.getEmulatorService().getGameEmulator(game.getEmulatorId());
+    return emulator != null ? emulator.getGamesDirectory() : null;
+  }
+
+  /**
+   * @return the folder of the game file with "/" as separator and at the end, empty if the table has no folder of its own
+   */
+  @NonNull
+  private static String getFolderPath(@Nullable String gameFileName) {
+    return StringUtils.defaultString(FilenameUtils.getPath(gameFileName)).replace('\\', '/');
+  }
+
+  /**
+   * @return the new name for the folder of the replaced table, null if it keeps its name
+   */
+  @Nullable
+  private String getNewFolderName() {
+    String tableName = getUploadTableName();
+    if (tableName == null || game == null || uploadType != UploadType.uploadAndReplace || !renameFolderSupported || !renameFolderCheckbox.isSelected()) {
+      return null;
+    }
+    String name = FileUtils.toFolderName(getDefaultFolderName(tableName));
+    return name.isEmpty() || name.equals(TableDataController.getTableFolderName(game.getGameFileName())) ? null : name;
+  }
+
   /**
    * Drops a name entered for the previous selection.
    */
@@ -714,9 +820,14 @@ public class TableUploadController implements Initializable, DialogController {
     if (tableName == null || !StringUtils.equals(subfolderText.getText(), defaultSubfolderName)) {
       return;
     }
-    String vpsName = isVpsNaming() && vpsMatchTable != null ? FileUtils.toFolderName(vpsMatchTable.getDisplayName()) : "";
-    subfolderText.setText(vpsName.isEmpty() ? tableName : vpsName);
+    subfolderText.setText(getDefaultFolderName(tableName));
     defaultSubfolderName = subfolderText.getText();
+  }
+
+  @NonNull
+  private String getDefaultFolderName(@NonNull String tableName) {
+    String vpsName = isVpsNaming() && vpsMatchTable != null ? FileUtils.toFolderName(vpsMatchTable.getDisplayName()) : "";
+    return vpsName.isEmpty() ? tableName : vpsName;
   }
 
   private boolean isVpsNaming() {
@@ -783,7 +894,12 @@ public class TableUploadController implements Initializable, DialogController {
         }
         String existing = game.getGameFileName();
         String fileName = keepNamesCheckbox.isSelected() ? FilenameUtils.getName(existing) : tableFile;
-        return joinPath(gamesDir, FilenameUtils.getPath(existing), fileName);
+        String folder = FilenameUtils.getPath(existing);
+        String newFolderName = getNewFolderName();
+        if (newFolderName != null) {
+          return joinPath(gamesDir, FilenameUtils.getPath(StringUtils.stripEnd(folder, "\\/")), newFolderName, fileName);
+        }
+        return joinPath(gamesDir, folder, fileName);
       }
       case uploadAndClone: {
         if (game == null || StringUtils.isEmpty(game.getGameFileName())) {
@@ -1195,6 +1311,15 @@ public class TableUploadController implements Initializable, DialogController {
       client.getPreferenceService().setJsonPreference(serverSettings);
     });
 
+    renameFolderCheckbox.managedProperty().bind(renameFolderCheckbox.visibleProperty());
+    renameFolderCheckbox.setVisible(false);
+    renameFolderCheckbox.setSelected("true".equalsIgnoreCase(LocalUISettings.getString(RENAME_FOLDER)));
+    renameFolderCheckbox.selectedProperty().addListener((obs, o, n) -> {
+      uploadAndReplaceRadio.setSelected(true);
+      LocalUISettings.saveProperty(RENAME_FOLDER, String.valueOf(n));
+      updateTargetPath();
+    });
+
     backupTableOnOverwriteCheckbox.setSelected(serverSettings.isBackupTableOnOverwrite());
     backupTableOnOverwriteCheckbox.selectedProperty().addListener((observableValue, aBoolean, t1) -> {
       uploadAndReplaceRadio.setSelected(true);
@@ -1248,7 +1373,7 @@ public class TableUploadController implements Initializable, DialogController {
     vpsSearchField.managedProperty().bind(vpsSearchField.visibleProperty());
     vpsSearchField.setVisible(false);
     vpsEditBtn.setVisible(false);
-    vpsVersionCombo.managedProperty().bind(vpsVersionCombo.visibleProperty());
+    // stays managed when it is hidden: the facts row and the dialog would change their height otherwise
     vpsVersionCombo.setVisible(false);
     vpsVersionCombo.setCellFactory(c -> new UploadVersionCell(false));
     vpsVersionCombo.setButtonCell(new UploadVersionCell(true));
@@ -1396,6 +1521,7 @@ public class TableUploadController implements Initializable, DialogController {
       GameEmulatorRepresentation gameEmulator = Studio.client.getEmulatorService().getGameEmulator(game.getEmulatorId());
       emulatorCombo.setValue(gameEmulator);
       loadPerTableGame(game);
+      loadRenameFolderSupported(game);
     }
     else {
       this.replaceTargetLabel.setText(Messages.get("tables.table_upload.no_table_selected"));
@@ -1499,6 +1625,8 @@ public class TableUploadController implements Initializable, DialogController {
     vpsMatchLabel.getStyleClass().addAll("sm-text", "sm-version-ok");
     vpsMatchLabel.setGraphic(vpsMatchIcon);
     updateDefaultSubfolderName();
+    // the new folder name of a replaced table may be the VPS name
+    updateTargetPath();
     if (!isExistingTableUpload()) {
       showVpsVersions(vpsTable);
     }

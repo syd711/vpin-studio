@@ -606,7 +606,7 @@ public class TableDataController extends BasePrevNextController implements AutoC
    * The folder of a table in a subfolder of the games folder, null if it has none.
    */
   @Nullable
-  private static String getTableFolderName(@Nullable String gameFileName) {
+  static String getTableFolderName(@Nullable String gameFileName) {
     String path = gameFileName != null ? gameFileName.replace('\\', '/') : "";
     int end = path.lastIndexOf('/');
     return end > 0 ? path.substring(path.lastIndexOf('/', end - 1) + 1, end) : null;

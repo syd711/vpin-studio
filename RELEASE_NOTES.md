@@ -58,6 +58,8 @@ from the software of the manufacturer. ROMs are not included, you have to provid
 - **Renamed and Removed VPX Plugins**: The plugins of "System Manager → Visual Pinball" show "Renamed to Nixie" for the old "ScoreView"
   entry in the `VPinballX.ini` instead of "Not installed", and "Removed from VPX" for "PinUpEvents".
   The internal "vpx" entry is no longer listed.
+- **Rename Folder on Replace**: "Rename folder to match the new version" in the upload dialog also renames the folder of a
+  replaced VPX table, so it no longer contains an old version number. It is available if the table is the only one in its folder.
 - **ROM and NVRAM of Uploaded Tables**: "Copy ROM and NVRAM into the table folder" can be deselected in the upload
   dialog, so new and replaced VPX 10.8.1+ tables in their own folder keep using the ROM and NVRAM of the shared VPinMAME
   folder. The default is set in the server settings and also used for imported tables.
@@ -76,6 +78,8 @@ from the software of the manufacturer. ROMs are not included, you have to provid
 
 ### Fixes
 
+- **Server Hangs after a Restart**: The server could block for hours if the Studio was opened while the tables were still
+  loading. Settings were not saved, and imported tables were missing in the table overview.
 - **ALT Sound Editor**: The editor did not open, without any message, if the `.vpx` file of the table is missing.
 - **ALT Sound Upload**: A `.zip` file inside an ALT sound package, e.g. a `g-sound.zip` with a copy of the `g-sound.csv`,
   was detected and installed as ROM. It is treated as part of the package now.

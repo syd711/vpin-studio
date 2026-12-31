@@ -172,6 +172,8 @@ public class TableOverviewController implements Initializable {
 - SQLite database at `./resources/vpin-studio.db`
 - Spring Data JPA repositories
 - Hibernate with SQLiteDialect
+- `spring.jpa.open-in-view` is off (pool of 3 connections, see `OpenInViewTest`): entities are detached after each repository
+  call. Always save changes explicitly, and read an entity again if another service may have changed it in the meantime.
 
 ### Configuration
 

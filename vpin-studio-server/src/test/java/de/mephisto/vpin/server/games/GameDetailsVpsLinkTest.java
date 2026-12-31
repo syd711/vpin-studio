@@ -17,7 +17,7 @@ import java.util.concurrent.CompletableFuture;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The conditional update of the VPS link with the real database, also with the shared entities of a web request.
+ * The conditional update of the VPS link with the real database, also with the shared entities of one entity manager.
  */
 @SpringBootTest
 public class GameDetailsVpsLinkTest extends AbstractVPinServerTest {
@@ -105,8 +105,8 @@ public class GameDetailsVpsLinkTest extends AbstractVPinServerTest {
   }
 
   @Test
-  void webRequest_linksAnUnlinkedGame() {
-    inWebRequest(() -> {
+  void sharedEntityManager_linksAnUnlinkedGame() {
+    withSharedEntityManager(() -> {
       GameDetails read = service.findByPupId(PUP_ID);
       assertLink(service.linkVpsTableIfUnlinked(PUP_ID, "abc123", "v1", "1.1"), "abc123", "v1", "1.1");
       assertLink(read, "abc123", "v1", "1.1");
@@ -114,8 +114,8 @@ public class GameDetailsVpsLinkTest extends AbstractVPinServerTest {
   }
 
   @Test
-  void webRequest_keepsTheChangesOfAnotherThread() {
-    inWebRequest(() -> {
+  void sharedEntityManager_keepsTheChangesOfAnotherThread() {
+    withSharedEntityManager(() -> {
       assertThat(service.findByPupId(PUP_ID).getExtTableId()).isNull();
       CompletableFuture.runAsync(() -> {
         GameDetails details = service.findByPupId(PUP_ID);
@@ -125,7 +125,7 @@ public class GameDetailsVpsLinkTest extends AbstractVPinServerTest {
         details.setNotes("note");
         service.saveAndFlush(details);
       }).join();
-      //the outdated entity of the request
+      //the outdated entity of the entity manager
       assertThat(service.findByPupId(PUP_ID).getExtTableId()).isNull();
 
       GameDetails result = service.linkVpsTableIfUnlinked(PUP_ID, "abc123", "v1", "1.1");
@@ -137,9 +137,9 @@ public class GameDetailsVpsLinkTest extends AbstractVPinServerTest {
   }
 
   /**
-   * Like spring.jpa.open-in-view: one entity manager for the whole request.
+   * One entity manager for all calls, like in a request with spring.jpa.open-in-view, which is off.
    */
-  private void inWebRequest(Runnable request) {
+  private void withSharedEntityManager(Runnable request) {
     EntityManager entityManager = entityManagerFactory.createEntityManager();
     TransactionSynchronizationManager.bindResource(entityManagerFactory, new EntityManagerHolder(entityManager));
     try {

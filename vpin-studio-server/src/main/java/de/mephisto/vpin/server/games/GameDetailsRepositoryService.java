@@ -86,7 +86,7 @@ public class GameDetailsRepositoryService {
 
   /**
    * Links a game that has no VPS link yet, an existing link is kept. This is one conditional update, because an entity
-   * read before may be outdated: all reads of a web request return the same instance. The other columns are not written, also
+   * read before may be outdated. The other columns are not written, also
    * not the update date, which is shown as the one of the table.
    *
    * @param tableVersion only used if the game has no table version

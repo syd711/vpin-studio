@@ -851,6 +851,8 @@ public class ComponentService implements InitializingBean {
       dofLinxService.startDOFLinx();
     }
     if (install.getStatus() == null) {
+      // the component read above is outdated: this one has the changes caused by the new files, e.g. reset versions
+      component = getComponent(type);
       //unzipping was successful, the version is only tracked for the component folder, not for other VPX emulators
       if (isEffectiveTargetFolder(type, targetFolder)) {
         component.setInstalledVersion(githubRelease.getTag());
