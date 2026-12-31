@@ -53,6 +53,8 @@ from the software of the manufacturer. ROMs are not included, you have to provid
 - **PUP Packs on the ScoreView**: The recommended priorities for VPX 10.9 show the FullDMD screen of a PUP pack before the DMD
   image of the backglass and the plain DMD, which used to hide it. Use "Configure priorities…" in the "Display Windows" tab to
   apply them to an existing setup. For a single table, select "PUP pack" in "Backglass Manager → Score Display (Nixie)".
+- **Active Jobs**: The job button in the toolbar is highlighted while a job is running and shows its name, the percentage and a
+  progress line.
 - **Table Filters**: The new filter "Enabled" above the table list shows all tables that are not disabled.
 - **ROM and NVRAM of Uploaded Tables**: "Copy ROM and NVRAM into the table folder" can be deselected in the upload
   dialog, so new and replaced VPX 10.8.1+ tables in their own folder keep using the ROM and NVRAM of the shared VPinMAME

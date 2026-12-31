@@ -453,6 +453,24 @@
     -fx-padding: 4 7 4 7;
 }
 
+/* job button of the main toolbar while jobs are running. JobPoller replaces the first background layer with the progress:
+   the second one leaves the lower 4px free, so it is visible as a line at the bottom */
+.sm-button.menu-button.sm-job-active, .sm-button.menu-button.sm-job-active:hover, .sm-button.menu-button.sm-job-active:showing {
+    -fx-background-color: -c-warn-bg, -c-warn-bg;
+    -fx-background-insets: 0, 0 0 4 0;
+    -fx-background-radius: 4, 4 4 0 0;
+    -fx-border-color: -c-warn;
+}
+
+/* child selectors only: the job list popup is styled as a child of the button */
+.sm-job-active > .label {
+    -fx-font-weight: bold;
+}
+
+.sm-job-active > .label > .progress-indicator {
+    -fx-progress-color: -c-warn;
+}
+
 /* SplitMenuButtons in an .sm-actionbar: global split-menu-button look (top of this file) plus the sm-button font and height */
 .sm-actionbar .split-menu-button, .sm-actionbar .menu-button {
     -fx-font-size: 1em;

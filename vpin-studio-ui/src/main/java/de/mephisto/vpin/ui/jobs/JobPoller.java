@@ -1,6 +1,5 @@
 package de.mephisto.vpin.ui.jobs;
 
-import de.mephisto.vpin.ui.util.ThemeColors;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
 import de.mephisto.vpin.restclient.jobs.JobType;
@@ -17,6 +16,7 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
+import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,7 +32,8 @@ import de.mephisto.vpin.commons.utils.i18n.Messages;
 
 public class JobPoller implements StudioEventListener {
   private final static Logger LOG = LoggerFactory.getLogger(JobPoller.class);
-  private final static String ACTIVE_STYLE = "-fx-border-style: solid;-fx-border-color: " + ThemeColors.HIGHLIGHT_TRANSLUCENT + ";-fx-border-width: 1;";
+  private final static String ACTIVE_STYLE_CLASS = "sm-job-active";
+  private final static int MAX_TITLE_LENGTH = 36;
   public static final int JOB_DELAY = 800;
 
   private static JobPoller instance;
@@ -183,7 +184,6 @@ public class JobPoller implements StudioEventListener {
       jobProgress.setProgress(-1);
       jobProgress.setVisible(true);
       jobProgress.setDisable(false);
-      jobMenu.setStyle(ACTIVE_STYLE);
 
       if (!service.isRunning()) {
         service.restart();
@@ -205,20 +205,7 @@ public class JobPoller implements StudioEventListener {
     jobProgress.setProgress(activeJobList.isEmpty() ? 0 : -1);
     jobProgress.setVisible(!activeJobList.isEmpty());
     jobProgress.setDisable(activeJobList.isEmpty());
-    if (activeJobList.isEmpty()) {
-      jobMenu.setStyle(null);
-    }
-
-
-    if (activeJobList.size() == 1) {
-      jobMenu.setText(Messages.get("toolbar.active_job", activeJobList.size()));
-    }
-    else if (activeJobList.isEmpty()) {
-      jobMenu.setText(Messages.get("toolbar.no_active_jobs"));
-    }
-    else {
-      jobMenu.setText(Messages.get("toolbar.active_jobs", activeJobList.size()));
-    }
+    refreshJobButton(activeJobList);
 
     //remove dismissed jobs
     List<MenuItem> items = new ArrayList<>(jobMenu.getItems());
@@ -266,6 +253,43 @@ public class JobPoller implements StudioEventListener {
     }
 
     jobMenu.getItems().addAll(itemsToAdd);
+  }
+
+  /**
+   * Highlights the toolbar button while jobs are running: name of a single job (otherwise the number of jobs),
+   * percentage and a progress line at the bottom of the button.
+   */
+  private void refreshJobButton(List<JobDescriptor> activeJobs) {
+    jobMenu.getStyleClass().remove(ACTIVE_STYLE_CLASS);
+    if (activeJobs.isEmpty()) {
+      jobMenu.setStyle(null);
+      jobMenu.setText(Messages.get("toolbar.no_active_jobs"));
+      return;
+    }
+
+    jobMenu.getStyleClass().add(ACTIVE_STYLE_CLASS);
+
+    String text;
+    if (activeJobs.size() > 1) {
+      text = Messages.get("toolbar.active_jobs", activeJobs.size());
+    }
+    else if (StringUtils.isBlank(activeJobs.get(0).getTitle())) {
+      text = Messages.get("toolbar.active_job", 1);
+    }
+    else {
+      text = StringUtils.abbreviate(activeJobs.get(0).getTitle(), "…", MAX_TITLE_LENGTH);
+    }
+
+    // the other jobs are usually still queued, so the first one with a progress is the running one
+    int percent = activeJobs.stream().mapToInt(j -> (int) (j.getProgress() * 100)).filter(p -> p > 0).findFirst().orElse(0);
+    if (percent > 0) {
+      jobMenu.setText(text + " · " + percent + "%");
+      jobMenu.setStyle("-fx-background-color: linear-gradient(to right, -c-warn " + percent + "%, -c-warn-bg " + percent + "%), -c-warn-bg;");
+    }
+    else {
+      jobMenu.setText(text);
+      jobMenu.setStyle(null);
+    }
   }
 
   private List<JobDescriptor> getAllJobs() {
