@@ -5,6 +5,7 @@ import de.mephisto.vpin.commons.SystemInfo;
 import de.mephisto.vpin.restclient.highscores.NVRamList;
 import de.mephisto.vpin.server.system.SystemService;
 import net.nvrams.mapping.map.NVRamMapParser;
+import net.nvrams.mapping.spike.Spike2RankedScores;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
 import org.jspecify.annotations.NonNull;
@@ -62,11 +63,12 @@ public class NVRamService {
 
   /**
    * Whether the scores of the nvram file can be reset without changing the settings of the ROM. This requires a resetted
-   * nvram file and a map with checksum protected scores for the ROM.
+   * nvram file and a map with checksum protected scores for most ROMs.
+   * Supported SPIKE-2 ROMs use a validated template-free zero reset.
    */
   public boolean isScoresOnlyResetSupported(@NonNull File nvRamFile) {
     try {
-      createNvRamWithResettedScores(nvRamFile);
+      createNvRamWithResettedScores(nvRamFile, Files.readAllBytes(nvRamFile.toPath()));
       return true;
     }
     catch (IOException e) {
@@ -76,32 +78,45 @@ public class NVRamService {
   }
 
   /**
-   * Replaces the scores of the nvram file with the ones of the resetted nvram file, everything else is kept.
+   * Resets ranked scores, preserving the other contents. For supported SPIKE-2
+   * ROMs the scores become zero; other ROMs keep the existing template behavior.
    */
   public boolean resetScoresOnly(@NonNull File nvRamFile) {
     Path target = nvRamFile.toPath();
-    Path temp = target.resolveSibling(nvRamFile.getName() + ".tmp");
+    Path temp = null;
     try {
-      Files.write(temp, createNvRamWithResettedScores(nvRamFile));
+      byte[] current = Files.readAllBytes(target);
+      byte[] reset = createNvRamWithResettedScores(nvRamFile, current);
+      temp = Files.createTempFile(target.toAbsolutePath().getParent(), ".scores-", ".tmp");
+      Files.write(temp, reset);
+      if (!Arrays.equals(current, Files.readAllBytes(target)) || !Arrays.equals(reset, Files.readAllBytes(temp))) {
+        throw new IOException("NVRAM changed during score reset");
+      }
       Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
       LOG.info("Resetted the scores of nvram file {}", nvRamFile.getAbsolutePath());
       return true;
     }
     catch (IOException e) {
       LOG.error("Failed to reset the scores of nvram file {}: {}", nvRamFile.getAbsolutePath(), e.getMessage(), e);
-      FileUtils.deleteQuietly(temp.toFile());
       return false;
+    }
+    finally {
+      if (temp != null) {
+        FileUtils.deleteQuietly(temp.toFile());
+      }
     }
   }
 
-  private byte[] createNvRamWithResettedScores(@NonNull File nvRamFile) throws IOException {
+  private byte[] createNvRamWithResettedScores(@NonNull File nvRamFile, byte[] current) throws IOException {
     // "<rom> v<NVOffset>.nv" is another file of the same ROM
     String rom = FilenameUtils.getBaseName(nvRamFile.getName()).replaceFirst(" v\\d+$", "").toLowerCase(Locale.ROOT);
+    if (Spike2RankedScores.isSupportedRom(rom)) {
+      return Spike2RankedScores.resetScores(rom, current);
+    }
     File resettedNvRam = new File(systemService.getResettedNVRamsFolder(), rom + ".nv");
     if (!resettedNvRam.exists()) {
       throw new IOException("No resetted nvram file found for ROM " + rom);
     }
-    byte[] current = Files.readAllBytes(nvRamFile.toPath());
     byte[] resetted = Files.readAllBytes(resettedNvRam.toPath());
     synchronized (this) {
       if (mapParser == null) {

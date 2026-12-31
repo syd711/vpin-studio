@@ -4,6 +4,7 @@ import de.mephisto.vpin.restclient.system.ScoringDB;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.highscores.Score;
 import de.mephisto.vpin.server.highscores.parsing.listadapters.DefaultAdapter;
+import net.nvrams.mapping.spike.Spike2RankedScores;
 import org.apache.commons.lang3.Strings;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -38,8 +39,14 @@ public class ScoreListFactory {
     List<Score> scores = getScores(raw, createdAt, game, scoringDB, parseAll);
     List<Score> filteredScores = new ArrayList<>();
     int position = 1;
+    boolean spike2 = game != null && Spike2RankedScores.isSupportedRom(game.getRom());
     for (Score sc : scores) {
-      if (filteredScores.stream().anyMatch(score -> Objects.equals(score.getScore(), sc.getScore()) && Strings.CI.equals(score.getPlayerInitials(), sc.getPlayerInitials()))) {
+      if (spike2 && sc.getScore() == 0) {
+        // The SPIKE-2 reset keeps the names in NVRAM. Zero values are empty ranks,
+        // not player scores. Keep each slot so a subsequent score can be compared.
+        sc.setPlayerInitials("???");
+      }
+      else if (filteredScores.stream().anyMatch(score -> Objects.equals(score.getScore(), sc.getScore()) && Strings.CI.equals(score.getPlayerInitials(), sc.getPlayerInitials()))) {
         continue;
       }
       sc.setPosition(position++);

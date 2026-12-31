@@ -14,6 +14,7 @@ import de.mephisto.vpin.server.players.ActivePlayerService;
 import de.mephisto.vpin.server.players.Player;
 import de.mephisto.vpin.server.players.PlayerService;
 import de.mephisto.vpin.server.system.SystemService;
+import net.nvrams.mapping.spike.Spike2RankedScores;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -72,7 +73,11 @@ public class HighscoreParsingService implements InitializingBean, PlayerLifecycl
   public List<Score> parseScores(@NonNull Instant createdAt, @NonNull String raw, @Nullable Game game, long serverId) {
     List<Score> scores = ScoreListFactory.create(raw, createdAt, game, systemService.getScoringDatabase());
     Map<Long, Long> anonymousPlayers = null;
+    boolean spike2 = game != null && Spike2RankedScores.isSupportedRom(game.getRom());
     for (Score score : scores) {
+      if (spike2 && score.getScore() == 0) {
+        continue;
+      }
       Player player = playerService.getPlayerForInitials(serverId, score.getPlayerInitials());
       score.setPlayer(player);
 

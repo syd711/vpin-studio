@@ -129,6 +129,54 @@ public class NVRamServiceTest {
     assertArrayEquals(new String[]{"mm_109c.nv"}, nvRamFile.getParentFile().list());
   }
 
+  @Test
+  void spike2ResetRequiresNoTemplate(@TempDir Path tempDir) throws IOException {
+    Path source = Path.of("src/test/resources/nvrams/spike2-synthetic-aiq.nv");
+    Path target = Files.copy(source, tempDir.resolve("aiq_112h.nv"));
+    byte[] expected = Files.readAllBytes(Path.of("src/test/resources/nvrams/spike2-synthetic-aiq.zero.nv"));
+    assertTrue(nvRamService.isScoresOnlyResetSupported(target.toFile()));
+    assertArrayEquals(Files.readAllBytes(source), Files.readAllBytes(target));
+    assertTrue(nvRamService.resetScoresOnly(target.toFile()));
+    assertArrayEquals(expected, Files.readAllBytes(target));
+    assertArrayEquals(new String[]{"aiq_112h.nv"}, tempDir.toFile().list());
+    verifyNoInteractions(systemService);
+  }
+
+  @Test
+  void spike2ResetSupportsUppercaseRomAndNvOffset(@TempDir Path tempDir) throws IOException {
+    Path source = Path.of("src/test/resources/nvrams/spike2-synthetic-aiq.nv");
+    Path target = Files.copy(source, tempDir.resolve("AIQ_112h v2.nv"));
+    byte[] expected = Files.readAllBytes(Path.of("src/test/resources/nvrams/spike2-synthetic-aiq.zero.nv"));
+    assertTrue(nvRamService.isScoresOnlyResetSupported(target.toFile()));
+    assertTrue(nvRamService.resetScoresOnly(target.toFile()));
+    assertArrayEquals(expected, Files.readAllBytes(target));
+    verifyNoInteractions(systemService);
+  }
+
+  @Test
+  void spike2ResetRejectsCorruptFileWithoutTemplateFallback(@TempDir Path tempDir) throws IOException {
+    Path target = Files.write(tempDir.resolve("aiq_112h.nv"), new byte[]{1, 2, 3});
+    assertFalse(nvRamService.isScoresOnlyResetSupported(target.toFile()));
+    assertFalse(nvRamService.resetScoresOnly(target.toFile()));
+    assertArrayEquals(new byte[]{1, 2, 3}, Files.readAllBytes(target));
+    assertArrayEquals(new String[]{"aiq_112h.nv"}, tempDir.toFile().list());
+    verifyNoInteractions(systemService);
+  }
+
+  @Test
+  void spike2ResetHandlesValidatedLayoutVariants(@TempDir Path tempDir) throws IOException {
+    String[][] variants = {{"beatles", "beatles_129h"}, {"iron", "iron_118h"}, {"guardians", "gotg_115"}};
+    for (String[] variant : variants) {
+      Path source = Path.of("src/test/resources/nvrams/spike2-synthetic-" + variant[0] + ".nv");
+      Path target = Files.copy(source, tempDir.resolve(variant[1] + ".nv"));
+      byte[] expected = Files.readAllBytes(Path.of("src/test/resources/nvrams/spike2-synthetic-" + variant[0] + ".zero.nv"));
+      assertTrue(nvRamService.isScoresOnlyResetSupported(target.toFile()));
+      assertTrue(nvRamService.resetScoresOnly(target.toFile()));
+      assertArrayEquals(expected, Files.readAllBytes(target));
+    }
+    verifyNoInteractions(systemService);
+  }
+
   private File prepareNvRam(Path tempDir, String name) throws IOException {
     Path resettedFolder = Files.createDirectories(tempDir.resolve("nvrams"));
     Files.copy(RESETTED_NVRAM, resettedFolder.resolve("afm_113b.nv"));
