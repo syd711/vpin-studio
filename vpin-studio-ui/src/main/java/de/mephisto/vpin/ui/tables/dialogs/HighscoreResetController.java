@@ -53,6 +53,9 @@ public class HighscoreResetController implements Initializable, DialogController
   private RadioButton replaceNVRamRadio;
 
   @FXML
+  private Label replaceNVRamHint;
+
+  @FXML
   private VBox scoresOnlyCard;
 
   @FXML
@@ -83,7 +86,7 @@ public class HighscoreResetController implements Initializable, DialogController
 
   @FXML
   private void onSaveClick(ActionEvent e) {
-    HighscoreResetProgressModel highscoreResetProgressModel = new HighscoreResetProgressModel(this.games, scoreSpinner.getValue(), scoresOnlyRadio.isSelected());
+    HighscoreResetProgressModel highscoreResetProgressModel = new HighscoreResetProgressModel(this.games, scoreSpinner.getValue(), isScoresOnlySelected());
     Platform.runLater(() -> {
       Stage stage = (Stage) ((Button) e.getSource()).getScene().getWindow();
       stage.close();
@@ -94,21 +97,33 @@ public class HighscoreResetController implements Initializable, DialogController
 
   public void setGames(List<GameRepresentation> games) {
     this.games = games;
+    resetModeBox.setVisible(false);
+    singleNVRamLabel.setVisible(false);
+    singleNVRamNoResetLabel.setVisible(false);
+    replaceNVRamRadio.setSelected(true);
     if (games.size() == 1) {
       GameRepresentation game = games.getFirst();
 
       boolean nvRamScore = HighscoreType.NVRam.equals(game.getHighscoreType());
       this.multiNVRamLabel.setVisible(false);
       scoreValueBox.setVisible(!nvRamScore);
-      singleNVRamLabel.setVisible(nvRamScore);
 
       if (nvRamScore) {
         boolean resettedRomAvailable = this.nvRamList.getEntries().stream().anyMatch(rom -> rom.equalsIgnoreCase(game.getRom()));
-        // the options are only supported if there is a resetted nvram, their cards replace the info label then
-        boolean scoresOnlySupported = resettedRomAvailable && client.getGameService().isScoresOnlyResetSupported(game.getId());
+        // Some ROMs support a score-only reset without a reset template.
+        boolean scoresOnlySupported = isScoresOnlyResetSupported(game);
         this.resetModeBox.setVisible(scoresOnlySupported);
         this.singleNVRamLabel.setVisible(resettedRomAvailable && !scoresOnlySupported);
-        this.singleNVRamNoResetLabel.setVisible(!resettedRomAvailable);
+        this.singleNVRamNoResetLabel.setVisible(!resettedRomAvailable && !scoresOnlySupported);
+        if (scoresOnlySupported) {
+          replaceNVRamHint.setText(Messages.get(resettedRomAvailable
+              ? "tables.highscore_reset.the_nvram_file_will_be_replaced_with_a"
+              : "tables.highscore_reset.no_resetted_nvram_file_found_for_this_table"));
+          if (!resettedRomAvailable) {
+            // Replacing without a template deletes the file. Prefer the non-destructive option.
+            scoresOnlyRadio.setSelected(true);
+          }
+        }
       }
       title.setText(Messages.get("tables.highscore_reset.reset_the_highscores_of", game.getGameDisplayName()));
     }
@@ -119,9 +134,22 @@ public class HighscoreResetController implements Initializable, DialogController
     }
   }
 
+  boolean isScoresOnlySelected() {
+    return resetModeBox.isVisible() && scoresOnlyRadio.isSelected();
+  }
+
+  // Keep the service calls separate so the dialog can be tested without a live server.
+  NVRamList getResettedNVRams() {
+    return client.getNvRamsService().getResettedNVRams();
+  }
+
+  boolean isScoresOnlyResetSupported(GameRepresentation game) {
+    return client.getGameService().isScoresOnlyResetSupported(game.getId());
+  }
+
   @Override
   public void initialize(URL location, ResourceBundle resources) {
-    this.nvRamList = client.getNvRamsService().getResettedNVRams();
+    this.nvRamList = getResettedNVRams();
 
     SpinnerValueFactory.IntegerSpinnerValueFactory factory = new SpinnerValueFactory.IntegerSpinnerValueFactory(0, UIDefaults.MAX_RESET_SCORE_VALUE, 0);
     scoreSpinner.setValueFactory(factory);

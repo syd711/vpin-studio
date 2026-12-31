@@ -40,7 +40,7 @@
                                     <Label minHeight="-Infinity" styleClass="sm-title" text="%tables.highscore_reset.replace_nvram" wrapText="true" />
                                  </children>
                               </HBox>
-                              <Label minHeight="-Infinity" styleClass="sm-hint, sm-option-card-body" text="%tables.highscore_reset.the_nvram_file_will_be_replaced_with_a" wrapText="true" />
+                              <Label fx:id="replaceNVRamHint" minHeight="-Infinity" styleClass="sm-hint, sm-option-card-body" text="%tables.highscore_reset.the_nvram_file_will_be_replaced_with_a" wrapText="true" />
                            </children>
                         </VBox>
                         <VBox fx:id="scoresOnlyCard" maxWidth="1.7976931348623157E308" prefWidth="300.0" spacing="8.0" styleClass="sm-option-card" HBox.hgrow="ALWAYS">

@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.PosixFileAttributeView;
 import java.util.Arrays;
 import java.util.Locale;
 
@@ -91,6 +92,10 @@ public class NVRamService {
       Files.write(temp, reset);
       if (!Arrays.equals(current, Files.readAllBytes(target)) || !Arrays.equals(reset, Files.readAllBytes(temp))) {
         throw new IOException("NVRAM changed during score reset");
+      }
+      // A POSIX temporary file is normally owner-only. Keep the access mode of the original NVRAM.
+      if (Files.getFileAttributeView(target, PosixFileAttributeView.class) != null) {
+        Files.setPosixFilePermissions(temp, Files.getPosixFilePermissions(target));
       }
       Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
       LOG.info("Resetted the scores of nvram file {}", nvRamFile.getAbsolutePath());

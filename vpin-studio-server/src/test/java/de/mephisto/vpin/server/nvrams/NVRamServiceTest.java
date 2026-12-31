@@ -14,6 +14,10 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -23,6 +27,7 @@ public class NVRamServiceTest {
 
   private static final Path PLAYED_NVRAM = Path.of("../testsystem/vPinball/VisualPinball/VPinMAME/nvram/afm_113b.nv");
   private static final Path RESETTED_NVRAM = Path.of("src/test/resources/nvrams/afm_113b.nv");
+  private static final Set<PosixFilePermission> TEST_PERMISSIONS = PosixFilePermissions.fromString("rw-rw-r--");
 
   @Mock
   private SystemService systemService;
@@ -97,6 +102,7 @@ public class NVRamServiceTest {
     byte[] resetted = Files.readAllBytes(RESETTED_NVRAM);
     byte[] current = Files.readAllBytes(PLAYED_NVRAM);
     File nvRamFile = prepareNvRam(tempDir, "afm_113b.nv");
+    setTestPermissions(nvRamFile.toPath());
 
     assertTrue(nvRamService.isScoresOnlyResetSupported(nvRamFile));
     assertArrayEquals(current, Files.readAllBytes(nvRamFile.toPath()));
@@ -106,6 +112,7 @@ public class NVRamServiceTest {
     byte[] expected = current.clone();
     System.arraycopy(resetted, 7435, expected, 7435, 49);
     assertArrayEquals(expected, Files.readAllBytes(nvRamFile.toPath()));
+    assertTestPermissions(nvRamFile.toPath());
     assertArrayEquals(new String[]{"afm_113b.nv"}, nvRamFile.getParentFile().list());
   }
 
@@ -133,11 +140,13 @@ public class NVRamServiceTest {
   void spike2ResetRequiresNoTemplate(@TempDir Path tempDir) throws IOException {
     Path source = Path.of("src/test/resources/nvrams/spike2-synthetic-aiq.nv");
     Path target = Files.copy(source, tempDir.resolve("aiq_112h.nv"));
+    setTestPermissions(target);
     byte[] expected = Files.readAllBytes(Path.of("src/test/resources/nvrams/spike2-synthetic-aiq.zero.nv"));
     assertTrue(nvRamService.isScoresOnlyResetSupported(target.toFile()));
     assertArrayEquals(Files.readAllBytes(source), Files.readAllBytes(target));
     assertTrue(nvRamService.resetScoresOnly(target.toFile()));
     assertArrayEquals(expected, Files.readAllBytes(target));
+    assertTestPermissions(target);
     assertArrayEquals(new String[]{"aiq_112h.nv"}, tempDir.toFile().list());
     verifyNoInteractions(systemService);
   }
@@ -175,6 +184,18 @@ public class NVRamServiceTest {
       assertArrayEquals(expected, Files.readAllBytes(target));
     }
     verifyNoInteractions(systemService);
+  }
+
+  private static void setTestPermissions(Path path) throws IOException {
+    if (Files.getFileAttributeView(path, PosixFileAttributeView.class) != null) {
+      Files.setPosixFilePermissions(path, TEST_PERMISSIONS);
+    }
+  }
+
+  private static void assertTestPermissions(Path path) throws IOException {
+    if (Files.getFileAttributeView(path, PosixFileAttributeView.class) != null) {
+      assertEquals(TEST_PERMISSIONS, Files.getPosixFilePermissions(path));
+    }
   }
 
   private File prepareNvRam(Path tempDir, String name) throws IOException {
