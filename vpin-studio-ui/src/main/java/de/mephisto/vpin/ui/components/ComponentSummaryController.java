@@ -4,6 +4,7 @@ import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.components.ComponentRepresentation;
 import de.mephisto.vpin.restclient.components.GithubReleaseRepresentation;
+import de.mephisto.vpin.restclient.vpx.VpxPluginUpdate;
 import de.mephisto.vpin.restclient.vpx.VpxVersions;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.events.EventManager;
@@ -18,6 +19,7 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -98,6 +100,10 @@ public class ComponentSummaryController implements Initializable {
    */
   private String overrideFolder;
   private String overrideVersion;
+
+  /** the selected VPX emulator, only its plugin updates are shown, null for the ones of all emulators */
+  @Nullable
+  private Integer pluginEmulatorId;
 
   public VBox getVersionSection() {
     return versionSection;
@@ -204,6 +210,13 @@ public class ComponentSummaryController implements Initializable {
     refreshComponent(component);
   }
 
+  /**
+   * Applied with the next refresh, e.g. by {@link #setTargetOverride(String, String)}.
+   */
+  protected void setPluginEmulator(@Nullable Integer emulatorId) {
+    this.pluginEmulatorId = emulatorId;
+  }
+
   protected void setComponent(AbstractComponentTab componentTab, ComponentRepresentation component) {
     refreshComponent(component);
   }
@@ -283,6 +296,13 @@ public class ComponentSummaryController implements Initializable {
       folderBtn.setVisible(false);
       folderResetBtn.setVisible(false);
     }
+
+    // the versions of the other emulators are shown when they are selected
+    List<VpxPluginUpdate> pluginUpdates = component.getPluginUpdates().stream()
+        .filter(u -> pluginEmulatorId == null || u.getEmulatorIds().contains(pluginEmulatorId)).toList();
+    if (!pluginUpdates.isEmpty()) {
+      ComponentShortSummaryController.applyUpdateStatus(statusLabel, ComponentShortSummaryController.toPluginUpdatesText(pluginUpdates));
+    }
   }
 
   /**
@@ -296,9 +316,9 @@ public class ComponentSummaryController implements Initializable {
     ignoreBtn.setVisible(false);
 
     GithubReleaseRepresentation latest = ComponentShortSummaryController.getLatestVpxRelease(component, overrideVersion);
-    if (latest != null) {
-      latestVersionLabel.setText(latest.getTag());
-    }
+    // not the one of the component folder, it may be an older version, e.g. 10.8 for an installation of 10.9
+    latestVersionLabel.setText(latest != null ? latest.getTag() : "?");
+    statusLabel.setTooltip(null);
     if (latest == null || VpxVersions.compare(overrideVersion, latest.getTag()) == null) {
       statusLabel.setText(Messages.get("components.overview.status_unknown"));
       statusLabel.getStyleClass().add("sm-pill-unknown");

@@ -145,7 +145,9 @@ public class TabOverviewController implements Initializable, PreferenceChangeLis
       componentGrid.add(visible.get(i).getRoot(), i % COLUMNS, i / COLUMNS);
     }
 
-    long updates = visible.stream().filter(c -> c.getStatus() == ComponentShortSummaryController.Status.UPDATE_AVAILABLE).count();
+    // same number as the badge of the navigation, VPX includes its plugins
+    int updates = visible.stream().map(ComponentShortSummaryController::getComponent).filter(Objects::nonNull)
+        .mapToInt(ComponentRepresentation::getUpdateCount).sum();
     // components that are not installed or not needed are ignored
     long upToDate = visible.stream().filter(c -> c.getStatus() == ComponentShortSummaryController.Status.UP_TO_DATE).count();
     long unknown = visible.stream().filter(c -> c.getStatus() == ComponentShortSummaryController.Status.UNKNOWN).count();

@@ -2,6 +2,7 @@ package de.mephisto.vpin.server.vpx;
 
 import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.restclient.vpx.BackglassPluginStatus;
+import de.mephisto.vpin.restclient.vpx.VpxPluginUpdate;
 import de.mephisto.vpin.restclient.vpx.VpxPlugins;
 import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.components.facades.VpmuComponent;
@@ -33,8 +34,10 @@ import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -136,6 +139,37 @@ public class BackglassPluginInstaller {
   @NonNull
   public List<BackglassPluginStatus> getStatus(@NonNull GameEmulator emulator) {
     return Stream.of(ExternalPlugin.values()).filter(p -> p != ExternalPlugin.VPMU || Features.VPMU_ENABLED).map(p -> getStatus(emulator, p.id)).toList();
+  }
+
+  /**
+   * The releases are only loaded for installed plugins.
+   *
+   * @return the available updates of all VPX emulators, one per plugin folder
+   */
+  @NonNull
+  public List<VpxPluginUpdate> getUpdates() {
+    Map<String, VpxPluginUpdate> updates = new LinkedHashMap<>();
+    for (GameEmulator emulator : emulatorService.getVpxGameEmulators()) {
+      for (ExternalPlugin plugin : ExternalPlugin.values()) {
+        if ((plugin == ExternalPlugin.VPMU && !Features.VPMU_ENABLED) || findPluginFolder(emulator, plugin) == null) {
+          continue;
+        }
+        BackglassPluginStatus status = getStatus(emulator, plugin.id);
+        if (status.isUpdateAvailable()) {
+          VpxPluginUpdate update = updates.computeIfAbsent(status.getFolder(), folder -> new VpxPluginUpdate());
+          update.setPluginId(plugin.id);
+          update.getEmulatorIds().add(emulator.getId());
+        }
+      }
+    }
+    return new ArrayList<>(updates.values());
+  }
+
+  /**
+   * The latest releases are loaded again with the next status.
+   */
+  public synchronized void clearReleaseCache() {
+    cachedReleases.clear();
   }
 
   /**

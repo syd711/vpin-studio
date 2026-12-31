@@ -487,6 +487,40 @@ public class ComponentServiceTest {
   }
 
   @Test
+  void emulatorUpdates_containTheOutdatedEmulatorsOfOtherFolders(@TempDir File folder) throws Exception {
+    GithubRelease rc = new GithubRelease();
+    rc.setTag("v10.9.0-7500-001ea6b4f");
+    rc.setPreRelease(true);
+    GithubRelease stable = new GithubRelease();
+    stable.setTag("v10.8.0-2051-28dd6c3");
+    Component component = componentWithType(ComponentType.vpinball);
+    when(componentRepository.findByType(ComponentType.vpinball)).thenReturn(Optional.of(component));
+    when(vpxComponent.loadReleases()).thenReturn(List.of(rc, stable));
+    File vpx108 = new File(folder, "vpx108");
+    when(vpxComponent.getTargetFolder()).thenReturn(vpx108);
+    GameEmulator emulator108 = vpxEmulator(vpx108, "10.8.0.1000");
+    GameEmulator emulator109 = vpxEmulator(new File(folder, "vpx109"), "10.9.0.7482");
+    when(emulatorService.getVpxGameEmulators()).thenReturn(List.of(emulator108, emulator109));
+
+    // loads the releases, the emulator in the component folder is tracked by the component
+    var updates = service.getEmulatorUpdates();
+    assertEquals(1, updates.size());
+    assertEquals("10.9.0.7482", updates.getFirst().getInstalledVersion());
+    assertEquals(rc.getTag(), updates.getFirst().getLatestVersion());
+
+    when(emulator109.getEmulatorVersion()).thenReturn("10.9.0.7500");
+    assertTrue(service.getEmulatorUpdates().isEmpty());
+    verify(vpxComponent, times(1)).loadReleases();
+  }
+
+  private static GameEmulator vpxEmulator(File folder, String version) {
+    GameEmulator emulator = mock(GameEmulator.class);
+    lenient().when(emulator.getInstallationFolder()).thenReturn(folder);
+    lenient().when(emulator.getEmulatorVersion()).thenReturn(version);
+    return emulator;
+  }
+
+  @Test
   void latestVPinMameRelease_isThePreReleaseForNewerInstallationsOnly() throws Exception {
     GithubRelease rc = new GithubRelease();
     rc.setTag("v3.7.0-1262-22e78fd");

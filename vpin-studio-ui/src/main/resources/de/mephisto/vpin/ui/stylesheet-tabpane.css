@@ -76,6 +76,11 @@
     -fx-icon-color: -c-white;
 }
 
+/* warnings keep their color in every state of the tab */
+.tab-pane > .tab-header-area > .headers-region > .tab .tab-label .ikonli-font-icon.c-icon-warn {
+    -fx-icon-color: -c-warn;
+}
+
 .tab-pane > .tab-header-area > .headers-region > .tab .focus-indicator,
 .tab-pane:focused > .tab-header-area > .headers-region > .tab:selected .focus-indicator {
     -fx-border-color: transparent;

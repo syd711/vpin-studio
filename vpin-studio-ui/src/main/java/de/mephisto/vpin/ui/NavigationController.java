@@ -683,9 +683,7 @@ public class NavigationController implements Initializable, StudioEventListener,
     JFXFuture.supplyAsync(() -> client.getComponentService().getComponents()).thenAcceptLater(components -> {
       int count = 0;
       for (ComponentRepresentation component : components) {
-        if (component.isUpdateAvailable()) {
-          count++;
-        }
+        count += component.getUpdateCount();
       }
       updateCount = count;
       refreshUpdateIndicator();

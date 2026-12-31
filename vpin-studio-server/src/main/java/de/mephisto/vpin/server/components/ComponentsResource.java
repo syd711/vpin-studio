@@ -5,8 +5,10 @@ import de.mephisto.vpin.connectors.github.GithubRelease;
 import de.mephisto.vpin.connectors.github.ReleaseArtifactActionLog;
 import de.mephisto.vpin.restclient.components.*;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
+import de.mephisto.vpin.restclient.vpx.VpxEmulatorUpdate;
 import de.mephisto.vpin.server.components.facades.ComponentFacade;
 import de.mephisto.vpin.server.games.GameEmulator;
+import de.mephisto.vpin.server.vpx.BackglassPluginInstaller;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +34,9 @@ public class ComponentsResource {
 
   @Autowired
   private VpxPluginReplacementService vpxPluginReplacementService;
+
+  @Autowired
+  private BackglassPluginInstaller backglassPluginInstaller;
 
   @GetMapping
   public List<ComponentRepresentation> getComponents() {
@@ -90,6 +95,9 @@ public class ComponentsResource {
   @PostMapping("/check/{refresh}")
   public ComponentActionLogRepresentation check(@RequestBody ComponentInstallation installation,
                                                 @PathVariable("refresh") boolean refresh) {
+    if (refresh && installation.getComponent() == ComponentType.vpinball) {
+      backglassPluginInstaller.clearReleaseCache();
+    }
     ReleaseArtifactActionLog log = componentService.check(installation.getComponent(), installation.getReleaseTag(),
         installation.getArtifactName(), installation.getTargetFolder(), refresh);
     return toActionLog(log);
@@ -153,6 +161,18 @@ public class ComponentsResource {
   private ComponentRepresentation toComponentRepresentation(Component component) {
     ComponentType componentType = component.getType();
 
+    // first, it may load the releases
+    List<VpxEmulatorUpdate> emulatorUpdates = List.of();
+    if (componentType == ComponentType.vpinball) {
+      try {
+        emulatorUpdates = componentService.getEmulatorUpdates();
+        component = componentService.getComponent(componentType);
+      }
+      catch (Exception e) {
+        LOG.error("Failed to check the VPX emulators for updates: {}", e.getMessage(), e);
+      }
+    }
+
     ComponentFacade componentFacade = componentService.getComponentFacade(componentType);
     List<GithubRelease> releases = componentService.getReleases(componentType);
 
@@ -165,6 +185,7 @@ public class ComponentsResource {
 
     ComponentRepresentation representation = new ComponentRepresentation();
     representation.setReleases(artifacts);
+    representation.setEmulatorUpdates(emulatorUpdates);
     representation.setUrl(componentFacade.getReleasesUrl());
     representation.setType(componentType);
     representation.setInstalledVersion(component.getInstalledVersion());
@@ -194,6 +215,15 @@ public class ComponentsResource {
     }
     catch (Exception e) {
       LOG.error("Error returning component data for {}: {}", component, e.getMessage(), e);
+    }
+
+    if (componentType == ComponentType.vpinball) {
+      try {
+        representation.setPluginUpdates(backglassPluginInstaller.getUpdates());
+      }
+      catch (Exception e) {
+        LOG.error("Failed to check the VPX plugins for updates: {}", e.getMessage(), e);
+      }
     }
     return representation;
   }

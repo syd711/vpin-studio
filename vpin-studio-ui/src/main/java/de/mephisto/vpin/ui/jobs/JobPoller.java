@@ -15,6 +15,7 @@ import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
@@ -34,6 +35,7 @@ public class JobPoller implements StudioEventListener {
   private final static Logger LOG = LoggerFactory.getLogger(JobPoller.class);
   private final static String ACTIVE_STYLE_CLASS = "sm-job-active";
   private final static int MAX_TITLE_LENGTH = 36;
+  private final static int MIN_WIDTH_EM = 11;
   public static final int JOB_DELAY = 800;
 
   private static JobPoller instance;
@@ -264,10 +266,15 @@ public class JobPoller implements StudioEventListener {
     if (activeJobs.isEmpty()) {
       jobMenu.setStyle(null);
       jobMenu.setText(Messages.get("toolbar.no_active_jobs"));
+      jobMenu.setMinWidth(Region.USE_PREF_SIZE);
+      jobMenu.getTooltip().setText(Messages.get("toolbar.job_overview"));
       return;
     }
 
     jobMenu.getStyleClass().add(ACTIVE_STYLE_CLASS);
+    // the name of the job is cut off if the toolbar is too small, the percentage in front of it stays visible
+    jobMenu.setMinWidth(MIN_WIDTH_EM * jobMenu.getFont().getSize());
+    jobMenu.getTooltip().setText(activeJobs.stream().map(JobDescriptor::getTitle).filter(StringUtils::isNotBlank).limit(10).collect(Collectors.joining("\n")));
 
     String text;
     if (activeJobs.size() > 1) {
@@ -283,7 +290,7 @@ public class JobPoller implements StudioEventListener {
     // the other jobs are usually still queued, so the first one with a progress is the running one
     int percent = activeJobs.stream().mapToInt(j -> (int) (j.getProgress() * 100)).filter(p -> p > 0).findFirst().orElse(0);
     if (percent > 0) {
-      jobMenu.setText(text + " · " + percent + "%");
+      jobMenu.setText(percent + "% · " + text);
       jobMenu.setStyle("-fx-background-color: linear-gradient(to right, -c-warn " + percent + "%, -c-warn-bg " + percent + "%), -c-warn-bg;");
     }
     else {

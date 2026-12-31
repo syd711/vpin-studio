@@ -254,11 +254,12 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
     ProgressResultModel resultModel = ProgressDialog.createProgressDialog(model);
     if (!resultModel.getResults().isEmpty()) {
       showLog((ComponentActionLogRepresentation) resultModel.getResults().getFirst(), LogType.COMPARISON, null);
-      EventManager.getInstance().notify3rdPartyVersionUpdate(type);
     }
     else if (!resultModel.isCancelled()) {
       showError(LogType.COMPARISON, Messages.get("components.component_update_panel.check_failed_see_log_for_details"));
     }
+    // always, the releases are already loaded if only the comparison failed
+    EventManager.getInstance().notify3rdPartyVersionUpdate(type);
   }
 
   /**

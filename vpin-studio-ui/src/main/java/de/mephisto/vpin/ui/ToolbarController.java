@@ -2,7 +2,6 @@ package de.mephisto.vpin.ui;
 
 import de.mephisto.vpin.ui.support.BugReportDialog;
 import de.mephisto.vpin.ui.util.ThemeColors;
-import de.mephisto.vpin.commons.fx.Debouncer;
 import de.mephisto.vpin.commons.utils.*;
 import de.mephisto.vpin.commons.utils.localsettings.LocalUISettings;
 import de.mephisto.vpin.restclient.PreferenceNames;
@@ -28,17 +27,17 @@ import de.mephisto.vpin.ui.util.Dialogs;
 import de.mephisto.vpin.ui.util.FrontendUtil;
 import de.mephisto.vpin.ui.util.ProgressDialog;
 import javafx.application.Platform;
-import javafx.beans.value.ChangeListener;
-import javafx.beans.value.ObservableValue;
 import javafx.event.ActionEvent;
 import javafx.event.Event;
 import javafx.event.EventHandler;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
+import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 import org.apache.commons.lang3.StringUtils;
@@ -56,9 +55,6 @@ import de.mephisto.vpin.commons.utils.i18n.Messages;
 
 public class ToolbarController implements Initializable, StudioEventListener, PreferenceChangeListener {
   private final static Logger LOG = LoggerFactory.getLogger(ToolbarController.class);
-  private final Debouncer debouncer = new Debouncer();
-
-  public static final int DEBOUNCE_MS = 200;
 
   private boolean monitorOpen = false;
 
@@ -100,9 +96,6 @@ public class ToolbarController implements Initializable, StudioEventListener, Pr
 
   @FXML
   private ToggleButton maintenanceBtn;
-
-  @FXML
-  private Label breadcrumb;
 
   @FXML
   private ToggleButton vrModeButton;
@@ -413,6 +406,12 @@ public class ToolbarController implements Initializable, StudioEventListener, Pr
     vrModeButton.setVisible(false);
     vrProfileBtn.managedProperty().bind(vrProfileBtn.visibleProperty());
     WidgetFactory.bindIconSizesToFontSize(toolbarHBox);
+    // only the breadcrumb and the job button (its minimum is set by the JobPoller) shrink if there is not enough space
+    for (Node node : toolbarHBox.getChildren()) {
+      if (node != jobBtn) {
+        ((Region) node).setMinWidth(Region.USE_PREF_SIZE);
+      }
+    }
 
     // system mute/volume is controlled server-side via a Windows-only audio API
     muteSystemEntry.setVisible(Studio.isServerWindows());
@@ -469,18 +468,6 @@ public class ToolbarController implements Initializable, StudioEventListener, Pr
       DropInManager.getInstance().init(dropInsBtn);
       if (monitorBtn.isVisible() && LocalUISettings.getBoolean(CabMonitorController.OPEN_STATE)) {
         toggleMonitor();
-      }
-    });
-
-    Studio.stage.widthProperty().addListener(new ChangeListener<Number>() {
-      @Override
-      public void changed(ObservableValue<? extends Number> observable, Number oldValue, Number newValue) {
-        debouncer.debounce("breadcrumb", () -> {
-          Platform.runLater(() -> {
-            double maxWidth = newValue.intValue() - 900;
-            breadcrumb.setMaxWidth(maxWidth);
-          });
-        }, DEBOUNCE_MS);
       }
     });
 

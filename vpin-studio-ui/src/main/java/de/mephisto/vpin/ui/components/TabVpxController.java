@@ -445,6 +445,19 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
   }
 
   @Override
+  public void thirdPartyVersionUpdated(@NonNull ComponentType type) {
+    super.thirdPartyVersionUpdated(type);
+    if (ComponentShortSummaryController.isPluginUpdateEvent(type)) {
+      // only the status, the settings check is refreshed by the change of the plugin itself
+      JFXFuture.supplyAsync(() -> client.getComponentService().getComponent(getComponentType()))
+          .thenAcceptLater(updated -> {
+            component = updated;
+            componentSummaryController.refreshComponent(updated);
+          });
+    }
+  }
+
+  @Override
   public void emulatorCreated(int emulatorId) {
     Platform.runLater(() -> {
       // the refresh after a side by side installation adds its emulator already
@@ -563,6 +576,7 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
             }
           });
     }
+    componentSummaryController.setPluginEmulator(target != null && target.emulator() != null ? target.emulator().getId() : null);
     boolean isComponentFolder = target == null || isSameFolder(target.folder(), component.getTargetFolder());
     componentUpdateController.setTargetFolder(isComponentFolder ? null : target.folder(), keepLog);
     if (isComponentFolder) {

@@ -378,7 +378,11 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   description below, right `sm-status` text and the "Enabled" check box; below a hairline label / value rows with one label
   column (130px): folder (read-only `sm-mono` field + buttons, `sm-small` source), numbered search order, settings in two
   columns of `sm-setting-row`. Tiles are sorted by name; a FlowPane of `FilterPills` above them (All + one per plugin without
-  count, `-c-ok` / `-c-disabled` dot) shows a single tile and opens its details.
+  count, `-c-ok` / `-c-disabled` dot) shows a single tile and opens its details. A plugin with an update adds
+  `sm-plugin-tile-update` (`-c-warn` border, `-c-warn-banner` fill), an `sm-pill-warn` "Update available" above `sm-small`
+  "installed → latest" (the plugin name is never shortened, the version / id is), a `-c-warn` dot on its filter pill, an "Update available" filter pill with count behind "All" and
+  the warning icon on the Plugins tab (`c-icon-warn`, the only icon color tabs keep). VPX is shown as "Update available" too,
+  with the plugins and outdated emulators in the tooltip of the pill; `ComponentRepresentation#getUpdateCount` includes them (navigation badge, overview).
 - **Panel footer** (`sm-footer`): pinned below a `sm-transparent-scroll` ScrollPane, holds the buttons
   (`sm-button` + one `sm-accent-button`, equal width via `HBox.hgrow`) and an info-icon hint row.
 - **Selectable list** (Screens / Emulators lists): rows built in code with `sm-list-row`, selection via

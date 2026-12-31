@@ -1,5 +1,7 @@
 package de.mephisto.vpin.restclient.components;
 
+import de.mephisto.vpin.restclient.vpx.VpxEmulatorUpdate;
+import de.mephisto.vpin.restclient.vpx.VpxPluginUpdate;
 import de.mephisto.vpin.restclient.vpx.VpxVersions;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
@@ -45,6 +47,36 @@ public class ComponentRepresentation {
 
   /** all VPX installations are 10.9 or newer and use their own plugin instead of the component */
   private boolean replacedByVpxPlugin;
+
+  /** the available updates of the VPX plugins that are not part of VPX, only set for VPX */
+  private List<VpxPluginUpdate> pluginUpdates = new ArrayList<>();
+
+  public List<VpxPluginUpdate> getPluginUpdates() {
+    return pluginUpdates;
+  }
+
+  public void setPluginUpdates(List<VpxPluginUpdate> pluginUpdates) {
+    this.pluginUpdates = pluginUpdates;
+  }
+
+  /** the available updates of the VPX emulators in other folders than the one of the component, only set for VPX */
+  private List<VpxEmulatorUpdate> emulatorUpdates = new ArrayList<>();
+
+  public List<VpxEmulatorUpdate> getEmulatorUpdates() {
+    return emulatorUpdates;
+  }
+
+  public void setEmulatorUpdates(List<VpxEmulatorUpdate> emulatorUpdates) {
+    this.emulatorUpdates = emulatorUpdates;
+  }
+
+  /**
+   * @return the number of available updates: the one of the component itself, the ones of the other emulators and plugins
+   */
+  @JsonIgnore
+  public int getUpdateCount() {
+    return (isUpdateAvailable() ? 1 : 0) + emulatorUpdates.size() + pluginUpdates.size();
+  }
 
   public boolean isReplacedByVpxPlugin() {
     return replacedByVpxPlugin;

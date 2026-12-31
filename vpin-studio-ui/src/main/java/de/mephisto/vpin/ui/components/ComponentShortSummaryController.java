@@ -7,6 +7,7 @@ import de.mephisto.vpin.restclient.components.ComponentRepresentation;
 import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.restclient.components.GithubReleaseRepresentation;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
+import de.mephisto.vpin.restclient.vpx.VpxPluginUpdate;
 import de.mephisto.vpin.restclient.vpx.VpxVersions;
 import de.mephisto.vpin.restclient.preferences.PreferenceChangeListener;
 import de.mephisto.vpin.ui.NavigationController;
@@ -29,10 +30,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.net.URL;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.ResourceBundle;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import static de.mephisto.vpin.commons.utils.WidgetFactory.createHelpIcon;
 import static de.mephisto.vpin.ui.Studio.client;
@@ -156,6 +159,11 @@ public class ComponentShortSummaryController implements Initializable, StudioEve
 
     status = Status.of(component);
     applyStatus(status, statusLabel, latestVersionLabel);
+    String additionalUpdates = toAdditionalUpdatesText(component);
+    if (additionalUpdates != null) {
+      status = Status.UPDATE_AVAILABLE;
+      applyUpdateStatus(statusLabel, additionalUpdates);
+    }
 
     clearEmulatorRows();
     if (component.getInstalledVariant() != null) {
@@ -214,6 +222,43 @@ public class ComponentShortSummaryController implements Initializable, StudioEve
         statusLabel.getStyleClass().add("sm-pill-unknown");
       }
     }
+  }
+
+  /**
+   * Shows the update status because of other VPX emulators or plugins, the latest version keeps the status of the
+   * component itself.
+   */
+  static void applyUpdateStatus(@NonNull Label statusLabel, @NonNull String tooltip) {
+    statusLabel.getStyleClass().removeAll(STATUS_STYLES);
+    statusLabel.getStyleClass().add("sm-pill-warn");
+    statusLabel.setText(Messages.get("components.overview.status_update_available"));
+    statusLabel.setTooltip(new Tooltip(tooltip));
+  }
+
+  /**
+   * @return the updates of the VPX emulators in other folders and of the plugins, null if there are none
+   */
+  @Nullable
+  static String toAdditionalUpdatesText(@NonNull ComponentRepresentation component) {
+    List<String> lines = new ArrayList<>();
+    component.getEmulatorUpdates().forEach(u -> lines.add(u.getEmulatorName() + ": " + u.getInstalledVersion() + " → " + u.getLatestVersion()));
+    if (!component.getPluginUpdates().isEmpty()) {
+      lines.add(toPluginUpdatesText(component.getPluginUpdates()));
+    }
+    return lines.isEmpty() ? null : String.join("\n", lines);
+  }
+
+  static String toPluginUpdatesText(@NonNull List<VpxPluginUpdate> updates) {
+    return Messages.get("components.overview.plugin_updates", updates.stream()
+        .map(u -> VpxPluginsSection.getBackglassPluginName(u.getPluginId())).distinct().collect(Collectors.joining(", ")));
+  }
+
+  /**
+   * @return true if the event may change the available plugin updates: changed plugins are reported as B2S server, the
+   * VPMU plugin is updated from the VPMU component
+   */
+  static boolean isPluginUpdateEvent(@NonNull ComponentType type) {
+    return type == ComponentType.b2sbackglass || type == ComponentType.vpmu;
   }
 
   private void clearEmulatorRows() {
@@ -311,8 +356,12 @@ public class ComponentShortSummaryController implements Initializable, StudioEve
 
   @Override
   public void thirdPartyVersionUpdated(@NonNull ComponentType type) {
-    if (component != null && component.getType().equals(type)) {
-      JFXFuture.supplyAsync(() -> client.getComponentService().getComponent(type))
+    if (component == null) {
+      return;
+    }
+    ComponentType cardType = component.getType();
+    if (cardType.equals(type) || (cardType == ComponentType.vpinball && isPluginUpdateEvent(type))) {
+      JFXFuture.supplyAsync(() -> client.getComponentService().getComponent(cardType))
           .thenAcceptLater(this::refresh);
     }
   }

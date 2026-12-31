@@ -546,6 +546,7 @@ public class VpxSettingsCheckController {
       }
       views.put(View.PLUGINS, result.pluginsError() != null
           || (result.plugins() != null && result.plugins().hasBackglassPluginConflict())
+          || (result.plugins() != null && backglassPlugins.stream().anyMatch(VpxPluginsSection::hasUpdate))
           || check.getFolders().stream().anyMatch(f -> !otherFolders.contains(f) && hasWarning(f)));
     }
     if (!otherFolders.isEmpty()) {

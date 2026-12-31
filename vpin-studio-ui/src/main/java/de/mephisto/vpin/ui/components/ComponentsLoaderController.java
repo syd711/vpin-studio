@@ -192,6 +192,10 @@ public class ComponentsLoaderController implements Initializable {
       else if (component.isUpdateAvailable()) {
         setState("mdi2a-arrow-up-bold-circle-outline", ThemeColors.WARN, "sm-text", Messages.get("components.loader.update", latest), "sm-version-warn");
       }
+      else if (ComponentShortSummaryController.toAdditionalUpdatesText(component) != null) {
+        setState("mdi2a-arrow-up-bold-circle-outline", ThemeColors.WARN, "sm-text",
+            ComponentShortSummaryController.toAdditionalUpdatesText(component), "sm-version-warn");
+      }
       else {
         setState("mdi2c-check-circle-outline", ThemeColors.OK, "sm-text", Messages.get("components.loader.latest", latest), "sm-hint");
       }

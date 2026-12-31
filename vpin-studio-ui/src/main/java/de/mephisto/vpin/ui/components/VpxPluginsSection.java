@@ -51,6 +51,7 @@ import java.util.Map;
  */
 public class VpxPluginsSection {
   private static final String KEY = "components.vpx.plugins.";
+  private static final String UPDATE_AVAILABLE = "components.overview.status_update_available";
 
   /** same label column in every tile */
   private static final int LABEL_WIDTH = 130;
@@ -92,6 +93,9 @@ public class VpxPluginsSection {
   /** the plugin id of the selected filter pill, null for all plugins, kept over a refresh */
   @Nullable
   private String selectedPluginId;
+
+  /** true if the filter pill of the plugins with an update is selected, kept over a refresh */
+  private boolean updatesSelected;
 
   private List<BackglassPluginStatus> backglassPlugins = List.of();
 
@@ -138,32 +142,51 @@ public class VpxPluginsSection {
   }
 
   /**
-   * "All" and one pill per plugin with a dot for its state, a plugin pill shows only the tile of the plugin.
+   * "All", the plugins with an update (only if there are any) and one pill per plugin with a dot for its state, a plugin
+   * pill shows only the tile of the plugin.
    */
   private Node filterPills(List<Plugin> plugins, Map<String, VBox> tiles, VpxPlugins vpxPlugins) {
     // e.g. another emulator without this plugin
     if (selectedPluginId != null && !tiles.containsKey(selectedPluginId)) {
       selectedPluginId = null;
     }
+    long updates = plugins.stream().filter(this::isUpdateAvailable).count();
+    if (updates == 0) {
+      updatesSelected = false;
+    }
 
     ToggleGroup group = new ToggleGroup();
     FlowPane pills = new FlowPane(8, 8);
     ToggleButton all = FilterPills.create(group, Messages.get("backglass.directb2s_admin.status_all"), null, plugins.size());
-    all.setSelected(selectedPluginId == null);
+    all.setSelected(selectedPluginId == null && !updatesSelected);
     all.setOnAction(e -> {
       selectedPluginId = null;
+      updatesSelected = false;
       applyFilter(tiles);
     });
     pills.getChildren().add(all);
+    if (updates > 0) {
+      ToggleButton updatesPill = FilterPills.create(group, Messages.get(UPDATE_AVAILABLE), ThemeColors.WARN, updates);
+      updatesPill.setSelected(updatesSelected);
+      updatesPill.setOnAction(e -> {
+        selectedPluginId = null;
+        updatesSelected = true;
+        applyFilter(tiles);
+      });
+      pills.getChildren().add(updatesPill);
+    }
 
     for (Plugin plugin : plugins) {
       boolean enabled = plugin.isInstalled() && plugin.isEnabled();
-      ToggleButton pill = FilterPills.create(group, plugin.getName(), enabled ? ThemeColors.OK : ThemeColors.DISABLED);
+      boolean update = isUpdateAvailable(plugin);
+      ToggleButton pill = FilterPills.create(group, plugin.getName(), update ? ThemeColors.WARN : enabled ? ThemeColors.OK : ThemeColors.DISABLED);
       Plugin renamed = vpxPlugins.findRenamedPlugin(plugin);
-      pill.setTooltip(new Tooltip(renamed != null ? Messages.get(KEY + "renamed", renamed.getName()) : Messages.get(getStatusKey(plugin))));
+      String status = renamed != null ? Messages.get(KEY + "renamed", renamed.getName()) : Messages.get(getStatusKey(plugin));
+      pill.setTooltip(new Tooltip(update ? status + " · " + Messages.get(UPDATE_AVAILABLE) : status));
       pill.setSelected(plugin.getId().equals(selectedPluginId));
       pill.setOnAction(e -> {
         selectedPluginId = plugin.getId();
+        updatesSelected = false;
         applyFilter(tiles);
         openDetails(plugin.getId(), tiles.get(plugin.getId()));
       });
@@ -175,7 +198,7 @@ public class VpxPluginsSection {
 
   private void applyFilter(Map<String, VBox> tiles) {
     tiles.forEach((id, tile) -> {
-      boolean visible = selectedPluginId == null || selectedPluginId.equals(id);
+      boolean visible = updatesSelected ? isUpdateAvailable(id) : selectedPluginId == null || selectedPluginId.equals(id);
       tile.setVisible(visible);
       tile.setManaged(visible);
     });
@@ -187,6 +210,19 @@ public class VpxPluginsSection {
       tile.getChildren().get(1).setVisible(true);
       expanded.put(pluginId, true);
     }
+  }
+
+  private boolean isUpdateAvailable(Plugin plugin) {
+    return isUpdateAvailable(plugin.getId());
+  }
+
+  private boolean isUpdateAvailable(String pluginId) {
+    return backglassPlugins.stream().anyMatch(s -> s.getPluginId().equalsIgnoreCase(pluginId) && hasUpdate(s));
+  }
+
+  /** true if the update can be installed, see {@link #backglassPluginButtons} */
+  static boolean hasUpdate(BackglassPluginStatus status) {
+    return status.isSupported() && status.isInstalled() && status.isUpdateAvailable() && status.getLatestVersion() != null;
   }
 
   @Nullable
@@ -238,6 +274,9 @@ public class VpxPluginsSection {
     VBox tile = new VBox();
     tile.setId(plugin.getId());
     tile.getStyleClass().add("sm-plugin-tile");
+    if (isUpdateAvailable(plugin)) {
+      tile.getStyleClass().add("sm-plugin-tile-update");
+    }
     tile.getChildren().add(header(plugin, renamed, folderUsed ? folder : null, changed, details, check.getIni().isCreated()));
     if (!details.getChildren().isEmpty()) {
       tile.getChildren().add(details);
@@ -255,8 +294,11 @@ public class VpxPluginsSection {
 
     Label name = new Label(plugin.getName());
     name.getStyleClass().add("sm-title");
+    // only the section is cut off if there is not enough space, e.g. because of the buttons of an update
+    name.setMinWidth(Region.USE_PREF_SIZE);
     String section = "[Plugin." + plugin.getId() + "]";
     Label id = VpxSettingsCheckController.small(StringUtils.isBlank(plugin.getVersion()) ? section : plugin.getVersion() + " · " + section);
+    id.setMinWidth(0);
     HBox nameRow = new HBox(8, name, id);
     if (VpxPlugins.PINVOL_LINK.equalsIgnoreCase(plugin.getId())) {
       Label experimental = VpxSettingsCheckController.pill(Messages.get("common.experimental"), "sm-pill-warn");
@@ -265,7 +307,6 @@ public class VpxPluginsSection {
     }
     nameRow.setAlignment(Pos.BASELINE_LEFT);
     VBox title = new VBox(2, nameRow);
-    title.setMinWidth(0);
     if (!StringUtils.isBlank(plugin.getDescription())) {
       title.getChildren().add(VpxSettingsCheckController.hint(plugin.getDescription()));
     }
@@ -512,13 +553,25 @@ public class VpxPluginsSection {
     List<Node> nodes = new ArrayList<>();
     if (status.isSupported()) {
       String latest = status.getLatestVersion();
+      boolean update = hasUpdate(status);
       Label version = VpxSettingsCheckController.small(latest == null ? Messages.get(KEY + (VpxPlugins.VPMU.equalsIgnoreCase(status.getPluginId()) ? "vpmu.component_missing" : "backglass_plugin.latest_unknown"))
-          : status.isInstalled() && !status.isUpdateAvailable() ? Messages.get(KEY + "backglass_plugin.up_to_date") : Messages.get(KEY + "backglass_plugin.latest", latest));
+          : status.isInstalled() && !status.isUpdateAvailable() ? Messages.get(KEY + "backglass_plugin.up_to_date")
+          : update && !StringUtils.isBlank(status.getInstalledVersion()) ? status.getInstalledVersion() + " → " + latest
+          : Messages.get(KEY + "backglass_plugin.latest", latest));
       version.setMinWidth(Region.USE_PREF_SIZE);
       if (latest == null && status.getLatestVersionError() != null) {
         version.setTooltip(new Tooltip(status.getLatestVersionError()));
       }
-      nodes.add(version);
+      if (update) {
+        // below each other, the name of the plugin needs the space
+        VBox updateInfo = new VBox(2, VpxSettingsCheckController.pill(Messages.get(UPDATE_AVAILABLE), "sm-pill-warn"), version);
+        updateInfo.setAlignment(Pos.CENTER_RIGHT);
+        updateInfo.setMinWidth(Region.USE_PREF_SIZE);
+        nodes.add(updateInfo);
+      }
+      else {
+        nodes.add(version);
+      }
       if (latest != null && (!status.isInstalled() || status.isUpdateAvailable())) {
         Button install = smallButton(Messages.get(status.isInstalled() ? "common.update" : KEY + "backglass_plugin.install"), "sm-button");
         install.setTooltip(new Tooltip(status.getFolder()));

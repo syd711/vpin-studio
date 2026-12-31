@@ -38,35 +38,41 @@ from the software of the manufacturer. ROMs are not included, you have to provid
 
 ### Other Changes
 
-- **VPX 10.9 on Linux**: The server detects the version of VPX on Linux, so the settings check, plugins, display windows and
-  validations for VPX 10.9 are available there too.
-- **Components on Linux**: The System Manager of Linux servers only shows Visual Pinball and VPMU. The other components, e.g.
-  VPinMAME and the Backglass Server, only exist for Windows and are replaced by the plugins of VPX 10.9.
-- **rom2altsound**: The tool that creates ALT sounds from ROMs is no longer part of VPin Studio, it is installed and updated in
-  the new "rom2altsound" tab of the System Manager. The button in the ALT Sound section of the tables is only shown if it is
-  installed. Existing installations are kept.
+- **Active Jobs**: The job button in the toolbar is highlighted while a job is running and shows its name, the percentage and a
+  progress line.
 - **Component Updates**: "Check for Updates" in the System Manager no longer opens a progress dialog. The state of each
   component is shown in the view, so the rest of the Studio can be used during the check.
+- **Components on Linux**: The System Manager of Linux servers only shows Visual Pinball and VPMU. The other components, e.g.
+  VPinMAME and the Backglass Server, only exist for Windows and are replaced by the plugins of VPX 10.9.
+- **DOF Updates**: The releases are read from the original [DirectOutput](https://github.com/DirectOutput/DirectOutput)
+  repository now, which has newer versions (3.3) than the `mjrgh` fork used before.
+- **Media without a Media Folder**: For VPX 10.8.1+ emulators in PinUP Popper that have no media folder, the media of
+  tables in their own folder is read from and written to the `medias` folder next to the table. This is for cabinets that
+  use another frontend, e.g. the built-in one of VPX 10.9.
 - **PinMAME Section**: The "Table ROM Settings" of the sidebar show the ROM file of tables that use PinMAME and if it
   is missing. The ROM file, the ROM alias and the NVOffset can be deleted there, and the header has a button to open the
   ROM folder.
 - **PUP Packs on the ScoreView**: The recommended priorities for VPX 10.9 show the FullDMD screen of a PUP pack before the DMD
   image of the backglass and the plain DMD, which used to hide it. Use "Configure priorities…" in the "Display Windows" tab to
   apply them to an existing setup. For a single table, select "PUP pack" in "Backglass Manager → Score Display (Nixie)".
-- **Active Jobs**: The job button in the toolbar is highlighted while a job is running and shows its name, the percentage and a
-  progress line.
-- **Table Filters**: The new filter "Enabled" above the table list shows all tables that are not disabled.
-- **ROM and NVRAM of Uploaded Tables**: "Copy ROM and NVRAM into the table folder" can be deselected in the upload
-  dialog, so new and replaced VPX 10.8.1+ tables in their own folder keep using the ROM and NVRAM of the shared VPinMAME
-  folder. The default is set in the server settings and also used for imported tables.
-- **DOF Updates**: The releases are read from the original [DirectOutput](https://github.com/DirectOutput/DirectOutput)
-  repository now, which has newer versions (3.3) than the `mjrgh` fork used before.
-- **Media without a Media Folder**: For VPX 10.8.1+ emulators in PinUP Popper that have no media folder, the media of
-  tables in their own folder is read from and written to the `medias` folder next to the table. This is for cabinets that
-  use another frontend, e.g. the built-in one of VPX 10.9.
 - **Renamed and Removed VPX Plugins**: The plugins of "System Manager → Visual Pinball" show "Renamed to Nixie" for the old "ScoreView"
   entry in the `VPinballX.ini` instead of "Not installed", and "Removed from VPX" for "PinUpEvents".
   The internal "vpx" entry is no longer listed.
+- **ROM and NVRAM of Uploaded Tables**: "Copy ROM and NVRAM into the table folder" can be deselected in the upload
+  dialog, so new and replaced VPX 10.8.1+ tables in their own folder keep using the ROM and NVRAM of the shared VPinMAME
+  folder. The default is set in the server settings and also used for imported tables.
+- **rom2altsound**: The tool that creates ALT sounds from ROMs is no longer part of VPin Studio, it is installed and updated in
+  the new "rom2altsound" tab of the System Manager. The button in the ALT Sound section of the tables is only shown if it is
+  installed. Existing installations are kept.
+- **Several VPX Installations**: The number of updates and the status of Visual Pinball in the System Manager include all VPX
+  emulators, e.g. a 10.9 installation next to 10.8, and are refreshed when new versions are found.
+  VPX 10.9 no longer shows an older 10.8 release as latest version until the versions are fetched again.
+- **Table Filters**: The new filter "Enabled" above the table list shows all tables that are not disabled.
+- **VPX 10.9 on Linux**: The server detects the version of VPX on Linux, so the settings check, plugins, display windows and
+  validations for VPX 10.9 are available there too.
+- **VPX Plugin Updates**: Plugins with an update are highlighted in "System Manager → Visual Pinball → Plugins", with the
+  installed and the latest version. A filter shows only these plugins, and the tab has a warning icon.
+  They also count for the number of updates in the navigation, and Visual Pinball is shown with "Update available".
 
 ### Fixes
 

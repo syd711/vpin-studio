@@ -10,6 +10,7 @@ import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.restclient.components.NewVpxFolder;
 import de.mephisto.vpin.server.components.facades.*;
 import de.mephisto.vpin.restclient.vpx.VpxBuild;
+import de.mephisto.vpin.restclient.vpx.VpxEmulatorUpdate;
 import de.mephisto.vpin.restclient.vpx.VpxVersions;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.emulators.EmulatorVersion;
@@ -92,6 +93,10 @@ public class ComponentService implements InitializingBean {
   private ComponentArchiveCache archiveCache;
 
   private final Map<ComponentType, List<GithubRelease>> releaseCache = new ConcurrentHashMap<>();
+
+  /** the releases are not loaded again at once if GitHub is not reachable */
+  private static final long EMULATOR_UPDATES_RETRY_MS = 2 * 60 * 1000;
+  private volatile long emulatorUpdatesFailed;
 
   private final ComponentProgressTracker progressTracker = new ComponentProgressTracker();
 
@@ -457,6 +462,50 @@ public class ComponentService implements InitializingBean {
     }
     File exe = EmulatorVersion.findVpxExe(folder);
     return exe != null ? EmulatorVersion.getBuild(exe) : null;
+  }
+
+  /**
+   * The component only tracks the version of its folder, but there may be more VPX installations, e.g. 10.8 and 10.9 side
+   * by side. Loads the releases if that has not been done since the start of the server.
+   *
+   * @return the available updates of the VPX emulators in other folders, one per folder
+   */
+  @NonNull
+  public List<VpxEmulatorUpdate> getEmulatorUpdates() {
+    // always: without them the latest version is the stored one, which may be older than an installation changed since then
+    Component component = getComponent(ComponentType.vpinball);
+    List<GithubRelease> releases = releaseCache.getOrDefault(ComponentType.vpinball, List.of());
+    if (releases.isEmpty() && System.currentTimeMillis() - emulatorUpdatesFailed > EMULATOR_UPDATES_RETRY_MS) {
+      releases = getCached(component);
+      if (releases.isEmpty()) {
+        emulatorUpdatesFailed = System.currentTimeMillis();
+      }
+    }
+
+    File componentFolder = getEffectiveTargetFolder(ComponentType.vpinball);
+    Map<Path, GameEmulator> emulators = new LinkedHashMap<>();
+    for (GameEmulator emulator : emulatorService.getVpxGameEmulators()) {
+      if (emulator.getInstallationFolder() != null && emulator.getEmulatorVersion() != null) {
+        emulators.putIfAbsent(emulator.getInstallationFolder().getAbsoluteFile().toPath().normalize(), emulator);
+      }
+    }
+    if (componentFolder != null) {
+      emulators.remove(componentFolder.getAbsoluteFile().toPath().normalize());
+    }
+
+    List<VpxEmulatorUpdate> updates = new ArrayList<>();
+    for (GameEmulator emulator : emulators.values()) {
+      GithubRelease latest = getLatestRelease(component, emulator.getEmulatorVersion(), releases);
+      Integer c = latest != null ? VpxVersions.compare(emulator.getEmulatorVersion(), latest.getTag()) : null;
+      if (c != null && c < 0) {
+        VpxEmulatorUpdate update = new VpxEmulatorUpdate();
+        update.setEmulatorName(emulator.getName());
+        update.setInstalledVersion(emulator.getEmulatorVersion());
+        update.setLatestVersion(latest.getTag());
+        updates.add(update);
+      }
+    }
+    return updates;
   }
 
   @Nullable

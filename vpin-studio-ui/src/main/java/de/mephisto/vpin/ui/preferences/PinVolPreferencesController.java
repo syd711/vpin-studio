@@ -13,7 +13,9 @@ import de.mephisto.vpin.restclient.representations.PreferenceEntryRepresentation
 import de.mephisto.vpin.restclient.system.FolderRepresentation;
 import de.mephisto.vpin.restclient.util.SystemCommandExecutor;
 import de.mephisto.vpin.ui.PreferencesController;
+import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.ui.Studio;
+import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.tables.panels.PinVolSettingsController;
 import de.mephisto.vpin.ui.util.FolderChooserDialog;
 import javafx.beans.property.BooleanProperty;
@@ -308,6 +310,8 @@ public class PinVolPreferencesController implements Initializable {
         installationFolderText.setText(status.getFolder());
         showExtended(status);
         refresh(true);
+        // the PinVolLink plugin is updated too
+        EventManager.getInstance().notify3rdPartyVersionUpdate(ComponentType.vpinball);
         if (!status.getPluginErrors().isEmpty()) {
           WidgetFactory.showAlert(Studio.stage, Messages.get("pref.pinvol.extended.plugin_failed"), String.join("\n", status.getPluginErrors()),
               Messages.get("pref.pinvol.extended.plugin_failed_hint"));

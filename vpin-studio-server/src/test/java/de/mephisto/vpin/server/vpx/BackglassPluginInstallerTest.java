@@ -244,6 +244,20 @@ public class BackglassPluginInstallerTest {
   }
 
   @Test
+  void listsTheUpdatesOfInstalledPlugins() throws Exception {
+    when(emulator.getId()).thenReturn(7);
+    assertThat(installer.getUpdates()).isEmpty();
+    installer.install(emulator, "B2SPro");
+    assertThat(installer.getUpdates()).isEmpty();
+
+    release("1.10.0", "b2spro/");
+    assertThat(installer.getUpdates()).singleElement().satisfies(update -> {
+      assertThat(update.getPluginId()).isEqualTo("B2SPro");
+      assertThat(update.getEmulatorIds()).containsExactly(7);
+    });
+  }
+
+  @Test
   void theLegacyPluginOfAnOlderVpxBuildCanBeReplaced() throws Exception {
     legacyReleases("0.5.0");
     write("vpx/plugins/b2slegacy/plugin.cfg", "[configuration]\nid = \"B2SLegacy\"\nversion = \"1.0\"\nlink = \"\"\n");

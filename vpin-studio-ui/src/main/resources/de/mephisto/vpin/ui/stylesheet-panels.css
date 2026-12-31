@@ -454,6 +454,12 @@
     -fx-border-radius: 6;
 }
 
+/* a newer version of the plugin can be installed */
+.sm-plugin-tile-update {
+    -fx-background-color: -c-warn-banner;
+    -fx-border-color: -c-warn;
+}
+
 .sm-plugin-header {
     -fx-padding: 12 14 12 12;
 }
