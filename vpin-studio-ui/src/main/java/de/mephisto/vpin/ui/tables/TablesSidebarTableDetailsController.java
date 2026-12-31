@@ -494,6 +494,12 @@ public class TablesSidebarTableDetailsController implements Initializable {
     return FilenameUtils.getBaseName(path.replace('\\', '/'));
   }
 
+  /** the paths are usually cut off */
+  private static void showPathTooltip(@NonNull Label label) {
+    label.textProperty().addListener((obs, old, path) ->
+        label.setTooltip(StringUtils.isEmpty(path) || "-".equals(path) ? null : new Tooltip(path)));
+  }
+
   private static Tooltip createHint(String key) {
     Tooltip tooltip = new Tooltip(Messages.get(key));
     tooltip.setWrapText(true);
@@ -976,6 +982,7 @@ public class TablesSidebarTableDetailsController implements Initializable {
         iniPill, povFileTitleLabel, povFileLabel, povFileButtons, povUnusedPill, nixFileTitleLabel, nixFileLabel, nixFileButtons, nixSharedPill)) {
       node.managedProperty().bind(node.visibleProperty());
     }
+    List.of(iniFileLabel, resFileLabel, povFileLabel, vrIniFileLabel, nixFileLabel).forEach(TablesSidebarTableDetailsController::showPathTooltip);
     iniPill.setVisible(false);
     resUnusedPill.setVisible(false);
     resUnusedPill.setTooltip(createHint("validation.vpx109.res_file"));
