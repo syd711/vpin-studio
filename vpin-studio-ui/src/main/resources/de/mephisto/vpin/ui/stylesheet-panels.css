@@ -50,6 +50,19 @@
     -fx-border-width: 0 0 1 0;
 }
 
+/* sm-hint key + value / control rows inside a tile, separated by a line */
+.sm-form-row {
+    -fx-border-color: transparent transparent -c-table-divider transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+/* second section of a tile, separated from the first one by a line */
+.sm-section-divider {
+    -fx-border-color: -c-table-divider transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+    -fx-padding: 11 0 0 0;
+}
+
 .sm-list-row {
     -fx-background-radius: 4;
     -fx-cursor: hand;
@@ -221,6 +234,11 @@
 
 .sm-option-card-selected .sm-option-card-icon {
     -fx-icon-color: -c-warn;
+}
+
+/* card with only a title and a one line description (table upload), the options are shown elsewhere */
+.sm-option-card-compact {
+    -fx-padding: 12 14 12 14;
 }
 
 /* content below the card header, aligned with the title next to the radio button */

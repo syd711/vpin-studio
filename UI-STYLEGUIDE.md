@@ -498,8 +498,8 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   (`VpsEntry`) = orange Consolas `vps-entry-version` + authors (green `vps-entry-installed` link when installed) +
   `vps-link-pill` (source dot, abbreviation, arrow) and an `sm-small` "Updated …" line.
 - VPS table version combos (`tables/vps/VpsTableVersionCell`): popup rows like a download entry (version + authors,
-  `sm-small` date + `sm-pill-ok` features, comment); the button cell is `new VpsTableVersionCell(true)`, one line that
-  fits the 30px combo. Never put a multi-line graphic into a combo's button cell.
+  `sm-small` date + `sm-pill-ok` features, comment), wrapped to the width of the combo passed to the constructor; only the selected row is
+  `-c-primary`, the hovered one `-c-button-hover`. The button cell is `new VpsTableVersionCell()`, one line that fits the 30px combo. Never put a multi-line graphic into a combo's button cell.
 - Table data manager (`tables/dialogs/dialog-table-data*.fxml`, `tables/panels/propper-renaming.fxml`): every tab is
   an `sm-transparent-scroll` page (padding `12 12 14 12`) of `sm-tile` cards (gap 14). A card = header row (`sm-title`,
   optional `sm-hint` lines below it, the card's action right-aligned: `sm-button`, destructive ones `sm-danger-button`)
@@ -618,27 +618,33 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   `info-container` / `c-text-danger` classes (use `sm-text`, `sm-text-bold`, `sm-inset`, `sm-danger-button`).
 
 ### Upload dialogs (`tables/dialogs/dialog-table-upload.fxml`)
-- Numbered `sm-caption` sections ("1 · FILE", "2 · WHAT SHOULD HAPPEN?"). The file section is one `sm-tile, sm-tile-bordered`:
-  `sm-small` field labels above emulator combo / file field (`sm-mono`) / `sm-button` "Choose file…"; a one-row
-  `sm-inset, vps-facts` grid with what was found (table file, VPS match in `sm-version-ok` with a check icon, README with
-  an `sm-button-small` that only shows when the archive has one); the bundled assets are a second `vps-entry` row of that
-  grid (hidden when there are none): `sm-caption`, `sm-pill-unknown` pills in a FlowPane and the `sm-button-small` asset
-  filter. A FlowPane reports its height for `prefWrapLength`, so the controller sets it to the pane's width (otherwise
-  the row gets the height of several pill rows). Then the `sm-accent-checkbox` options side by side, each with an
-  `sm-small, sm-checkbox-hint` description below; the subfolder name field has an `sm-button, sm-button-icon`
-  suggestions `MenuButton` (lightbulb). Last row = `sm-inset` with folder icon, `sm-caption` "TARGET" and the
-  `sm-small, sm-mono` full target path (leading ellipsis, full path as tooltip), resolved like the server does.
-- The table upload dialog must not get taller than 720px: its content sits in an `sm-transparent-scroll` whose viewport
-  follows the laid out content, capped by `MAX_DIALOG_HEIGHT` (a ScrollPane measures its content without a width, so
-  wrapped labels would be cut off). Options inside an option card are plain check boxes with the description as tooltip.
+- Table upload, 1180×720 and resizable, from top to bottom (gap 12): file tile, "WHAT SHOULD HAPPEN?" cards, two equal
+  `sm-tile, sm-tile-bordered` panels, footer. Nothing appears or disappears with the selected file, so the dialog never jumps.
+  - File tile: `sm-small` labels above emulator combo / `sm-mono` file field / "Choose file…". That button is the
+    `sm-accent-button` as long as no file is selected; the disabled upload button is a `default-button` until then.
+  - Cards: `sm-option-card, sm-option-card-compact` with only title and `sm-small` description; the selected table is named once
+    in the caption row above them.
+  - Left panel "FOUND IN THE UPLOAD": `sm-form-row` rows (42px, 96px `sm-hint` key + value, line below). Values that do not
+    apply show "–", "Not an archive" or "None in archive", their controls are disabled. Bundled assets are `sm-pill-unknown`
+    pills in a FlowPane (file name as tooltip). A FlowPane reports its height for `prefWrapLength`, so the controller sets it
+    to the pane's width.
+  - Right panel: options of the selected card (a StackPane, only one box is visible), then "ALSO SET UP" in an
+    `sm-section-divider`. An option that does not apply is disabled, not checked, and its `sm-small, sm-checkbox-hint`
+    tells why. Showing it unchecked must not change the saved choice (`TableUploadController#setOption`).
+  - The content has `minHeight` = pref height in an `sm-transparent-scroll` with `fitToHeight`: the panels fill the dialog
+    and the content only scrolls if the dialog is too small.
+- The backglass and patch upload dialogs keep the numbered sections ("1 · FILE", "2 · WHAT SHOULD HAPPEN?") with an
+  `sm-inset, vps-facts` grid for what was found.
 - **Option cards** (`sm-option-card`): the choices of one radio group as equal-width cards (HBox, gap 14). Header row =
   `sm-accent-radio` + 18px `c-icon-muted, sm-option-card-icon` + `sm-title`; the content below gets `sm-option-card-body`
   (aligned with the title). Selected card = `sm-option-card-selected` (warn banner fill, orange border and icon), a click
-  anywhere on the card selects it. Options that only apply to one choice live inside its card below an `sm-divider`;
+  anywhere on the card selects it. Options that only apply to one choice live inside its card below an `sm-divider`
+  (table upload: in the panel below the cards);
   cards that don't apply are disabled as a whole. This is the only style for radio choice panels (table upload, .dif
   patch, backglass upload, asset source folder, recorder); the old blue `selection-panel` is gone.
-- Footer = `sm-footer` with an `sm-hint` one-line summary of what will happen, `default-button` Cancel and a
-  `submit-button` whose text names the chosen action ("Upload & replace").
+- Footer = `sm-footer` with an `sm-hint` one-line summary of what will happen (table upload: `sm-text` with the
+  `sm-small, sm-mono` target path below, leading ellipsis and tooltip), `default-button` Cancel and a
+  `submit-button` whose text names the chosen action ("Upload & Replace").
 
 ### Asset selection dialog (`tables/dialogs/dialog-media-upload.fxml`)
 - Media pack upload: `sm-tile, sm-tile-bordered` with an `sm-inset, vps-facts` grid (table, table file, emulator) and the

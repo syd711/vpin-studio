@@ -793,8 +793,8 @@ public class TableDataController extends BasePrevNextController implements AutoC
       hintCustom5.setVisible(false);
       hintWebId.setVisible(false);
 
-      tableVersionsCombo.setCellFactory(c -> new VpsTableVersionCell());
-      tableVersionsCombo.setButtonCell(new VpsTableVersionCell(true));
+      tableVersionsCombo.setCellFactory(c -> new VpsTableVersionCell(tableVersionsCombo));
+      tableVersionsCombo.setButtonCell(new VpsTableVersionCell());
       tableVersionsCombo.setVisibleRowCount(5);
 
       // when a value changes, mark the dialog dirty

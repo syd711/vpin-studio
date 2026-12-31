@@ -645,8 +645,9 @@ public class TablesSidebarVpsController implements Initializable, AutoCompleteTe
     openTableVersionBtn.setDisable(true);
     copyTableVersionBtn.setDisable(true);
 
-    tableVersionsCombo.setCellFactory(c -> new VpsTableVersionCell());
-    tableVersionsCombo.setButtonCell(new VpsTableVersionCell(true));
+    tableVersionsCombo.setCellFactory(c -> new VpsTableVersionCell(tableVersionsCombo));
+    tableVersionsCombo.setButtonCell(new VpsTableVersionCell());
+    tableVersionsCombo.setVisibleRowCount(5);
 
     filterCheckbox.selectedProperty().addListener((observable, oldValue, newValue) -> {
       this.tableVersionsCombo.valueProperty().removeListener(this);

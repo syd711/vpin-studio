@@ -4,13 +4,18 @@ package de.mephisto.vpin.ui.tables.vps;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.connectors.vps.model.VpsTableVersion;
 import de.mephisto.vpin.ui.vps.VpsUtil;
+import javafx.beans.binding.Bindings;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.OverrunStyle;
 import javafx.scene.control.Tooltip;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import org.apache.commons.lang3.StringUtils;
 
@@ -23,24 +28,39 @@ import java.util.List;
 /**
  * Cell of the VPS table version combo boxes (table data manager, tables sidebar).
  * The popup rows show version, authors, update date, features and comment like a VPS download entry,
- * the button cell is a single line (version + authors + date) that fits into the 30px combo box.
+ * wrapped to the width of the combo box, the button cell is a single line (version + authors + date) that fits into the 30px combo box.
  */
 public class VpsTableVersionCell extends ListCell<VpsTableVersion> {
 
-  private final boolean compact;
+  /**
+   * the popup is wider than a narrow combo box, e.g. the one of the tables sidebar
+   */
+  private static final double MIN_POPUP_WIDTH = 360;
+  /**
+   * added by the combo box to the width of the widest row, for the border and the vertical scroll bar of the popup list
+   */
+  private static final double POPUP_DECORATION_WIDTH = 30;
 
   /**
-   * Popup cell (full entry)
+   * null for the button cell
+   */
+  private final ComboBox<?> popupOwner;
+
+  /**
+   * Button cell (single line)
    */
   public VpsTableVersionCell() {
-    this(false);
+    this.popupOwner = null;
   }
 
   /**
-   * @param compact true for the button cell of the combo box
+   * Popup cell (full entry)
+   *
+   * @param popupOwner the combo box, its width is the one of the popup rows
    */
-  public VpsTableVersionCell(boolean compact) {
-    this.compact = compact;
+  public VpsTableVersionCell(ComboBox<?> popupOwner) {
+    this.popupOwner = popupOwner;
+    getStyleClass().add("vps-version-cell");
   }
 
   @Override
@@ -49,8 +69,20 @@ public class VpsTableVersionCell extends ListCell<VpsTableVersion> {
     setGraphic(null);
     setText(null);
     if (item != null && !empty) {
-      setGraphic(compact ? createCompact(item) : createEntry(item));
+      setGraphic(popupOwner == null ? createCompact(item) : createEntry(item));
     }
+  }
+
+  /**
+   * The list asks for the height without a width, the wrapped lines would not be counted.
+   */
+  @Override
+  protected double computePrefHeight(double width) {
+    Node graphic = getGraphic();
+    if (popupOwner != null && graphic instanceof VBox entry) {
+      return snappedTopInset() + snapSizeY(entry.prefHeight(entry.getPrefWidth())) + snappedBottomInset();
+    }
+    return super.computePrefHeight(width);
   }
 
   private HBox createCompact(VpsTableVersion item) {
@@ -74,8 +106,11 @@ public class VpsTableVersionCell extends ListCell<VpsTableVersion> {
 
   private VBox createEntry(VpsTableVersion item) {
     VBox entry = new VBox(4);
-    entry.setMinWidth(0);
-    entry.setMaxWidth(480);
+    entry.prefWidthProperty().bind(Bindings.createDoubleBinding(
+        () -> Math.floor(Math.max(popupOwner.getWidth(), MIN_POPUP_WIDTH) - POPUP_DECORATION_WIDTH - getInsets().getLeft() - getInsets().getRight()),
+        popupOwner.widthProperty(), insetsProperty()));
+    entry.setMinWidth(Region.USE_PREF_SIZE);
+    entry.setMaxWidth(Region.USE_PREF_SIZE);
 
     HBox line = new HBox(8);
     line.setAlignment(Pos.CENTER_LEFT);
@@ -86,7 +121,7 @@ public class VpsTableVersionCell extends ListCell<VpsTableVersion> {
     }
     entry.getChildren().add(line);
 
-    HBox infoLine = new HBox(6);
+    FlowPane infoLine = new FlowPane(6, 4);
     infoLine.setAlignment(Pos.CENTER_LEFT);
     Label date = new Label(Messages.get("tables.section_vps.updated", formatDate(item)));
     date.getStyleClass().add("sm-small");

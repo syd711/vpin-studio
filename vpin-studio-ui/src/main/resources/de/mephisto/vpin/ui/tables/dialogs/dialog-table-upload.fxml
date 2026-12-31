@@ -15,96 +15,135 @@
 <?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.Pane?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane fx:id="root" maxHeight="1.7976931348623157E308" maxWidth="1.7976931348623157E308" minWidth="1000.0" prefWidth="1180.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.TableUploadController">
+<BorderPane fx:id="root" maxHeight="1.7976931348623157E308" maxWidth="1.7976931348623157E308" minWidth="1000.0" prefHeight="720.0" prefWidth="1180.0" styleClass="base-component" stylesheets="@../../stylesheet.css" xmlns="http://javafx.com/javafx/18" xmlns:fx="http://javafx.com/fxml/1" fx:controller="de.mephisto.vpin.ui.tables.dialogs.TableUploadController">
    <top>
       <fx:include fx:id="header" source="/de/mephisto/vpin/commons/fx/scene-dialog-resizeable-header.fxml" />
    </top>
    <center>
-      <!-- the dialog opens at most 720px tall and is resizable: the content scrolls when it does not fit -->
-      <ScrollPane fx:id="contentScroll" fitToWidth="true" hbarPolicy="NEVER" styleClass="sm-transparent-scroll" BorderPane.alignment="CENTER">
+      <!-- the content fills the dialog, it only scrolls if the dialog is too small for it (minHeight = pref height) -->
+      <ScrollPane fitToHeight="true" fitToWidth="true" hbarPolicy="NEVER" styleClass="sm-transparent-scroll" BorderPane.alignment="CENTER">
          <content>
-      <VBox fx:id="contentBox" spacing="14.0">
-         <children>
-            <!-- 1 · FILE -->
-            <VBox spacing="10.0" styleClass="sm-tile, sm-tile-bordered">
+            <VBox minHeight="-Infinity" spacing="12.0">
                <children>
-                  <HBox alignment="CENTER_LEFT">
+                  <!-- file -->
+                  <HBox alignment="BOTTOM_LEFT" spacing="10.0" styleClass="sm-tile, sm-tile-bordered">
                      <children>
-                        <Label styleClass="sm-caption" text="%tables.table_upload.section_file" />
-                        <Region HBox.hgrow="ALWAYS" />
-                        <Label styleClass="sm-small" text="%tables.table_upload.supported_files" />
-                     </children>
-                  </HBox>
-                  <HBox alignment="BOTTOM_LEFT" spacing="10.0">
-                     <children>
-                        <VBox spacing="6.0">
+                        <VBox spacing="5.0">
                            <children>
                               <Label styleClass="sm-small" text="%tables.table_upload.emulator" />
-                              <ComboBox fx:id="emulatorCombo" prefWidth="250.0" />
+                              <ComboBox fx:id="emulatorCombo" prefWidth="230.0" />
                            </children>
                         </VBox>
-                        <VBox spacing="6.0" HBox.hgrow="ALWAYS">
+                        <VBox spacing="5.0" HBox.hgrow="ALWAYS">
                            <children>
-                              <Label styleClass="sm-small" text="%tables.table_upload.table_file_or_archive" />
+                              <HBox>
+                                 <children>
+                                    <Label styleClass="sm-small" text="%tables.table_upload.table_file_or_archive" />
+                                    <Region HBox.hgrow="ALWAYS" />
+                                    <Label styleClass="sm-small" text="%tables.table_upload.supported_files" />
+                                 </children>
+                              </HBox>
                               <TextField fx:id="fileNameField" editable="false" prefHeight="30.0" promptText="%tables.table_upload.select_or_drop_a_table_or_archive_file" styleClass="sm-mono" />
                            </children>
                         </VBox>
-                        <Button fx:id="fileBtn" mnemonicParsing="false" onAction="#onFileSelect" styleClass="sm-button" text="%tables.table_upload.choose_file">
+                        <Button fx:id="fileBtn" minWidth="-Infinity" mnemonicParsing="false" onAction="#onFileSelect" styleClass="sm-button" text="%tables.table_upload.choose_file">
                            <graphic>
-                              <FontIcon iconLiteral="mdi2f-folder-open-outline" iconSize="18" styleClass="c-icon-white" />
+                              <FontIcon fx:id="fileBtnIcon" iconLiteral="mdi2f-folder-open-outline" iconSize="18" styleClass="c-icon-white" />
                            </graphic>
                         </Button>
                      </children>
+                     <padding>
+                        <Insets bottom="14.0" left="16.0" right="16.0" top="10.0" />
+                     </padding>
                   </HBox>
 
-                  <!-- what was found in the selection: table file, VPS match, README -->
-                  <GridPane styleClass="sm-inset, vps-facts">
+                  <!-- what should happen? -->
+                  <VBox spacing="7.0">
+                     <children>
+                        <HBox alignment="CENTER_LEFT" spacing="4.0">
+                           <children>
+                              <Label styleClass="sm-caption" text="%tables.table_upload.what_should_happen" />
+                              <Region HBox.hgrow="ALWAYS" />
+                              <Label fx:id="selectedTableCaption" minWidth="-Infinity" styleClass="sm-small" text="%tables.table_upload.selected_table" />
+                              <Label fx:id="selectedTableLabel" styleClass="sm-caption, c-text-white" text="–" />
+                           </children>
+                           <padding>
+                              <Insets left="4.0" right="4.0" />
+                           </padding>
+                        </HBox>
+                        <HBox spacing="12.0">
+                           <children>
+                              <VBox fx:id="uploadImportBox" maxWidth="1.7976931348623157E308" minWidth="300.0" prefWidth="370.0" spacing="3.0" styleClass="sm-option-card, sm-option-card-compact" HBox.hgrow="ALWAYS">
+                                 <children>
+                                    <HBox alignment="CENTER_LEFT" spacing="10.0">
+                                       <children>
+                                          <RadioButton fx:id="uploadAndImportRadio" mnemonicParsing="false" selected="true" styleClass="sm-accent-radio" />
+                                          <Label styleClass="sm-title" text="%tables.table_upload.add_as_new_table" />
+                                       </children>
+                                    </HBox>
+                                    <Label fx:id="uploadAndImportDescription" styleClass="sm-small, sm-option-card-body" text="%tables.table_upload.add_as_new_table_description" wrapText="true" />
+                                 </children>
+                              </VBox>
+                              <VBox fx:id="uploadReplaceBox" maxWidth="1.7976931348623157E308" minWidth="300.0" prefWidth="370.0" spacing="3.0" styleClass="sm-option-card, sm-option-card-compact" HBox.hgrow="ALWAYS">
+                                 <children>
+                                    <HBox alignment="CENTER_LEFT" spacing="10.0">
+                                       <children>
+                                          <RadioButton fx:id="uploadAndReplaceRadio" mnemonicParsing="false" styleClass="sm-accent-radio" />
+                                          <Label styleClass="sm-title" text="%tables.table_upload.replace_selected_table" />
+                                       </children>
+                                    </HBox>
+                                    <Label fx:id="uploadAndReplaceDescription" styleClass="sm-small, sm-option-card-body" text="%tables.table_upload.replace_selected_table_description" wrapText="true" />
+                                 </children>
+                              </VBox>
+                              <VBox fx:id="uploadCloneBox" maxWidth="1.7976931348623157E308" minWidth="300.0" prefWidth="370.0" spacing="3.0" styleClass="sm-option-card, sm-option-card-compact" HBox.hgrow="ALWAYS">
+                                 <children>
+                                    <HBox alignment="CENTER_LEFT" spacing="10.0">
+                                       <children>
+                                          <RadioButton fx:id="uploadAndCloneRadio" mnemonicParsing="false" styleClass="sm-accent-radio" />
+                                          <Label styleClass="sm-title" text="%tables.table_upload.clone_selected_table" />
+                                       </children>
+                                    </HBox>
+                                    <Label fx:id="uploadAndCloneDescription" styleClass="sm-small, sm-option-card-body" text="%tables.table_upload.clone_selected_table_description" wrapText="true" />
+                                 </children>
+                              </VBox>
+                           </children>
+                        </HBox>
+                     </children>
+                  </VBox>
+
+                  <GridPane hgap="12.0" VBox.vgrow="ALWAYS">
                      <columnConstraints>
-                        <ColumnConstraints hgrow="ALWAYS" percentWidth="33.33" />
-                        <ColumnConstraints hgrow="ALWAYS" percentWidth="33.33" />
-                        <ColumnConstraints hgrow="ALWAYS" percentWidth="33.34" />
+                        <ColumnConstraints hgrow="ALWAYS" percentWidth="50.0" />
+                        <ColumnConstraints hgrow="ALWAYS" percentWidth="50.0" />
                      </columnConstraints>
                      <rowConstraints>
-                        <RowConstraints vgrow="NEVER" />
-                        <RowConstraints vgrow="NEVER" />
+                        <RowConstraints vgrow="ALWAYS" />
                      </rowConstraints>
                      <children>
-                        <VBox spacing="4.0" styleClass="vps-fact, vps-fact-left, vps-fact-last">
+                        <!-- what was found in the selection, every row is always shown -->
+                        <VBox styleClass="sm-tile, sm-tile-bordered">
                            <children>
-                              <Label styleClass="sm-caption" text="%tables.table_upload.fact_table_file" />
-                              <Label fx:id="tableNameLabel" styleClass="sm-text, sm-mono" text="–" />
-                           </children>
-                        </VBox>
-                        <VBox spacing="4.0" styleClass="vps-fact, vps-fact-left, vps-fact-last" GridPane.columnIndex="1">
-                           <children>
-                              <HBox alignment="CENTER_LEFT" spacing="8.0">
+                              <Label styleClass="sm-caption" text="%tables.table_upload.section_found" />
+                              <HBox alignment="CENTER_LEFT" minHeight="42.0" spacing="8.0" styleClass="sm-form-row">
                                  <children>
-                                    <Label styleClass="sm-caption" text="%tables.table_upload.fact_vps_match" />
-                                    <!-- the match of a new table is only guessed, replace/clone show the mapping of the existing table -->
-                                    <Label fx:id="vpsGuessedBadge" graphicTextGap="4.0" styleClass="sm-pill, sm-pill-info" text="%tables.table_upload.vps_match_guessed">
-                                       <graphic>
-                                          <FontIcon iconLiteral="mdi2i-information-outline" iconSize="12" styleClass="c-icon-info" />
-                                       </graphic>
-                                       <tooltip>
-                                          <Tooltip text="%tables.table_upload.vps_match_guessed_tooltip" wrapText="true" maxWidth="360.0" />
-                                       </tooltip>
-                                    </Label>
+                                    <Label minWidth="96.0" prefWidth="96.0" styleClass="sm-hint" text="%tables.table_upload.row_table_file" />
+                                    <Label fx:id="tableNameLabel" minWidth="0.0" styleClass="sm-text, sm-mono" text="–" />
                                  </children>
                               </HBox>
-                              <HBox alignment="CENTER_LEFT" spacing="8.0">
+                              <HBox alignment="CENTER_LEFT" minHeight="42.0" spacing="8.0" styleClass="sm-form-row">
                                  <children>
-                                    <Label fx:id="vpsMatchLabel" graphicTextGap="6.0" styleClass="sm-hint" text="–">
-                                       <graphic>
-                                          <FontIcon fx:id="vpsMatchIcon" iconLiteral="mdi2c-check" iconSize="16" styleClass="c-icon-ok" />
-                                       </graphic>
-                                    </Label>
+                                    <Label minWidth="96.0" prefWidth="96.0" styleClass="sm-hint" text="%tables.table_upload.row_vps_entry" />
+                                    <Label fx:id="vpsMatchLabel" minWidth="0.0" styleClass="sm-hint" text="–" />
                                     <TextField fx:id="vpsSearchField" promptText="%tables.table_upload.vps_match_search" HBox.hgrow="ALWAYS" />
+                                    <!-- the entry of a new table is only guessed, replace / clone keep the one of the existing table -->
+                                    <Label fx:id="vpsBadge" minWidth="-Infinity" styleClass="sm-pill, sm-pill-info" />
+                                    <Region fx:id="vpsSpacer" HBox.hgrow="ALWAYS" />
                                     <Button fx:id="vpsEditBtn" minWidth="-Infinity" mnemonicParsing="false" onAction="#onVpsEdit" styleClass="sm-button, sm-button-small">
                                        <graphic>
                                           <FontIcon iconLiteral="mdi2p-pencil-outline" iconSize="16" styleClass="c-icon-white" />
@@ -115,240 +154,173 @@
                                     </Button>
                                  </children>
                               </HBox>
-                              <!-- only shown for the match of a new table, its space is always reserved -->
-                              <ComboBox fx:id="vpsVersionCombo" maxWidth="1.7976931348623157E308" minWidth="0.0" prefWidth="200.0">
-                                 <tooltip>
-                                    <Tooltip text="%tables.table_upload.vps_version_tooltip" />
-                                 </tooltip>
-                              </ComboBox>
-                           </children>
-                        </VBox>
-                        <VBox spacing="4.0" styleClass="vps-fact, vps-fact-last" GridPane.columnIndex="2">
-                           <children>
-                              <Label styleClass="sm-caption" text="%tables.table_upload.fact_readme" />
-                              <HBox alignment="CENTER_LEFT" spacing="8.0">
+                              <HBox alignment="CENTER_LEFT" minHeight="42.0" spacing="8.0" styleClass="sm-form-row">
                                  <children>
+                                    <Label minWidth="96.0" prefWidth="96.0" styleClass="sm-hint" text="%tables.table_upload.row_vps_version" />
+                                    <ComboBox fx:id="vpsVersionCombo" maxWidth="1.7976931348623157E308" minWidth="0.0" prefWidth="200.0" HBox.hgrow="ALWAYS">
+                                       <tooltip>
+                                          <Tooltip text="%tables.table_upload.vps_version_tooltip" />
+                                       </tooltip>
+                                    </ComboBox>
+                                 </children>
+                              </HBox>
+                              <HBox alignment="CENTER_LEFT" minHeight="42.0" spacing="8.0" styleClass="sm-form-row">
+                                 <children>
+                                    <Label minWidth="96.0" prefWidth="96.0" styleClass="sm-hint" text="%tables.table_upload.row_readme" />
                                     <Label fx:id="readmeLabel" styleClass="sm-hint" text="–" />
-                                    <Button fx:id="readmeBtn" mnemonicParsing="false" onAction="#onReadme" styleClass="sm-button, sm-button-small" text="%tables.patch_upload.view_readme">
+                                    <Button fx:id="readmeBtn" mnemonicParsing="false" onAction="#onReadme" styleClass="sm-button, sm-button-small" text="%tables.patch_upload.view_readme" />
+                                 </children>
+                              </HBox>
+                              <HBox spacing="8.0">
+                                 <children>
+                                    <Label minHeight="24.0" minWidth="96.0" prefWidth="96.0" styleClass="sm-hint" text="%tables.table_upload.row_assets" />
+                                    <Label fx:id="noAssetsLabel" minHeight="24.0" styleClass="sm-hint" text="–" />
+                                    <FlowPane fx:id="assetsBox" hgap="6.0" maxWidth="1.7976931348623157E308" minWidth="0.0" prefWrapLength="300.0" vgap="6.0" HBox.hgrow="ALWAYS" />
+                                    <Region fx:id="assetsSpacer" HBox.hgrow="ALWAYS" />
+                                    <Button fx:id="assetFilterBtn" minWidth="-Infinity" mnemonicParsing="false" onAction="#onAssetFilter" styleClass="sm-button, sm-button-small" text="%tables.table_upload.filter">
                                        <graphic>
-                                          <FontIcon iconLiteral="mdi2c-card-text-outline" iconSize="16" styleClass="c-icon-white" />
+                                          <FontIcon iconLiteral="mdi2f-filter-outline" iconSize="16" styleClass="c-icon-white" />
                                        </graphic>
                                     </Button>
                                  </children>
+                                 <padding>
+                                    <Insets top="10.0" />
+                                 </padding>
                               </HBox>
                            </children>
+                           <padding>
+                              <Insets bottom="12.0" left="16.0" right="16.0" top="12.0" />
+                           </padding>
                         </VBox>
 
-                        <!-- second row, only shown when the archive bundles additional assets -->
-                        <HBox fx:id="assetsView" alignment="CENTER_LEFT" spacing="12.0" styleClass="vps-entry" GridPane.columnSpan="3" GridPane.rowIndex="1">
+                        <VBox spacing="10.0" styleClass="sm-tile, sm-tile-bordered" GridPane.columnIndex="1">
                            <children>
-                              <Label minWidth="-Infinity" styleClass="sm-caption" text="%tables.table_upload.bundled_assets" />
-                              <FlowPane fx:id="assetsBox" hgap="6.0" minWidth="0.0" prefWrapLength="760.0" vgap="6.0" HBox.hgrow="ALWAYS">
+                              <Label fx:id="optionsTitle" styleClass="sm-caption" text="%tables.table_upload.options_add" />
+                              <!-- only one of the boxes is visible, stacked so that the dialog keeps its layout -->
+                              <StackPane alignment="TOP_LEFT">
                                  <children>
-                                    <Label fx:id="assetAltSoundLabel" styleClass="sm-pill, sm-pill-unknown" />
-                                    <Label fx:id="assetAltColorLabel" styleClass="sm-pill, sm-pill-unknown" />
-                                    <Label fx:id="assetBackglassLabel" styleClass="sm-pill, sm-pill-unknown" />
-                                    <Label fx:id="assetCfgLabel" styleClass="sm-pill, sm-pill-unknown" />
-                                    <Label fx:id="assetDmdLabel" styleClass="sm-pill, sm-pill-unknown" />
-                                    <Label fx:id="assetIniLabel" styleClass="sm-pill, sm-pill-unknown" />
-                                    <Label fx:id="assetMusicLabel" styleClass="sm-pill, sm-pill-unknown" />
-                                    <Label fx:id="assetMediaLabel" styleClass="sm-pill, sm-pill-unknown" />
-                                    <Label fx:id="assetNvRamLabel" styleClass="sm-pill, sm-pill-unknown" />
-                                    <Label fx:id="assetPupPackLabel" styleClass="sm-pill, sm-pill-unknown" />
-                                    <Label fx:id="assetPovLabel" styleClass="sm-pill, sm-pill-unknown" />
-                                    <Label fx:id="assetResLabel" styleClass="sm-pill, sm-pill-unknown" />
-                                    <Label fx:id="assetRomLabel" styleClass="sm-pill, sm-pill-unknown" />
-                                    <Label fx:id="assetVbsLabel" styleClass="sm-pill, sm-pill-unknown" />
-                                    <Label fx:id="assetNixLabel" styleClass="sm-pill, sm-pill-unknown" />
-                                    <Label fx:id="assetScvLabel" styleClass="sm-pill, sm-pill-unknown" />
+                                    <VBox fx:id="newTableOptions" spacing="10.0">
+                                       <children>
+                                          <VBox>
+                                             <children>
+                                                <CheckBox fx:id="autofillCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.auto_match_vps_entry_and_fill_table_data" />
+                                                <Label styleClass="sm-small, sm-checkbox-hint" text="%tables.table_upload.auto_match_description" wrapText="true" />
+                                             </children>
+                                          </VBox>
+                                          <VBox>
+                                             <children>
+                                                <CheckBox fx:id="subfolderCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.put_it_in_its_own_subfolder" />
+                                                <Label fx:id="subfolderHint" styleClass="sm-small, sm-checkbox-hint" wrapText="true" />
+                                             </children>
+                                          </VBox>
+                                          <HBox spacing="6.0">
+                                             <children>
+                                                <TextField fx:id="subfolderText" disable="true" promptText="%tables.table_upload.subfolder_name" HBox.hgrow="ALWAYS" />
+                                                <MenuButton fx:id="subfolderSuggestionsBtn" disable="true" minWidth="-Infinity" mnemonicParsing="false" styleClass="sm-button, sm-button-icon">
+                                                   <graphic>
+                                                      <FontIcon iconLiteral="mdi2l-lightbulb-outline" iconSize="18" styleClass="c-icon-white" />
+                                                   </graphic>
+                                                   <tooltip>
+                                                      <Tooltip text="%tables.table_upload.subfolder_suggestions" />
+                                                   </tooltip>
+                                                </MenuButton>
+                                             </children>
+                                             <padding>
+                                                <Insets left="28.0" />
+                                             </padding>
+                                          </HBox>
+                                       </children>
+                                    </VBox>
+                                    <VBox fx:id="replaceOptions" spacing="6.0" visible="false">
+                                       <children>
+                                          <CheckBox fx:id="autofillReplaceCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.auto_match_vps_entry_and_fill_table_data">
+                                             <tooltip>
+                                                <Tooltip prefWidth="320.0" text="%tables.table_upload.auto_match_description" wrapText="true" />
+                                             </tooltip>
+                                          </CheckBox>
+                                          <CheckBox fx:id="keepNamesCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.keep_existing_file_name">
+                                             <tooltip>
+                                                <Tooltip prefWidth="320.0" text="%tables.table_upload.keep_existing_file_name_description" wrapText="true" />
+                                             </tooltip>
+                                          </CheckBox>
+                                          <VBox>
+                                             <children>
+                                                <CheckBox fx:id="renameFolderCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.rename_folder">
+                                                   <tooltip>
+                                                      <Tooltip prefWidth="320.0" text="%tables.table_upload.rename_folder_description" wrapText="true" />
+                                                   </tooltip>
+                                                </CheckBox>
+                                                <Label fx:id="renameFolderHint" styleClass="sm-small, sm-checkbox-hint" wrapText="true" />
+                                             </children>
+                                          </VBox>
+                                          <CheckBox fx:id="keepDisplayNamesCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.keep_existing_display_name">
+                                             <tooltip>
+                                                <Tooltip prefWidth="320.0" text="%tables.table_upload.keep_existing_display_name_description" wrapText="true" />
+                                             </tooltip>
+                                          </CheckBox>
+                                          <CheckBox fx:id="backupTableOnOverwriteCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.back_up_current_table_first">
+                                             <tooltip>
+                                                <Tooltip prefWidth="320.0" text="%tables.table_upload.back_up_current_table_first_description" wrapText="true" />
+                                             </tooltip>
+                                          </CheckBox>
+                                       </children>
+                                    </VBox>
                                  </children>
-                              </FlowPane>
-                              <Button fx:id="assetFilterBtn" minWidth="-Infinity" mnemonicParsing="false" onAction="#onAssetFilter" styleClass="sm-button, sm-button-small" text="%tables.table_upload.filter_selection">
-                                 <graphic>
-                                    <FontIcon iconLiteral="mdi2f-filter-outline" iconSize="16" styleClass="c-icon-white" />
-                                 </graphic>
-                              </Button>
+                              </StackPane>
+
+                              <!-- always shown, the hint tells why an option is not available -->
+                              <VBox spacing="5.0" styleClass="sm-section-divider">
+                                 <children>
+                                    <Label styleClass="sm-caption" text="%tables.table_upload.section_extras" />
+                                    <VBox>
+                                       <children>
+                                          <CheckBox fx:id="copySharedRomFilesCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.copy_shared_rom_files" />
+                                          <Label fx:id="copySharedRomFilesHint" styleClass="sm-small, sm-checkbox-hint" wrapText="true" />
+                                       </children>
+                                    </VBox>
+                                    <VBox fx:id="importMediasBox">
+                                       <children>
+                                          <CheckBox fx:id="importMediasCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" />
+                                          <Label fx:id="importMediasHint" styleClass="sm-small, sm-checkbox-hint" wrapText="true" />
+                                       </children>
+                                    </VBox>
+                                    <VBox>
+                                       <children>
+                                          <CheckBox fx:id="enablePluginsCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.enable_plugins" />
+                                          <Label fx:id="enablePluginsHint" styleClass="sm-small, sm-checkbox-hint" wrapText="true" />
+                                       </children>
+                                    </VBox>
+                                 </children>
+                              </VBox>
                            </children>
-                        </HBox>
+                           <padding>
+                              <Insets bottom="12.0" left="16.0" right="16.0" top="12.0" />
+                           </padding>
+                        </VBox>
                      </children>
                   </GridPane>
-
-                  <HBox alignment="TOP_LEFT" spacing="24.0">
-                     <children>
-                        <VBox spacing="2.0" HBox.hgrow="ALWAYS">
-                           <children>
-                              <CheckBox fx:id="autofillCheckbox" mnemonicParsing="false" selected="true" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.auto_match_vps_entry_and_fill_table_data" />
-                              <Label styleClass="sm-small, sm-checkbox-hint" text="%tables.table_upload.auto_match_description" wrapText="true" />
-                           </children>
-                        </VBox>
-                        <VBox minWidth="-Infinity" spacing="2.0">
-                           <children>
-                              <CheckBox fx:id="subfolderCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.put_it_in_its_own_subfolder" />
-                              <Label fx:id="subfolderHint" styleClass="sm-small, sm-checkbox-hint" text="%tables.table_upload.subfolder_description" wrapText="true" />
-                           </children>
-                        </VBox>
-                        <HBox spacing="4.0" prefWidth="300.0" minWidth="-Infinity">
-                           <children>
-                              <TextField fx:id="subfolderText" disable="true" promptText="%tables.table_upload.subfolder_name" HBox.hgrow="ALWAYS" />
-                              <MenuButton fx:id="subfolderSuggestionsBtn" disable="true" minWidth="-Infinity" mnemonicParsing="false" styleClass="sm-button, sm-button-icon">
-                                 <graphic>
-                                    <FontIcon iconLiteral="mdi2l-lightbulb-outline" iconSize="18" styleClass="c-icon-white" />
-                                 </graphic>
-                                 <tooltip>
-                                    <Tooltip text="%tables.table_upload.subfolder_suggestions" />
-                                 </tooltip>
-                              </MenuButton>
-                           </children>
-                        </HBox>
-                     </children>
-                  </HBox>
-
-                  <!-- only shown for tables with their own pinmame folder, if there is a shared VPinMAME folder too -->
-                  <VBox fx:id="copySharedRomFilesBox" spacing="2.0">
-                     <children>
-                        <CheckBox fx:id="copySharedRomFilesCheckbox" mnemonicParsing="false" selected="true" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.copy_shared_rom_files" />
-                        <Label styleClass="sm-small, sm-checkbox-hint" text="%tables.table_upload.copy_shared_rom_files_hint" wrapText="true" />
-                     </children>
-                  </VBox>
-
-                  <!-- only shown when the archive has a medias folder next to the table -->
-                  <VBox fx:id="importMediasBox" spacing="2.0">
-                     <children>
-                        <CheckBox fx:id="importMediasCheckbox" mnemonicParsing="false" selected="true" styleClass="sm-accent-checkbox, sm-text" />
-                        <Label fx:id="importMediasHint" styleClass="sm-small, sm-checkbox-hint" wrapText="true" />
-                     </children>
-                  </VBox>
-
-                  <!-- only shown when the archive needs plugins that are disabled in the VPX 10.9 emulator -->
-                  <VBox fx:id="enablePluginsBox" spacing="2.0">
-                     <children>
-                        <CheckBox fx:id="enablePluginsCheckbox" mnemonicParsing="false" selected="true" styleClass="sm-accent-checkbox, sm-text" />
-                        <Label styleClass="sm-small, sm-checkbox-hint" text="%tables.table_upload.enable_plugins_hint" wrapText="true" />
-                     </children>
-                  </VBox>
-
-                  <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-inset">
-                     <children>
-                        <FontIcon iconLiteral="mdi2f-folder-outline" iconSize="16" styleClass="c-icon-muted" />
-                        <Label minWidth="-Infinity" styleClass="sm-caption" text="%tables.table_upload.fact_target" />
-                        <Label fx:id="targetPathLabel" maxWidth="1.7976931348623157E308" styleClass="sm-small, sm-mono" text="–" textOverrun="LEADING_ELLIPSIS" HBox.hgrow="ALWAYS" />
-                     </children>
-                     <padding>
-                        <Insets bottom="6.0" left="10.0" right="10.0" top="6.0" />
-                     </padding>
-                  </HBox>
                </children>
                <padding>
-                  <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+                  <Insets bottom="12.0" left="16.0" right="16.0" top="12.0" />
                </padding>
             </VBox>
-
-            <!-- 2 · WHAT SHOULD HAPPEN? -->
-            <Label styleClass="sm-caption" text="%tables.table_upload.section_action">
-               <VBox.margin>
-                  <Insets left="4.0" />
-               </VBox.margin>
-            </Label>
-            <HBox spacing="14.0">
-               <children>
-                  <VBox fx:id="uploadImportBox" maxWidth="1.7976931348623157E308" minWidth="300.0" prefWidth="370.0" spacing="8.0" styleClass="sm-option-card" HBox.hgrow="ALWAYS">
-                     <children>
-                        <HBox alignment="CENTER_LEFT" spacing="10.0">
-                           <children>
-                              <RadioButton fx:id="uploadAndImportRadio" mnemonicParsing="false" selected="true" styleClass="sm-accent-radio" />
-                              <FontIcon iconLiteral="mdi2p-plus" iconSize="18" styleClass="c-icon-muted, sm-option-card-icon" />
-                              <Label styleClass="sm-title" text="%tables.table_upload.add_as_new_table" wrapText="true" />
-                           </children>
-                        </HBox>
-                        <Label fx:id="uploadAndImportDescription" styleClass="sm-hint, sm-option-card-body" text="%tables.table_upload.add_as_new_table_description" wrapText="true" />
-                     </children>
-                  </VBox>
-                  <VBox fx:id="uploadReplaceBox" maxWidth="1.7976931348623157E308" minWidth="300.0" prefWidth="370.0" spacing="8.0" styleClass="sm-option-card" HBox.hgrow="ALWAYS">
-                     <children>
-                        <HBox alignment="CENTER_LEFT" spacing="10.0">
-                           <children>
-                              <RadioButton fx:id="uploadAndReplaceRadio" mnemonicParsing="false" styleClass="sm-accent-radio" />
-                              <FontIcon iconLiteral="mdi2s-swap-horizontal" iconSize="18" styleClass="c-icon-muted, sm-option-card-icon" />
-                              <Label styleClass="sm-title" text="%tables.table_upload.replace_selected_table" wrapText="true" />
-                           </children>
-                        </HBox>
-                        <HBox styleClass="sm-option-card-body">
-                           <children>
-                              <Label fx:id="replaceTargetLabel" styleClass="sm-pill, sm-pill-unknown" text="–" />
-                           </children>
-                        </HBox>
-                        <Label fx:id="uploadAndReplaceDescription" styleClass="sm-hint, sm-option-card-body" text="%tables.table_upload.replace_selected_table_description" wrapText="true" />
-                        <Pane styleClass="sm-divider" minHeight="1.0" prefHeight="1.0">
-                           <VBox.margin>
-                              <Insets top="4.0" />
-                           </VBox.margin>
-                        </Pane>
-                        <VBox spacing="8.0" styleClass="sm-option-card-body">
-                           <children>
-                              <CheckBox fx:id="keepNamesCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.keep_existing_file_name" wrapText="true">
-                                 <tooltip>
-                                    <Tooltip prefWidth="320.0" text="%tables.table_upload.keep_existing_file_name_description" wrapText="true" />
-                                 </tooltip>
-                              </CheckBox>
-                              <!-- only shown if the table is the only one in its folder -->
-                              <CheckBox fx:id="renameFolderCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.rename_folder" wrapText="true">
-                                 <tooltip>
-                                    <Tooltip prefWidth="320.0" text="%tables.table_upload.rename_folder_description" wrapText="true" />
-                                 </tooltip>
-                              </CheckBox>
-                              <CheckBox fx:id="keepDisplayNamesCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.keep_existing_display_name" wrapText="true">
-                                 <tooltip>
-                                    <Tooltip prefWidth="320.0" text="%tables.table_upload.keep_existing_display_name_description" wrapText="true" />
-                                 </tooltip>
-                              </CheckBox>
-                              <CheckBox fx:id="backupTableOnOverwriteCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.back_up_current_table_first" wrapText="true">
-                                 <tooltip>
-                                    <Tooltip prefWidth="320.0" text="%tables.table_upload.back_up_current_table_first_description" wrapText="true" />
-                                 </tooltip>
-                              </CheckBox>
-                           </children>
-                           <VBox.margin>
-                              <Insets top="4.0" />
-                           </VBox.margin>
-                        </VBox>
-                     </children>
-                  </VBox>
-                  <VBox fx:id="uploadCloneBox" maxWidth="1.7976931348623157E308" minWidth="300.0" prefWidth="370.0" spacing="8.0" styleClass="sm-option-card" HBox.hgrow="ALWAYS">
-                     <children>
-                        <HBox alignment="CENTER_LEFT" spacing="10.0">
-                           <children>
-                              <RadioButton fx:id="uploadAndCloneRadio" mnemonicParsing="false" styleClass="sm-accent-radio" />
-                              <FontIcon iconLiteral="mdi2c-content-copy" iconSize="18" styleClass="c-icon-muted, sm-option-card-icon" />
-                              <Label styleClass="sm-title" text="%tables.table_upload.clone_selected_table" wrapText="true" />
-                           </children>
-                        </HBox>
-                        <HBox styleClass="sm-option-card-body">
-                           <children>
-                              <Label fx:id="cloneTargetLabel" styleClass="sm-pill, sm-pill-unknown" text="–" />
-                           </children>
-                        </HBox>
-                        <Label fx:id="uploadAndCloneDescription" styleClass="sm-hint, sm-option-card-body" text="%tables.table_upload.clone_selected_table_description" wrapText="true" />
-                     </children>
-                  </VBox>
-               </children>
-            </HBox>
-         </children>
-         <padding>
-            <Insets bottom="16.0" left="16.0" right="16.0" top="12.0" />
-         </padding>
-      </VBox>
          </content>
       </ScrollPane>
    </center>
    <bottom>
       <HBox fx:id="footer" alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-footer" BorderPane.alignment="CENTER">
          <children>
-            <Label fx:id="summaryLabel" maxWidth="1.7976931348623157E308" styleClass="sm-hint" HBox.hgrow="ALWAYS" />
-            <Button fx:id="cancelBtn" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%backglass.res_generator.cancel" />
-            <Button fx:id="uploadBtn" mnemonicParsing="false" onAction="#onUploadClick" styleClass="submit-button" text="%tables.table_upload.upload_and_add" />
+            <VBox minWidth="0.0" spacing="2.0" HBox.hgrow="ALWAYS">
+               <children>
+                  <Label fx:id="summaryLabel" styleClass="sm-text" />
+                  <Label fx:id="targetPathLabel" styleClass="sm-small, sm-mono" text="–" textOverrun="LEADING_ELLIPSIS" />
+               </children>
+            </VBox>
+            <Button fx:id="cancelBtn" minWidth="-Infinity" mnemonicParsing="false" onAction="#onCancelClick" styleClass="default-button" text="%backglass.res_generator.cancel" />
+            <Button fx:id="uploadBtn" minWidth="-Infinity" mnemonicParsing="false" onAction="#onUploadClick" styleClass="submit-button" text="%tables.table_upload.upload_and_add" />
          </children>
          <padding>
-            <Insets bottom="14.0" left="16.0" right="16.0" top="14.0" />
+            <Insets bottom="12.0" left="16.0" right="16.0" top="12.0" />
          </padding>
       </HBox>
    </bottom>

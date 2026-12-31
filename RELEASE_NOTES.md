@@ -63,6 +63,9 @@ from the software of the manufacturer. ROMs are not included, you have to provid
 - **ROM and NVRAM of Uploaded Tables**: "Copy ROM and NVRAM into the table folder" can be deselected in the upload
   dialog, so new and replaced VPX 10.8.1+ tables in their own folder keep using the ROM and NVRAM of the shared VPinMAME
   folder. The default is set in the server settings and also used for imported tables.
+- **Table Upload Dialog**: The dialog has a new layout. It shows what was found in the upload next to the options of the
+  selected action (add, replace or clone), and tells why an option is not available. The target path is shown next to the
+  upload button.
 - **rom2altsound**: The tool that creates ALT sounds from ROMs is no longer part of VPin Studio, it is installed and updated in
   the new "rom2altsound" tab of the System Manager. The button in the ALT Sound section of the tables is only shown if it is
   installed. Existing installations are kept.

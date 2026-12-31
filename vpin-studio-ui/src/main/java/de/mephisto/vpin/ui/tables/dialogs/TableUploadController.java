@@ -38,13 +38,11 @@ import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
-import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.FlowPane;
-import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
@@ -65,6 +63,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.ResourceBundle;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -75,7 +75,6 @@ import de.mephisto.vpin.commons.utils.i18n.Messages;
 public class TableUploadController implements Initializable, DialogController {
   private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
-  private static final double MAX_DIALOG_HEIGHT = 720;
   public static final double MIN_DIALOG_WIDTH = 1000;
   public static final double MIN_DIALOG_HEIGHT = 400;
   public static final int MATCHING_PERCENTAGE = 90;
@@ -116,11 +115,29 @@ public class TableUploadController implements Initializable, DialogController {
   @FXML
   private CheckBox autofillCheckbox;
 
+  /**
+   * The same option in the box of the replace options.
+   */
+  @FXML
+  private CheckBox autofillReplaceCheckbox;
+
   @FXML
   private CheckBox subfolderCheckbox;
 
   @FXML
   private Label subfolderHint;
+
+  @FXML
+  private Label renameFolderHint;
+
+  @FXML
+  private Label optionsTitle;
+
+  @FXML
+  private VBox newTableOptions;
+
+  @FXML
+  private VBox replaceOptions;
 
   @FXML
   private CheckBox backupTableOnOverwriteCheckbox;
@@ -147,10 +164,15 @@ public class TableUploadController implements Initializable, DialogController {
   private Label importMediasHint;
 
   @FXML
-  private VBox copySharedRomFilesBox;
+  private CheckBox copySharedRomFilesCheckbox;
 
   @FXML
-  private CheckBox copySharedRomFilesCheckbox;
+  private Label copySharedRomFilesHint;
+
+  /**
+   * The choice of the user for this upload, the check box only shows it if the option applies.
+   */
+  private boolean copySharedRomFiles = true;
 
   /**
    * True if the selected table keeps its ROM, NVRAM, ... next to it, a table without them is not changed when it is replaced.
@@ -163,10 +185,16 @@ public class TableUploadController implements Initializable, DialogController {
   private boolean renameFolderSupported = false;
 
   @FXML
-  private VBox enablePluginsBox;
+  private CheckBox enablePluginsCheckbox;
 
   @FXML
-  private CheckBox enablePluginsCheckbox;
+  private Label enablePluginsHint;
+
+  /**
+   * Message key of the reason why no plugins can be enabled, null if {@link #disabledPlugins} has some.
+   */
+  @Nullable
+  private String pluginsBlocker;
 
   /**
    * Whether the VPX plugins an archive needs are enabled, true if not set.
@@ -187,6 +215,13 @@ public class TableUploadController implements Initializable, DialogController {
    * Whether the medias folder of a table archive is imported into the frontend too, true if not set.
    */
   private static final String IMPORT_MEDIAS = "tableUploadImportMedias";
+
+  /**
+   * Message keys of reasons why an option is not available.
+   */
+  private static final String NO_FILE = "tables.table_upload.hint_no_file";
+  private static final String ROM_CLONE = "tables.table_upload.hint_rom_clone";
+
   private static final String AUTO_MATCH = "tableUploadAutoMatch";
 
   /**
@@ -210,6 +245,21 @@ public class TableUploadController implements Initializable, DialogController {
   private boolean subfolderSupported = false;
 
   /**
+   * Whether the subfolder is selected, the check box only shows it if a file is selected.
+   */
+  private boolean useSubfolder = false;
+
+  /**
+   * True once the selected file has been analyzed and can be uploaded.
+   */
+  private boolean selectionReady = false;
+
+  /**
+   * True while the check boxes are updated by the dialog, their changes are not made by the user then.
+   */
+  private boolean updatingOptions = false;
+
+  /**
    * The VPS entry shown as match, offered as subfolder name.
    */
   @Nullable
@@ -225,6 +275,12 @@ public class TableUploadController implements Initializable, DialogController {
    * Combo box entry to let the server match the version.
    */
   private static final VpsTableVersion AUTO_VERSION = new VpsTableVersion();
+
+  /**
+   * Shown in the disabled version combo box: no version available, or the one of the existing table is kept.
+   */
+  private static final VpsTableVersion NO_VERSION = createPlaceholderVersion("-none-");
+  private static final VpsTableVersion KEPT_VERSION = createPlaceholderVersion("-kept-");
 
   /**
    * The version of the shown VPS entry the user has selected, null if the server should match it.
@@ -253,6 +309,9 @@ public class TableUploadController implements Initializable, DialogController {
   private Button fileBtn;
 
   @FXML
+  private FontIcon fileBtnIcon;
+
+  @FXML
   private Button assetFilterBtn;
 
   @FXML
@@ -266,50 +325,13 @@ public class TableUploadController implements Initializable, DialogController {
   private VBox uploadCloneBox;
 
   @FXML
-  private Label assetPupPackLabel;
-  @FXML
-  private Label assetAltSoundLabel;
-  @FXML
-  private Label assetAltColorLabel;
-  @FXML
-  private Label assetMediaLabel;
-  @FXML
-  private Label assetMusicLabel;
-  @FXML
-  private Label assetBackglassLabel;
-  @FXML
-  private Label assetRomLabel;
-  @FXML
-  private Label assetPovLabel;
-  @FXML
-  private Label assetIniLabel;
-  @FXML
-  private Label assetVbsLabel;
-  @FXML
-  private Label assetNixLabel;
-  @FXML
-  private Label assetScvLabel;
-  @FXML
-  private Label assetResLabel;
-  @FXML
-  private Label assetCfgLabel;
-  @FXML
-  private Label assetNvRamLabel;
-  @FXML
-  private Label assetDmdLabel;
-
-  @FXML
-  private HBox assetsView;
-
-  @FXML
   private FlowPane assetsBox;
 
   @FXML
-  private ScrollPane contentScroll;
+  private Label noAssetsLabel;
 
   @FXML
-  private VBox contentBox;
-
+  private Region assetsSpacer;
 
   @FXML
   private Label tableNameLabel;
@@ -318,10 +340,10 @@ public class TableUploadController implements Initializable, DialogController {
   private Label vpsMatchLabel;
 
   @FXML
-  private FontIcon vpsMatchIcon;
+  private Label vpsBadge;
 
   @FXML
-  private Label vpsGuessedBadge;
+  private Region vpsSpacer;
 
   @FXML
   private Button vpsEditBtn;
@@ -333,10 +355,10 @@ public class TableUploadController implements Initializable, DialogController {
   private TextField vpsSearchField;
 
   @FXML
-  private Label replaceTargetLabel;
+  private Label selectedTableCaption;
 
   @FXML
-  private Label cloneTargetLabel;
+  private Label selectedTableLabel;
 
   @FXML
   private Label summaryLabel;
@@ -356,15 +378,6 @@ public class TableUploadController implements Initializable, DialogController {
   private UploadType uploadType = UploadType.uploadAndImport;
   private UploaderAnalysis uploaderAnalysis;
   private Stage stage;
-  /**
-   * Set once the dialog has a size of its own (restored from the last session or resized by the user): from then on
-   * the height no longer follows the content.
-   */
-  private boolean userSized = false;
-  /**
-   * True while the dialog sizes itself, so these height changes are not taken as a user resize.
-   */
-  private boolean autoSizing = false;
   private UISettings uiSettings;
   private Runnable finalizer;
 
@@ -396,13 +409,13 @@ public class TableUploadController implements Initializable, DialogController {
 
       String subFolder = StringUtils.trimToEmpty(this.subfolderText.getText());
       boolean useSubFolder = isSubfolderUsed();
-      boolean autoFill = this.autofillCheckbox.isSelected();
+      boolean autoFill = isAutoMatch();
       boolean vpsSubfolder = isVpsSubfolderName(subFolder);
       String vpsTableId = getVpsTableIdToLink(useSubFolder && vpsSubfolder);
       String vpsVersionId = vpsTableId != null && selectedVpsVersion != null ? selectedVpsVersion.getId() : null;
       int gameId = getGameId();
-      Boolean copySharedRomFiles = copySharedRomFilesBox.isVisible() ? copySharedRomFilesCheckbox.isSelected() : null;
-      List<String> enablePlugins = enablePluginsBox.isVisible() && enablePluginsCheckbox.isSelected() ? disabledPlugins : List.of();
+      Boolean copyRomFiles = getCopySharedRomFilesBlocker() == null ? copySharedRomFiles : null;
+      List<String> enablePlugins = pluginsBlocker == null && isEnablePlugins() ? disabledPlugins : List.of();
       String newFolderName = getNewFolderName();
 
       uploadBtn.setDisable(true);
@@ -420,8 +433,8 @@ public class TableUploadController implements Initializable, DialogController {
         uploadDescriptor.setVpsVersionId(vpsVersionId);
         uploadDescriptor.setAutoFill(autoFill);
         uploadDescriptor.setEnablePlugins(enablePlugins);
-        uploadDescriptor.setCopySharedRomFiles(copySharedRomFiles);
-        uploadDescriptor.setImportMedias(!importMediasBox.isVisible() || importMediasCheckbox.isSelected());
+        uploadDescriptor.setCopySharedRomFiles(copyRomFiles);
+        uploadDescriptor.setImportMedias(Features.IS_STANDALONE || getImportMediasBlocker() != null || isImportMedias());
 
         uploadDescriptor.setExcludedFiles(uploaderAnalysis.getExcludedFiles());
         uploadDescriptor.setExcludedFolders(uploaderAnalysis.getExcludedFolders());
@@ -566,19 +579,11 @@ public class TableUploadController implements Initializable, DialogController {
   private void setSelection(boolean rescan) {
     selectedVpsTable = null;
     selectedVpsVersion = null;
-    this.readmeLabel.setText("–");
-    this.readmeLabel.setVisible(true);
-    this.readmeBtn.setVisible(false);
-    this.tableNameLabel.setText("–");
-    updateVpsMatch();
-    updateSummary();
-
     subfolderSupported = false;
-    updateSubfolderControls();
+    setSelectionReady(false);
+    this.fileNameField.setText("");
+    this.subfolderText.setText("");
     uploadBtn.setDisable(true);
-    this.assetsView.setVisible(false);
-    this.importMediasBox.setVisible(false);
-    updateEnablePlugins();
 
     if (this.selection != null) {
       String suffix = FilenameUtils.getExtension(this.selection.getName());
@@ -602,50 +607,20 @@ public class TableUploadController implements Initializable, DialogController {
             String analyzeVpx = uploaderAnalysis.validateAssetTypeInArchive(AssetType.VPX);
             String analyzeVpt = uploaderAnalysis.validateAssetTypeInArchive(AssetType.VPT);
             String _analyzeFpt = uploaderAnalysis.validateAssetTypeInArchive(AssetType.FPT);
-            refreshSubfolderOptions(analyzeVpx == null);
-
-            uploadBtn.setDisable(false);
             // If the analysis failed.
             if (analyzeVpx != null && analyzeVpt != null && _analyzeFpt != null) {
-              uploadBtn.setDisable(true);
               WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.no_table_file_found_in_this_archive"));
               this.selection = null;
-
-              this.fileNameField.setText("");
-              this.subfolderText.setText("");
               this.uploaderAnalysis.reset();
             }
             else {
-              String readmeText = uploaderAnalysis.getReadMeText();
-              this.readmeLabel.setText(Messages.get("tables.table_upload.no_readme_in_archive"));
-              if (!StringUtils.isEmpty(readmeText)) {
-                this.readmeBtn.setUserData(readmeText);
-                this.readmeBtn.setVisible(true);
-                this.readmeLabel.setVisible(false);
-              }
-
-              tableNameLabel.setText(uploaderAnalysis.getTableFileName(null));
-
               this.fileNameField.setText(this.selection.getAbsolutePath());
+              refreshSubfolderOptions(analyzeVpx == null);
+              setSelectionReady(true);
               resetSubfolderName();
+              this.uploadBtn.setDisable(false);
             }
-
-            updateAnalysis();
-            updateVpsMatch();
-            updateSummary();
-            this.fileBtn.setDisable(false);
-            this.cancelBtn.setDisable(false);
-
-            return;
           }
-
-          this.fileNameField.setText("");
-          this.subfolderText.setText("");
-
-          this.fileNameField.setDisable(false);
-          this.fileBtn.setDisable(false);
-          this.cancelBtn.setDisable(false);
-          this.uploadBtn.setDisable(true);
         });
       }
       else {
@@ -656,17 +631,47 @@ public class TableUploadController implements Initializable, DialogController {
         EmulatorType emulatorType = this.uploaderAnalysis.getEmulatorType();
         refreshSubfolderOptions(emulatorType != null && emulatorType.isVpxEmulator());
         this.fileNameField.setText(this.selection.getAbsolutePath());
-        this.tableNameLabel.setText(this.selection.getName());
+        setSelectionReady(true);
         resetSubfolderName();
         this.uploadBtn.setDisable(false);
-        updateAnalysis();
-        updateVpsMatch();
-        updateSummary();
       }
     }
-    else {
-      this.fileNameField.setText("");
+  }
+
+  /**
+   * Shows what was found in the selection, or the empty dialog as long as there is no file that can be uploaded.
+   */
+  private void setSelectionReady(boolean ready) {
+    selectionReady = ready;
+    fileBtn.getStyleClass().removeAll("sm-button", "sm-accent-button");
+    fileBtn.getStyleClass().add(ready ? "sm-button" : "sm-accent-button");
+    fileBtnIcon.getStyleClass().removeAll("c-icon-white", "c-icon-on-warn");
+    fileBtnIcon.getStyleClass().add(ready ? "c-icon-white" : "c-icon-on-warn");
+
+    String tableFile = getUploadTableFileName();
+    tableNameLabel.setText(tableFile != null ? tableFile : "–");
+
+    String readmeText = ready && isArchiveSelected() ? uploaderAnalysis.getReadMeText() : null;
+    boolean hasReadme = !StringUtils.isEmpty(readmeText);
+    readmeBtn.setUserData(readmeText);
+    readmeBtn.setVisible(hasReadme);
+    readmeLabel.setVisible(!hasReadme);
+    readmeLabel.setText(getNothingFoundText("tables.table_upload.no_readme_in_archive"));
+
+    updateAnalysis();
+    updateVpsMatch();
+    updateSummary();
+  }
+
+  private boolean isArchiveSelected() {
+    return selection != null && uploaderAnalysis != null && PackageUtil.isSupportedArchive(FilenameUtils.getExtension(selection.getName()));
+  }
+
+  private String getNothingFoundText(@NonNull String archiveKey) {
+    if (!selectionReady) {
+      return "–";
     }
+    return Messages.get(isArchiveSelected() ? archiveKey : "tables.table_upload.not_an_archive");
   }
 
   /**
@@ -707,38 +712,134 @@ public class TableUploadController implements Initializable, DialogController {
    */
   private void refreshSubfolderOptions(boolean enabled) {
     subfolderSupported = enabled;
-    subfolderCheckbox.setSelected((enabled && isSubfolderRequired()) || isSubfolderPreferred());
-    updateSubfolderControls();
+    useSubfolder = (enabled && isSubfolderRequired()) || isSubfolderPreferred();
+    updateOptions();
   }
 
   /**
-   * A replaced table stays where the existing one is, so the subfolder options only apply when adding or cloning.
+   * Shows the options of the selected action. A replaced table stays where the existing one is, so the subfolder options
+   * only apply when adding or cloning. Options that do not apply are disabled, not selected and tell why.
    */
-  private void updateSubfolderControls() {
-    boolean applies = subfolderSupported && uploadType != UploadType.uploadAndReplace;
-    subfolderCheckbox.setDisable(!applies || isSubfolderRequired());
-    boolean editable = applies && subfolderCheckbox.isSelected();
+  private void updateOptions() {
+    boolean replace = uploadType == UploadType.uploadAndReplace;
+    newTableOptions.setVisible(!replace);
+    replaceOptions.setVisible(replace);
+    optionsTitle.setText(Messages.get(switch (uploadType) {
+      case uploadAndReplace -> "tables.table_upload.options_replace";
+      case uploadAndClone -> "tables.table_upload.options_clone";
+      default -> "tables.table_upload.options_add";
+    }));
+
+    showOption(autofillCheckbox, selectionReady, isAutoMatch());
+    showOption(autofillReplaceCheckbox, selectionReady, isAutoMatch());
+
+    boolean subfolderAvailable = selectionReady && subfolderSupported;
+    boolean subfolderRequired = subfolderAvailable && isSubfolderRequired();
+    setOption(subfolderCheckbox, subfolderAvailable && !subfolderRequired, subfolderAvailable && useSubfolder);
+    showHint(subfolderHint, subfolderRequired ? "tables.table_upload.hint_subfolder_required"
+        : selectionReady && !subfolderSupported ? "tables.table_upload.hint_vpx_only" : null);
+    boolean editable = subfolderAvailable && useSubfolder;
     subfolderText.setDisable(!editable);
     subfolderSuggestionsBtn.setDisable(!editable);
-    boolean sharedFolders = applies && uploadType == UploadType.uploadAndImport && isPerTableEmulator() && !subfolderCheckbox.isSelected();
-    subfolderHint.setText(Messages.get(sharedFolders ? "tables.table_upload.subfolder_shared_hint" : "tables.table_upload.subfolder_description"));
-    copySharedRomFilesBox.setVisible(isCopySharedRomFilesSupported());
-    renameFolderCheckbox.setVisible(renameFolderSupported);
+
+    showOption(keepNamesCheckbox, selectionReady, serverSettings.isVpxKeepFileNames());
+    showOption(renameFolderCheckbox, selectionReady && renameFolderSupported, isRenameFolder());
+    showHint(renameFolderHint, selectionReady && !renameFolderSupported ? "tables.table_upload.hint_rename_folder_shared" : null);
+    showOption(keepDisplayNamesCheckbox, selectionReady, serverSettings.isVpxKeepDisplayNames());
+    showOption(backupTableOnOverwriteCheckbox, selectionReady, serverSettings.isBackupTableOnOverwrite());
+
+    String romBlocker = getCopySharedRomFilesBlocker();
+    setOption(copySharedRomFilesCheckbox, romBlocker == null, romBlocker == null ? copySharedRomFiles : ROM_CLONE.equals(romBlocker));
+    showHint(copySharedRomFilesHint, romBlocker != null ? romBlocker : "tables.table_upload.copy_shared_rom_files_hint");
+
+    String mediasBlocker = getImportMediasBlocker();
+    showOption(importMediasCheckbox, mediasBlocker == null, isImportMedias());
+    showHint(importMediasHint, mediasBlocker != null ? mediasBlocker : "tables.table_upload.import_medias_hint");
+
+    showOption(enablePluginsCheckbox, pluginsBlocker == null, isEnablePlugins());
+    enablePluginsCheckbox.setText(pluginsBlocker == null
+        ? Messages.get("tables.table_upload.enable_plugins_named", String.join(", ", disabledPlugins)) : Messages.get("tables.table_upload.enable_plugins"));
+    showHint(enablePluginsHint, pluginsBlocker != null ? pluginsBlocker : "tables.table_upload.enable_plugins_hint");
+
     updateTargetPath();
   }
 
   /**
-   * Only for tables with files of their own on an emulator that has a shared VPinMAME folder too. Clones always get copies.
+   * @param preferred the choice of the user, only shown if the option is available
    */
-  private boolean isCopySharedRomFilesSupported() {
-    if (selection == null || !subfolderSupported || !isPerTableEmulator() || emulatorRepresentation.isPerTableFileStructure()) {
-      return false;
+  private void showOption(@NonNull CheckBox checkBox, boolean available, boolean preferred) {
+    setOption(checkBox, available, available && preferred);
+  }
+
+  private void setOption(@NonNull CheckBox checkBox, boolean enabled, boolean selected) {
+    updatingOptions = true;
+    try {
+      checkBox.setDisable(!enabled);
+      checkBox.setSelected(selected);
     }
-    return switch (uploadType) {
-      case uploadAndImport -> subfolderCheckbox.isSelected();
-      case uploadAndReplace -> perTableGame;
-      default -> false;
-    };
+    finally {
+      updatingOptions = false;
+    }
+  }
+
+  private static void showHint(@NonNull Label label, @Nullable String key) {
+    label.setText(key != null ? Messages.get(key) : "");
+    label.setVisible(key != null);
+  }
+
+  private void onOptionChange(@NonNull CheckBox checkBox, @NonNull Consumer<Boolean> consumer) {
+    checkBox.selectedProperty().addListener((obs, o, selected) -> {
+      if (!updatingOptions) {
+        consumer.accept(selected);
+      }
+    });
+  }
+
+  private static boolean isAutoMatch() {
+    return !"false".equalsIgnoreCase(LocalUISettings.getString(AUTO_MATCH));
+  }
+
+  private static boolean isRenameFolder() {
+    return "true".equalsIgnoreCase(LocalUISettings.getString(RENAME_FOLDER));
+  }
+
+  private static boolean isImportMedias() {
+    return !"false".equalsIgnoreCase(LocalUISettings.getString(IMPORT_MEDIAS));
+  }
+
+  private static boolean isEnablePlugins() {
+    return !"false".equalsIgnoreCase(LocalUISettings.getString(ENABLE_PLUGINS));
+  }
+
+  /**
+   * Only for tables with files of their own on an emulator that has a shared VPinMAME folder too. Clones always get copies.
+   *
+   * @return message key of the reason why the ROM files can not be copied, null if the user can decide it
+   */
+  @Nullable
+  private String getCopySharedRomFilesBlocker() {
+    if (!selectionReady) {
+      return NO_FILE;
+    }
+    if (!subfolderSupported) {
+      return "tables.table_upload.hint_vpx_only";
+    }
+    if (!isPerTableEmulator()) {
+      return "tables.table_upload.hint_rom_version";
+    }
+    if (uploadType == UploadType.uploadAndReplace) {
+      if (emulatorRepresentation.isPerTableFileStructure()) {
+        return "tables.table_upload.hint_rom_not_shared";
+      }
+      return perTableGame ? null : "tables.table_upload.hint_rom_replace";
+    }
+    if (!isSubfolderUsed()) {
+      return "tables.table_upload.hint_rom_subfolder";
+    }
+    if (uploadType == UploadType.uploadAndClone) {
+      return ROM_CLONE;
+    }
+    return emulatorRepresentation.isPerTableFileStructure() ? "tables.table_upload.hint_rom_not_shared" : null;
   }
 
   private void loadPerTableGame(@NonNull GameRepresentation game) {
@@ -746,7 +847,7 @@ public class TableUploadController implements Initializable, DialogController {
         .thenAcceptLater(targets -> {
           perTableGame = targets != null && targets.getTableFolder() != null && targets.getRomFolder() != null
               && StringUtils.startsWithAny(targets.getRomFolder(), targets.getTableFolder() + "\\", targets.getTableFolder() + "/");
-          updateSubfolderControls();
+          updateOptions();
         })
         .onErrorLater(e -> LOG.warn("Failed to read the folders of the existing table: {}", e.getMessage(), e));
   }
@@ -760,7 +861,7 @@ public class TableUploadController implements Initializable, DialogController {
             .noneMatch(g -> isOtherTableOfFolder(g, game, folder)))
         .thenAcceptLater(supported -> {
           renameFolderSupported = supported;
-          updateSubfolderControls();
+          updateOptions();
         })
         .onErrorLater(e -> LOG.warn("Failed to read the tables of the folder \"{}\": {}", folder, e.getMessage(), e));
   }
@@ -796,7 +897,7 @@ public class TableUploadController implements Initializable, DialogController {
   @Nullable
   private String getNewFolderName() {
     String tableName = getUploadTableName();
-    if (tableName == null || game == null || uploadType != UploadType.uploadAndReplace || !renameFolderSupported || !renameFolderCheckbox.isSelected()) {
+    if (tableName == null || game == null || uploadType != UploadType.uploadAndReplace || !renameFolderSupported || !isRenameFolder()) {
       return null;
     }
     String name = FileUtils.toFolderName(getDefaultFolderName(tableName));
@@ -849,7 +950,7 @@ public class TableUploadController implements Initializable, DialogController {
    */
   @Nullable
   private String getVpsTableIdToLink(boolean vpsSubfolder) {
-    if (uploadType != UploadType.uploadAndImport || !autofillCheckbox.isSelected()) {
+    if (uploadType != UploadType.uploadAndImport || !isAutoMatch()) {
       return null;
     }
     if (selectedVpsTable != null) {
@@ -863,7 +964,7 @@ public class TableUploadController implements Initializable, DialogController {
   }
 
   private boolean isSubfolderUsed() {
-    return subfolderSupported && subfolderCheckbox.isSelected();
+    return subfolderSupported && useSubfolder;
   }
 
   /**
@@ -873,7 +974,7 @@ public class TableUploadController implements Initializable, DialogController {
    */
   private void updateTargetPath() {
     String path = resolveTargetPath();
-    targetPathLabel.setText(path != null ? path : "–");
+    targetPathLabel.setText(path != null ? path : Messages.get("tables.table_upload.target_none"));
     targetPathLabel.setTooltip(path != null ? new Tooltip(path) : null);
   }
 
@@ -893,7 +994,7 @@ public class TableUploadController implements Initializable, DialogController {
           return null;
         }
         String existing = game.getGameFileName();
-        String fileName = keepNamesCheckbox.isSelected() ? FilenameUtils.getName(existing) : tableFile;
+        String fileName = serverSettings.isVpxKeepFileNames() ? FilenameUtils.getName(existing) : tableFile;
         String folder = FilenameUtils.getPath(existing);
         String newFolderName = getNewFolderName();
         if (newFolderName != null) {
@@ -956,10 +1057,8 @@ public class TableUploadController implements Initializable, DialogController {
     if (tableFile != null) {
       candidates.add(new String[]{FilenameUtils.getBaseName(tableFile), Messages.get("tables.table_upload.subfolder_source_table_file")});
     }
-    if (selection != null && PackageUtil.isSupportedArchive(FilenameUtils.getExtension(selection.getName()))) {
-      if (uploaderAnalysis != null) {
-        candidates.add(new String[]{uploaderAnalysis.getTableFolderName(), Messages.get("tables.table_upload.subfolder_source_archive_folder")});
-      }
+    if (isArchiveSelected()) {
+      candidates.add(new String[]{uploaderAnalysis.getTableFolderName(), Messages.get("tables.table_upload.subfolder_source_archive_folder")});
       candidates.add(new String[]{FilenameUtils.getBaseName(selection.getName()), Messages.get("tables.table_upload.subfolder_source_archive")});
     }
     if (vpsMatchTable != null) {
@@ -1049,13 +1148,26 @@ public class TableUploadController implements Initializable, DialogController {
   }
 
   /**
-   * Only offered for archives with a medias folder next to the table. Standalone mode and
-   * emulators without a media folder use this folder directly.
+   * Only for archives with a medias folder next to the table. Emulators without a media folder use this folder directly,
+   * like the Standalone mode, where the option is hidden.
+   *
+   * @return message key of the reason why there is no media to import, null if there is some
    */
-  private void updateImportMedias() {
-    importMediasBox.setVisible(!Features.IS_STANDALONE && selection != null
-        && emulatorRepresentation != null && !StringUtils.isBlank(emulatorRepresentation.getMediaDirectory()) && uploaderAnalysis != null
-        && !uploaderAnalysis.getTableMediasFiles().isEmpty());
+  @Nullable
+  private String getImportMediasBlocker() {
+    if (!selectionReady) {
+      return NO_FILE;
+    }
+    if (!isArchiveSelected()) {
+      return "tables.table_upload.hint_medias_archive";
+    }
+    if (uploaderAnalysis.getTableMediasFiles().isEmpty()) {
+      return "tables.table_upload.hint_medias_missing";
+    }
+    if (emulatorRepresentation == null || StringUtils.isBlank(emulatorRepresentation.getMediaDirectory())) {
+      return "tables.table_upload.hint_medias_emulator";
+    }
+    return null;
   }
 
   /**
@@ -1065,182 +1177,125 @@ public class TableUploadController implements Initializable, DialogController {
   private void updateEnablePlugins() {
     int lookupId = ++pluginLookupId;
     disabledPlugins = List.of();
-    enablePluginsBox.setVisible(false);
-    GameEmulatorRepresentation emulator = emulatorRepresentation;
-    if (selection == null || uploaderAnalysis == null || emulator == null || !emulator.isVpxEmulator() || !emulator.isVpx109Emulator()
-        || !PackageUtil.isSupportedArchive(FilenameUtils.getExtension(selection.getName()))) {
-      return;
+    pluginsBlocker = getEnablePluginsBlocker();
+    if (pluginsBlocker == null) {
+      pluginsBlocker = "tables.table_upload.hint_plugins_checking";
+      int emulatorId = emulatorRepresentation.getId();
+      List<String> required = uploaderAnalysis.getRequiredVpxPlugins();
+      JFXFuture.supplyAsync(() -> client.getVpxService().getPlugins(emulatorId))
+          .thenAcceptLater(plugins -> {
+            if (lookupId != pluginLookupId) {
+              return;
+            }
+            if (plugins == null || !plugins.isIniCreated()) {
+              pluginsBlocker = "tables.table_upload.hint_plugins_unknown";
+            }
+            else {
+              disabledPlugins = plugins.findDisabledPlugins(required);
+              pluginsBlocker = disabledPlugins.isEmpty() ? "tables.table_upload.hint_plugins_none" : null;
+            }
+            updateOptions();
+          })
+          .onErrorLater(e -> {
+            LOG.warn("Failed to read the VPX plugins: {}", e.getMessage(), e);
+            if (lookupId == pluginLookupId) {
+              pluginsBlocker = "tables.table_upload.hint_plugins_unknown";
+              updateOptions();
+            }
+          });
     }
-    List<String> required = uploaderAnalysis.getRequiredVpxPlugins();
-    if (required.isEmpty()) {
-      return;
+    updateOptions();
+  }
+
+  /**
+   * @return message key of the reason why no plugins can be enabled, null if the ones of the emulator have to be checked
+   */
+  @Nullable
+  private String getEnablePluginsBlocker() {
+    if (!selectionReady) {
+      return NO_FILE;
     }
-    JFXFuture.supplyAsync(() -> client.getVpxService().getPlugins(emulator.getId()))
-        .thenAcceptLater(plugins -> {
-          if (lookupId != pluginLookupId || plugins == null || !plugins.isIniCreated()) {
-            return;
-          }
-          disabledPlugins = plugins.findDisabledPlugins(required);
-          enablePluginsCheckbox.setText(Messages.get("tables.table_move_copy.enable_plugins", String.join(", ", disabledPlugins)));
-          enablePluginsBox.setVisible(!disabledPlugins.isEmpty());
-        })
-        .onErrorLater(e -> LOG.warn("Failed to read the VPX plugins: {}", e.getMessage(), e));
+    if (emulatorRepresentation == null || !emulatorRepresentation.isVpxEmulator() || !emulatorRepresentation.isVpx109Emulator()) {
+      return "tables.table_upload.hint_plugins_version";
+    }
+    if (!isArchiveSelected()) {
+      return "tables.table_upload.hint_plugins_archive";
+    }
+    return uploaderAnalysis.getRequiredVpxPlugins().isEmpty() ? "tables.table_upload.hint_plugins_none" : null;
   }
 
   private void updateAnalysis() {
-    updateImportMedias();
     updateEnablePlugins();
-    if (uploaderAnalysis == null) {
-      assetsView.setVisible(false);
-      return;
+
+    assetsBox.getChildren().clear();
+    int exclusions = 0;
+    if (selectionReady && isArchiveSelected()) {
+      exclusions = uploaderAnalysis.getExclusions().size();
+      addAssetPill(AssetType.DIRECTB2S, "backglass", null);
+      addAssetPill(AssetType.ROM, "rom", uploaderAnalysis::getRomFromArchive);
+      addAssetPill(AssetType.PUP_PACK, "pup_pack", uploaderAnalysis::getRomFromPupPack);
+      addAssetPill(AssetType.ALT_COLOR, "alt_color", null);
+      addAssetPill(AssetType.ALT_SOUND, "alt_sound", null);
+      addAssetPill(AssetType.DMD_PACK, "dmd_pack", uploaderAnalysis::getDMDPath);
+      addAssetPill(AssetType.MUSIC, "music_pack", null);
+      addAssetPill(AssetType.FRONTEND_MEDIA, "media_pack_for_popper_screens", null);
+      addAssetPill(AssetType.INI, "ini_file", () -> uploaderAnalysis.getFileNameForAssetType(AssetType.INI));
+      addAssetPill(AssetType.VBS, "vbs_file", null);
+      addAssetPill(AssetType.NIX, "nix_file", null);
+      addAssetPill(AssetType.SCV, "scv_file", null);
+      addAssetPill(AssetType.POV, "pov_file", null);
+      addAssetPill(AssetType.RES, "res_file", () -> uploaderAnalysis.getFileNameForAssetType(AssetType.RES));
+      addAssetPill(AssetType.CFG, "cfg_file", () -> uploaderAnalysis.getFileNameForAssetType(AssetType.CFG));
+      addAssetPill(AssetType.NV, "nv_file", () -> uploaderAnalysis.getFileNameForAssetType(AssetType.NV));
     }
 
-    assetFilterBtn.setText(Messages.get("tables.table_upload.filter_selection"));
+    boolean empty = assetsBox.getChildren().isEmpty();
+    assetsBox.setVisible(!empty);
+    noAssetsLabel.setVisible(empty);
+    noAssetsLabel.setText(getNothingFoundText("tables.table_upload.no_assets_in_archive"));
+
+    // keep the filter button reachable if all assets have been excluded
+    assetFilterBtn.setDisable(empty && exclusions == 0);
     assetFilterBtn.getStyleClass().remove("sm-danger-button");
-    if (!uploaderAnalysis.getExclusions().isEmpty()) {
+    assetFilterBtn.setText(Messages.get("tables.table_upload.filter"));
+    if (exclusions > 0) {
       assetFilterBtn.getStyleClass().add("sm-danger-button");
-      if (uploaderAnalysis.getExclusions().size() == 1) {
-        assetFilterBtn.setText(Messages.get("tables.table_upload.filter_selection_excluded_asset", uploaderAnalysis.getExclusions().size()));
-      }
-      else {
-        assetFilterBtn.setText(Messages.get("tables.table_upload.filter_selection_excluded_assets", uploaderAnalysis.getExclusions().size()));
-      }
+      assetFilterBtn.setText(Messages.get("tables.table_upload.filter_excluded", exclusions));
     }
-
-    assetPupPackLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.PUP_PACK) == null);
-    assetAltSoundLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.ALT_SOUND) == null);
-    assetAltColorLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.ALT_COLOR) == null);
-    assetMediaLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.FRONTEND_MEDIA) == null);
-    assetMusicLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.MUSIC) == null);
-    assetBackglassLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.DIRECTB2S) == null);
-    assetIniLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.INI) == null);
-    assetVbsLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.VBS) == null);
-    assetNixLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.NIX) == null);
-    assetScvLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.SCV) == null);
-    assetPovLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.POV) == null);
-    assetResLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.RES) == null);
-    assetDmdLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.DMD_PACK) == null);
-    assetRomLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.ROM) == null);
-    assetCfgLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.CFG) == null);
-    assetNvRamLabel.setVisible(uploaderAnalysis.validateAssetTypeInArchive(AssetType.NV) == null);
-
-
-    assetAltSoundLabel.setText(pillText(Messages.get("tables.table_upload.alt_sound")));
-    assetAltColorLabel.setText(pillText(Messages.get("tables.table_upload.alt_color")));
-    assetMediaLabel.setText(pillText(Messages.get("tables.table_upload.media_pack_for_popper_screens")));
-    assetMusicLabel.setText(pillText(Messages.get("tables.table_upload.music_pack")));
-    assetBackglassLabel.setText(pillText(Messages.get("tables.table_upload.backglass")));
-    assetPovLabel.setText(pillText(Messages.get("tables.table_upload.pov_file")));
-    assetVbsLabel.setText(pillText(Messages.get("tables.table_upload.vbs_file")));
-    assetNixLabel.setText(pillText(Messages.get("tables.table_upload.nix_file")));
-    assetScvLabel.setText(pillText(Messages.get("tables.table_upload.scv_file")));
-    FrontendUtil.replaceName(assetMediaLabel, client.getFrontendService().getFrontendCached());
-
-    assetCfgLabel.setText(pillText(Messages.get("tables.table_upload.cfg_file")));
-    if (assetCfgLabel.isVisible()) {
-      assetCfgLabel.setText(pillText(Messages.get("tables.table_upload.cfg_file_named", uploaderAnalysis.getFileNameForAssetType(AssetType.CFG))));
-    }
-
-    assetDmdLabel.setText(pillText(Messages.get("tables.table_upload.dmd_pack")));
-    if (assetDmdLabel.isVisible()) {
-      assetDmdLabel.setText(pillText(Messages.get("tables.table_upload.dmd_pack_named", uploaderAnalysis.getDMDPath())));
-    }
-
-    assetNvRamLabel.setText(pillText(Messages.get("tables.table_upload.nv_file")));
-    if (assetNvRamLabel.isVisible()) {
-      assetNvRamLabel.setText(pillText(Messages.get("tables.table_upload.nv_file_named", uploaderAnalysis.getFileNameForAssetType(AssetType.NV))));
-    }
-
-    assetPupPackLabel.setText(pillText(Messages.get("tables.table_upload.pup_pack")));
-    if (assetPupPackLabel.isVisible()) {
-      assetPupPackLabel.setText(pillText(Messages.get("tables.table_upload.pup_pack_named", uploaderAnalysis.getRomFromPupPack())));
-    }
-
-    assetIniLabel.setText(pillText(Messages.get("tables.table_upload.ini_file")));
-    if (assetIniLabel.isVisible()) {
-      assetIniLabel.setText(pillText(Messages.get("tables.table_upload.ini_file_named", uploaderAnalysis.getFileNameForAssetType(AssetType.INI))));
-    }
-
-    assetResLabel.setText(pillText(Messages.get("tables.table_upload.res_file")));
-    if (assetResLabel.isVisible()) {
-      assetResLabel.setText(pillText(Messages.get("tables.table_upload.res_file_named", uploaderAnalysis.getFileNameForAssetType(AssetType.RES))));
-    }
-
-    assetRomLabel.setText(pillText(Messages.get("tables.table_upload.rom")));
-    if (assetRomLabel.isVisible()) {
-      assetRomLabel.setText(pillText(Messages.get("tables.table_upload.rom_named", uploaderAnalysis.getRomFromArchive())));
-    }
-
-    assetsView.setVisible(assetBackglassLabel.isVisible()
-        || assetAltSoundLabel.isVisible()
-        || assetAltColorLabel.isVisible()
-        || assetPovLabel.isVisible()
-        || assetIniLabel.isVisible()
-        || assetVbsLabel.isVisible()
-        || assetNixLabel.isVisible()
-        || assetScvLabel.isVisible()
-        || assetDmdLabel.isVisible()
-        || assetResLabel.isVisible()
-        || assetCfgLabel.isVisible()
-        || assetNvRamLabel.isVisible()
-        || assetMusicLabel.isVisible()
-        || assetMediaLabel.isVisible()
-        || assetBackglassLabel.isVisible()
-        || assetPupPackLabel.isVisible()
-        || assetRomLabel.isVisible()
-        // keep the filter button reachable if all assets have been excluded
-        || !uploaderAnalysis.getExclusions().isEmpty());
   }
 
-  private void updateContentHeight() {
-    if (!(root instanceof Region rootRegion) || contentScroll.getHeight() <= 0) {
+  /**
+   * @param name the name of the file, ROM, … shown as tooltip
+   */
+  private void addAssetPill(@NonNull AssetType assetType, @NonNull String key, @Nullable Supplier<String> name) {
+    if (uploaderAnalysis.validateAssetTypeInArchive(assetType) != null) {
       return;
     }
-    // everything outside the viewport: header, footer, scroll pane insets
-    Insets insets = contentScroll.getInsets();
-    double chrome = rootRegion.getHeight() - (contentScroll.getHeight() - insets.getTop() - insets.getBottom());
-    // pixel snapping rounds the parts up, so leave a pixel
-    double viewport = Math.min(contentBox.getHeight(), Math.floor(MAX_DIALOG_HEIGHT - Math.ceil(chrome)) - 1);
-    if (viewport > 0 && Math.abs(contentScroll.getPrefViewportHeight() - viewport) > 0.5) {
-      contentScroll.setPrefViewportHeight(viewport);
-      if (stage != null && stage.isShowing() && !userSized) {
-        Platform.runLater(() -> {
-          if (!userSized) {
-            autoSizing = true;
-            try {
-              stage.sizeToScene();
-            }
-            finally {
-              autoSizing = false;
-            }
-          }
-        });
-      }
+    String text = pillText(Messages.get("tables.table_upload." + key));
+    Label pill = new Label(FrontendUtil.replaceName(text, client.getFrontendService().getFrontendCached()));
+    pill.getStyleClass().addAll("sm-pill", "sm-pill-unknown");
+    String tooltip = name != null ? name.get() : null;
+    if (!StringUtils.isEmpty(tooltip)) {
+      pill.setTooltip(new Tooltip(tooltip));
     }
+    assetsBox.getChildren().add(pill);
   }
 
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
-    assetsView.managedProperty().bindBidirectional(assetsView.visibleProperty());
-    assetsView.setVisible(false);
+    for (Node node : List.of(subfolderHint, renameFolderHint, importMediasBox, assetsBox, noAssetsLabel, assetsSpacer,
+        readmeLabel, readmeBtn, vpsMatchLabel, vpsSearchField, vpsSpacer, vpsBadge, selectedTableCaption)) {
+      node.managedProperty().bind(node.visibleProperty());
+    }
+    assetsSpacer.visibleProperty().bind(noAssetsLabel.visibleProperty());
+    vpsSpacer.visibleProperty().bind(vpsSearchField.visibleProperty().not());
     // a FlowPane reports its height for prefWrapLength, so wrap at the real width (otherwise the row gets too tall)
     assetsBox.widthProperty().addListener((obs, o, n) -> {
       if (n.doubleValue() > 0) {
         assetsBox.setPrefWrapLength(n.doubleValue());
       }
     });
-    // a ScrollPane measures its content without a width (wrapped labels would be cut off), so the viewport follows
-    // the laid out content, capped to keep the dialog within MAX_DIALOG_HEIGHT
-    contentBox.heightProperty().addListener((obs, o, n) -> updateContentHeight());
-    readmeLabel.managedProperty().bindBidirectional(readmeLabel.visibleProperty());
-    readmeBtn.managedProperty().bindBidirectional(readmeBtn.visibleProperty());
-
-    readmeBtn.setVisible(false);
-
     uiSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.UI_SETTINGS, UISettings.class);
-
-    assetPupPackLabel.managedProperty().bindBidirectional(assetPupPackLabel.visibleProperty());
-    assetMediaLabel.managedProperty().bindBidirectional(assetMediaLabel.visibleProperty());
 
     root.setOnDragOver(new FileSelectorDragEventHandler(root, "vpx", "vpt", PackageUtil.ARCHIVE_ZIP, PackageUtil.ARCHIVE_RAR, PackageUtil.ARCHIVE_7Z));
     root.setOnDragDropped(new FileSelectorDropEventHandler(fileNameField, file -> {
@@ -1251,9 +1306,11 @@ public class TableUploadController implements Initializable, DialogController {
     serverSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.SERVER_SETTINGS, ServerSettings.class);
     Frontend frontend = client.getFrontendService().getFrontendCached();
 
-    tableNameLabel.setText("–");
-    readmeLabel.setText("–");
-
+    // only a button that can be used is highlighted, without a file this is "Choose file…"
+    this.uploadBtn.disabledProperty().addListener((obs, o, disabled) -> {
+      uploadBtn.getStyleClass().removeAll("submit-button", "default-button");
+      uploadBtn.getStyleClass().add(disabled ? "default-button" : "submit-button");
+    });
     this.selection = null;
     this.uploadBtn.setDisable(true);
     this.fileNameField.textProperty().addListener((observableValue, s, t1) -> uploadBtn.setDisable(StringUtils.isEmpty(t1)));
@@ -1268,24 +1325,17 @@ public class TableUploadController implements Initializable, DialogController {
     emulatorCombo.setValue(emulatorRepresentation);
     emulatorCombo.valueProperty().addListener((observableValue, gameEmulatorRepresentation, t1) -> {
       emulatorRepresentation = t1;
-      refreshSubfolderOptions(t1 != null && t1.isVpxEmulator() && selection != null);
+      refreshSubfolderOptions(t1 != null && t1.isVpxEmulator() && selectionReady);
       if (this.game != null) {
         boolean sameEmulator = t1.getId() == game.getEmulatorId();
         uploadAndImportRadio.setSelected(true);
         setTableOptionsEnabled(sameEmulator);
       }
       updateVpsMatch();
-      updateImportMedias();
       updateEnablePlugins();
 
       EmulatorType emulatorType = emulatorRepresentation.getType();
-      if (this.uploaderAnalysis != null) {
-        this.uploadBtn.setDisable(!this.uploaderAnalysis.getEmulatorType().equals(emulatorType));
-      }
-      else if (selection != null) {
-        UploaderAnalysis analysis = new UploaderAnalysis(Features.PUPPACKS_ENABLED, selection);
-        this.uploadBtn.setDisable(!analysis.getEmulatorType().equals(emulatorType));
-      }
+      this.uploadBtn.setDisable(!selectionReady || !emulatorType.equals(this.uploaderAnalysis.getEmulatorType()));
     });
 
     ToggleGroup toggleGroup = new ToggleGroup();
@@ -1297,69 +1347,52 @@ public class TableUploadController implements Initializable, DialogController {
     FrontendUtil.replaceName(uploadAndReplaceDescription, frontend);
     FrontendUtil.replaceName(uploadAndCloneDescription, frontend);
 
-    keepNamesCheckbox.setSelected(serverSettings.isVpxKeepFileNames());
-    keepNamesCheckbox.selectedProperty().addListener((observableValue, aBoolean, t1) -> {
-      uploadAndReplaceRadio.setSelected(true);
-      serverSettings.setVpxKeepFileNames(t1);
+    onOptionChange(keepNamesCheckbox, selected -> {
+      serverSettings.setVpxKeepFileNames(selected);
       client.getPreferenceService().setJsonPreference(serverSettings);
-    });
-
-    keepDisplayNamesCheckbox.setSelected(serverSettings.isVpxKeepDisplayNames());
-    keepDisplayNamesCheckbox.selectedProperty().addListener((observableValue, aBoolean, t1) -> {
-      uploadAndReplaceRadio.setSelected(true);
-      serverSettings.setVpxKeepDisplayNames(t1);
-      client.getPreferenceService().setJsonPreference(serverSettings);
-    });
-
-    renameFolderCheckbox.managedProperty().bind(renameFolderCheckbox.visibleProperty());
-    renameFolderCheckbox.setVisible(false);
-    renameFolderCheckbox.setSelected("true".equalsIgnoreCase(LocalUISettings.getString(RENAME_FOLDER)));
-    renameFolderCheckbox.selectedProperty().addListener((obs, o, n) -> {
-      uploadAndReplaceRadio.setSelected(true);
-      LocalUISettings.saveProperty(RENAME_FOLDER, String.valueOf(n));
       updateTargetPath();
     });
-
-    backupTableOnOverwriteCheckbox.setSelected(serverSettings.isBackupTableOnOverwrite());
-    backupTableOnOverwriteCheckbox.selectedProperty().addListener((observableValue, aBoolean, t1) -> {
-      uploadAndReplaceRadio.setSelected(true);
-      serverSettings.setBackupTableOnOverwrite(t1);
+    onOptionChange(keepDisplayNamesCheckbox, selected -> {
+      serverSettings.setVpxKeepDisplayNames(selected);
+      client.getPreferenceService().setJsonPreference(serverSettings);
+    });
+    onOptionChange(renameFolderCheckbox, selected -> {
+      LocalUISettings.saveProperty(RENAME_FOLDER, String.valueOf(selected));
+      updateTargetPath();
+    });
+    onOptionChange(backupTableOnOverwriteCheckbox, selected -> {
+      serverSettings.setBackupTableOnOverwrite(selected);
       client.getPreferenceService().setJsonPreference(serverSettings);
       updateSummary();
     });
-
-    autofillCheckbox.setSelected(!"false".equalsIgnoreCase(LocalUISettings.getString(AUTO_MATCH)));
-    autofillCheckbox.selectedProperty().addListener((observableValue, aBoolean, t1) -> {
-      LocalUISettings.saveProperty(AUTO_MATCH, String.valueOf(t1));
-      updateVpsMatch();
-    });
+    for (CheckBox checkBox : List.of(autofillCheckbox, autofillReplaceCheckbox)) {
+      onOptionChange(checkBox, selected -> {
+        LocalUISettings.saveProperty(AUTO_MATCH, String.valueOf(selected));
+        updateOptions();
+        updateVpsMatch();
+      });
+    }
 
     // the whole option card selects its radio button
     uploadImportBox.setOnMouseClicked(e -> selectOption(uploadAndImportRadio));
     uploadReplaceBox.setOnMouseClicked(e -> selectOption(uploadAndReplaceRadio));
     uploadCloneBox.setOnMouseClicked(e -> selectOption(uploadAndCloneRadio));
 
-    importMediasBox.managedProperty().bind(importMediasBox.visibleProperty());
-    importMediasBox.setVisible(false);
+    importMediasBox.setVisible(!Features.IS_STANDALONE);
     importMediasCheckbox.setText(Messages.get("tables.table_upload.import_medias", frontend.getName()));
-    importMediasHint.setText(Messages.get("tables.table_upload.import_medias_hint", frontend.getName()));
-    importMediasCheckbox.setSelected(!"false".equalsIgnoreCase(LocalUISettings.getString(IMPORT_MEDIAS)));
-    importMediasCheckbox.selectedProperty().addListener((obs, o, n) -> LocalUISettings.saveProperty(IMPORT_MEDIAS, String.valueOf(n)));
+    onOptionChange(importMediasCheckbox, selected -> LocalUISettings.saveProperty(IMPORT_MEDIAS, String.valueOf(selected)));
 
-    copySharedRomFilesBox.managedProperty().bind(copySharedRomFilesBox.visibleProperty());
-    copySharedRomFilesBox.setVisible(false);
     // only for this upload, the default is changed in the server settings
-    copySharedRomFilesCheckbox.setSelected(serverSettings.isCopySharedRomFiles());
+    copySharedRomFiles = serverSettings.isCopySharedRomFiles();
+    onOptionChange(copySharedRomFilesCheckbox, selected -> copySharedRomFiles = selected);
 
-    enablePluginsBox.managedProperty().bind(enablePluginsBox.visibleProperty());
-    enablePluginsBox.setVisible(false);
-    enablePluginsCheckbox.setSelected(!"false".equalsIgnoreCase(LocalUISettings.getString(ENABLE_PLUGINS)));
-    enablePluginsCheckbox.selectedProperty().addListener((obs, o, n) -> LocalUISettings.saveProperty(ENABLE_PLUGINS, String.valueOf(n)));
+    onOptionChange(enablePluginsCheckbox, selected -> LocalUISettings.saveProperty(ENABLE_PLUGINS, String.valueOf(selected)));
 
-    subfolderCheckbox.setSelected(isSubfolderPreferred());
-    subfolderCheckbox.selectedProperty().addListener((observableValue, aBoolean, t1) -> {
-      updateSubfolderControls();
-      saveSubfolderPreference(t1);
+    useSubfolder = isSubfolderPreferred();
+    onOptionChange(subfolderCheckbox, selected -> {
+      useSubfolder = selected;
+      saveSubfolderPreference(selected);
+      updateOptions();
     });
     // a single folder: characters Windows does not allow in a folder name are dropped while typing
     subfolderText.setTextFormatter(new TextFormatter<String>(change -> {
@@ -1369,18 +1402,14 @@ public class TableUploadController implements Initializable, DialogController {
       return change;
     }));
     subfolderText.textProperty().addListener((obs, o, n) -> updateTargetPath());
-    vpsMatchLabel.managedProperty().bind(vpsMatchLabel.visibleProperty());
-    vpsSearchField.managedProperty().bind(vpsSearchField.visibleProperty());
     vpsSearchField.setVisible(false);
-    vpsEditBtn.setVisible(false);
-    // stays managed when it is hidden: the facts row and the dialog would change their height otherwise
-    vpsVersionCombo.setVisible(false);
-    vpsVersionCombo.setCellFactory(c -> new UploadVersionCell(false));
-    vpsVersionCombo.setButtonCell(new UploadVersionCell(true));
+    vpsVersionCombo.setCellFactory(c -> new UploadVersionCell(vpsVersionCombo));
+    vpsVersionCombo.setButtonCell(new UploadVersionCell());
+    vpsVersionCombo.setVisibleRowCount(5);
     vpsVersionCombo.valueProperty().addListener((obs, o, version) -> {
       if (!updatingVpsVersions) {
         selectedVpsVersion = version == AUTO_VERSION ? null : version;
-        updateVpsGuessedBadge();
+        updateVpsBadge();
       }
     });
     // the dialog would be closed otherwise
@@ -1402,8 +1431,6 @@ public class TableUploadController implements Initializable, DialogController {
     });
 
     subfolderSuggestionsBtn.setOnShowing(e -> buildSubfolderSuggestions());
-    keepNamesCheckbox.selectedProperty().addListener((obs, o, n) -> updateTargetPath());
-    updateSubfolderControls();
 
     uploadAndCloneRadio.selectedProperty().addListener(new ChangeListener<Boolean>() {
       @Override
@@ -1454,54 +1481,12 @@ public class TableUploadController implements Initializable, DialogController {
     });
 
     uploadImportBox.getStyleClass().add("sm-option-card-selected");
-
-    assetPupPackLabel.managedProperty().bindBidirectional(assetPupPackLabel.visibleProperty());
-    assetMusicLabel.managedProperty().bindBidirectional(assetMusicLabel.visibleProperty());
-    assetMediaLabel.managedProperty().bindBidirectional(assetMediaLabel.visibleProperty());
-    assetAltColorLabel.managedProperty().bindBidirectional(assetAltColorLabel.visibleProperty());
-    assetAltSoundLabel.managedProperty().bindBidirectional(assetAltSoundLabel.visibleProperty());
-    assetBackglassLabel.managedProperty().bindBidirectional(assetBackglassLabel.visibleProperty());
-    assetRomLabel.managedProperty().bindBidirectional(assetRomLabel.visibleProperty());
-    assetDmdLabel.managedProperty().bindBidirectional(assetDmdLabel.visibleProperty());
-    assetResLabel.managedProperty().bindBidirectional(assetResLabel.visibleProperty());
-    assetPovLabel.managedProperty().bindBidirectional(assetPovLabel.visibleProperty());
-    assetIniLabel.managedProperty().bindBidirectional(assetIniLabel.visibleProperty());
-    assetVbsLabel.managedProperty().bindBidirectional(assetVbsLabel.visibleProperty());
-    assetNixLabel.managedProperty().bindBidirectional(assetNixLabel.visibleProperty());
-    assetScvLabel.managedProperty().bindBidirectional(assetScvLabel.visibleProperty());
-    assetCfgLabel.managedProperty().bindBidirectional(assetCfgLabel.visibleProperty());
-    assetNvRamLabel.managedProperty().bindBidirectional(assetNvRamLabel.visibleProperty());
-
-    assetPupPackLabel.setVisible(false);
-    assetMediaLabel.setVisible(false);
-    assetMusicLabel.setVisible(false);
-    assetAltSoundLabel.setVisible(false);
-    assetAltColorLabel.setVisible(false);
-    assetBackglassLabel.setVisible(false);
-    assetResLabel.setVisible(false);
-    assetRomLabel.setVisible(false);
-    assetDmdLabel.setVisible(false);
-    assetIniLabel.setVisible(false);
-    assetVbsLabel.setVisible(false);
-    assetNixLabel.setVisible(false);
-    assetScvLabel.setVisible(false);
-    assetPovLabel.setVisible(false);
-    assetNvRamLabel.setVisible(false);
-    assetCfgLabel.setVisible(false);
+    setSelectionReady(false);
   }
 
   public void setGame(@NonNull Stage stage, @Nullable GameRepresentation game, @Nullable UploadType uploadType, UploaderAnalysis analysis, @Nullable Runnable finalizer) {
     this.stage = stage;
     this.finalizer = finalizer;
-    // a size restored from the last session is kept, otherwise the height follows the content until the user resizes
-    userSized = stage.getWidth() > 0 && stage.getHeight() > 0;
-    stage.heightProperty().addListener((obs, o, n) -> {
-      // sizeToScene may report the new height later, so a height matching the content is not a user resize either
-      if (stage.isShowing() && !autoSizing && o.doubleValue() > 0 && root instanceof Region rootRegion
-          && Math.abs(n.doubleValue() - rootRegion.prefHeight(rootRegion.getWidth())) > 2) {
-        userSized = true;
-      }
-    });
     this.uploaderAnalysis = analysis;
 
     if (!StringUtils.isEmpty(uiSettings.getDefaultUploadMode()) && uploadType == null) {
@@ -1515,8 +1500,7 @@ public class TableUploadController implements Initializable, DialogController {
     this.game = game;
 
     if (game != null) {
-      this.replaceTargetLabel.setText(game.getGameDisplayName());
-      this.cloneTargetLabel.setText(game.getGameDisplayName());
+      this.selectedTableLabel.setText(game.getGameDisplayName());
 
       GameEmulatorRepresentation gameEmulator = Studio.client.getEmulatorService().getGameEmulator(game.getEmulatorId());
       emulatorCombo.setValue(gameEmulator);
@@ -1524,8 +1508,8 @@ public class TableUploadController implements Initializable, DialogController {
       loadRenameFolderSupported(game);
     }
     else {
-      this.replaceTargetLabel.setText(Messages.get("tables.table_upload.no_table_selected"));
-      this.cloneTargetLabel.setText(Messages.get("tables.table_upload.no_table_selected"));
+      this.selectedTableCaption.setVisible(false);
+      this.selectedTableLabel.setText(Messages.get("tables.table_upload.no_table_selected"));
       setTableOptionsEnabled(false);
     }
 
@@ -1576,10 +1560,10 @@ public class TableUploadController implements Initializable, DialogController {
 
   @Nullable
   private String getUploadTableFileName() {
-    if (selection == null) {
+    if (!selectionReady || selection == null) {
       return null;
     }
-    return uploaderAnalysis != null ? uploaderAnalysis.getTableFileName(selection.getName()) : selection.getName();
+    return isArchiveSelected() ? uploaderAnalysis.getTableFileName(selection.getName()) : selection.getName();
   }
 
   @Nullable
@@ -1615,7 +1599,15 @@ public class TableUploadController implements Initializable, DialogController {
   private void setVpsSearchVisible(boolean visible) {
     vpsSearchField.setVisible(visible);
     vpsMatchLabel.setVisible(!visible);
-    vpsEditBtn.setDisable(visible);
+    updateVpsEditBtn();
+    updateVpsBadge();
+  }
+
+  /**
+   * Only the entry of a new table can be selected, a replaced or cloned one keeps the entry of the existing table.
+   */
+  private void updateVpsEditBtn() {
+    vpsEditBtn.setDisable(vpsSearchField.isVisible() || !selectionReady || isExistingTableUpload() || !isAutoMatch());
   }
 
   private void showVpsMatch(@NonNull VpsTable vpsTable) {
@@ -1623,13 +1615,17 @@ public class TableUploadController implements Initializable, DialogController {
     vpsMatchLabel.setText(vpsTable.getDisplayName());
     vpsMatchLabel.getStyleClass().remove("sm-hint");
     vpsMatchLabel.getStyleClass().addAll("sm-text", "sm-version-ok");
-    vpsMatchLabel.setGraphic(vpsMatchIcon);
     updateDefaultSubfolderName();
     // the new folder name of a replaced table may be the VPS name
     updateTargetPath();
-    if (!isExistingTableUpload()) {
+    if (isExistingTableUpload()) {
+      VpsTableVersion version = isAutoMatch() ? AUTO_VERSION : KEPT_VERSION;
+      showVpsVersions(List.of(version), version);
+    }
+    else {
       showVpsVersions(vpsTable);
     }
+    updateVpsBadge();
   }
 
   /**
@@ -1644,28 +1640,58 @@ public class TableUploadController implements Initializable, DialogController {
     if (selectedVpsVersion != null && !versions.contains(selectedVpsVersion)) {
       selectedVpsVersion = null;
     }
-    boolean available = !versions.isEmpty();
+    if (versions.isEmpty()) {
+      showVpsVersions(List.of(NO_VERSION), NO_VERSION);
+      return;
+    }
     versions.addFirst(AUTO_VERSION);
+    showVpsVersions(versions, selectedVpsVersion != null ? selectedVpsVersion : AUTO_VERSION);
+  }
 
+  /**
+   * The combo box is disabled if there is only a placeholder to show.
+   */
+  private void showVpsVersions(@NonNull List<VpsTableVersion> versions, @NonNull VpsTableVersion selected) {
     updatingVpsVersions = true;
     try {
-      vpsVersionCombo.setItems(FXCollections.observableList(versions));
-      vpsVersionCombo.setValue(selectedVpsVersion != null ? selectedVpsVersion : AUTO_VERSION);
+      // copied: the combo box looks up null, which the lists of List.of() do not allow
+      vpsVersionCombo.setItems(FXCollections.observableArrayList(versions));
+      vpsVersionCombo.setValue(selected);
     }
     finally {
       updatingVpsVersions = false;
     }
-    vpsVersionCombo.setVisible(available);
-    updateVpsGuessedBadge();
+    vpsVersionCombo.setDisable(selected == NO_VERSION || isExistingTableUpload());
+  }
+
+  private static VpsTableVersion createPlaceholderVersion(@NonNull String id) {
+    VpsTableVersion version = new VpsTableVersion();
+    version.setId(id);
+    return version;
   }
 
   private boolean isExistingTableUpload() {
     return game != null && (uploadType == UploadType.uploadAndReplace || uploadType == UploadType.uploadAndClone);
   }
 
-  private void updateVpsGuessedBadge() {
-    // only toggle the visibility: the pill is taller than the caption, unmanaging it would make the facts row jump
-    vpsGuessedBadge.setVisible(!isExistingTableUpload() && selectedVpsTable == null && selectedVpsVersion == null);
+  /**
+   * "Guessed" for the entry of a new table unless the user has selected it. The one of an existing table is only "Kept"
+   * without auto-match, otherwise the server matches the table again and may change it.
+   */
+  private void updateVpsBadge() {
+    boolean existingTable = isExistingTableUpload();
+    boolean kept = existingTable && !isAutoMatch();
+    String key = kept ? "tables.table_upload.vps_match_kept"
+        : existingTable ? "tables.table_upload.vps_match_current" : "tables.table_upload.vps_match_guessed";
+    vpsBadge.setText(Messages.get(key));
+    Tooltip tooltip = null;
+    if (!kept) {
+      tooltip = new Tooltip(Messages.get(key + "_tooltip"));
+      tooltip.setWrapText(true);
+      tooltip.setMaxWidth(360);
+    }
+    vpsBadge.setTooltip(tooltip);
+    vpsBadge.setVisible(vpsMatchTable != null && !vpsSearchField.isVisible() && (existingTable || (selectedVpsTable == null && selectedVpsVersion == null)));
   }
 
   /**
@@ -1676,20 +1702,17 @@ public class TableUploadController implements Initializable, DialogController {
   private void updateVpsMatch() {
     int lookupId = ++vpsLookupId;
     vpsMatchTable = null;
-    vpsMatchLabel.setGraphic(null);
     vpsMatchLabel.getStyleClass().removeAll("sm-hint", "sm-text", "sm-version-ok");
     vpsMatchLabel.getStyleClass().add("sm-hint");
 
     boolean existingTable = isExistingTableUpload();
-    vpsVersionCombo.setVisible(false);
-    updateVpsGuessedBadge();
+    showVpsVersions(List.of(NO_VERSION), NO_VERSION);
 
     // the name of the previous match does not apply anymore
     updateDefaultSubfolderName();
 
     String tableName = getUploadTableName();
     setVpsSearchVisible(false);
-    vpsEditBtn.setVisible(tableName != null && !existingTable && autofillCheckbox.isSelected());
     if (tableName == null) {
       vpsMatchLabel.setText("–");
       return;
@@ -1698,7 +1721,7 @@ public class TableUploadController implements Initializable, DialogController {
       showOriginalVpsMapping(lookupId);
       return;
     }
-    if (!autofillCheckbox.isSelected()) {
+    if (!isAutoMatch()) {
       vpsMatchLabel.setText(Messages.get("tables.table_upload.vps_match_disabled"));
       return;
     }
@@ -1767,7 +1790,7 @@ public class TableUploadController implements Initializable, DialogController {
       case uploadAndReplace: {
         uploadBtn.setText(Messages.get("tables.table_upload.upload_and_replace"));
         if (tableName != null) {
-          String key = backupTableOnOverwriteCheckbox.isSelected() ? "tables.table_upload.summary_replace_backup" : "tables.table_upload.summary_replace";
+          String key = serverSettings.isBackupTableOnOverwrite() ? "tables.table_upload.summary_replace_backup" : "tables.table_upload.summary_replace";
           summaryLabel.setText(Messages.get(key, gameName, tableName));
         }
         break;
@@ -1787,9 +1810,9 @@ public class TableUploadController implements Initializable, DialogController {
       }
     }
     if (tableName == null) {
-      summaryLabel.setText(Messages.get("tables.table_upload.select_or_drop_a_table_or_archive_file"));
+      summaryLabel.setText(Messages.get("tables.table_upload.summary_empty"));
     }
-    updateSubfolderControls();
+    updateOptions();
   }
 
   @Override
@@ -1801,8 +1824,11 @@ public class TableUploadController implements Initializable, DialogController {
   }
 
   private static class UploadVersionCell extends VpsTableVersionCell {
-    private UploadVersionCell(boolean compact) {
-      super(compact);
+    private UploadVersionCell() {
+    }
+
+    private UploadVersionCell(ComboBox<?> popupOwner) {
+      super(popupOwner);
     }
 
     @Override
@@ -1811,6 +1837,14 @@ public class TableUploadController implements Initializable, DialogController {
       if (item == AUTO_VERSION && !empty) {
         setGraphic(null);
         setText(Messages.get("tables.table_upload.vps_version_auto"));
+      }
+      else if (item == KEPT_VERSION && !empty) {
+        setGraphic(null);
+        setText(Messages.get("tables.table_upload.vps_version_kept"));
+      }
+      else if (item == NO_VERSION && !empty) {
+        setGraphic(null);
+        setText("–");
       }
     }
   }

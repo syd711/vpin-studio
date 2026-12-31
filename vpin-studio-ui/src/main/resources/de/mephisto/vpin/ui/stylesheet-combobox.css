@@ -93,6 +93,20 @@
     -fx-font-weight: normal;
 }
 
+/* multi-line rows of the VPS version combos: the hovered row must not merge with the selected one */
+.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell.vps-version-cell {
+    -fx-padding: 6 8 6 8;
+}
+
+.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell.vps-version-cell:filled:hover {
+    -fx-background-color: -c-button-hover;
+}
+
+.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell.vps-version-cell:filled:selected,
+.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell.vps-version-cell:filled:selected:hover {
+    -fx-background-color: -c-primary;
+}
+
 .combo-box-popup > .list-view > .placeholder > .label {
     -fx-text-fill: -c-disabled;
 }
