@@ -174,6 +174,8 @@ public class TableOverviewController implements Initializable {
 - Hibernate with SQLiteDialect
 - `spring.jpa.open-in-view` is off (pool of 3 connections, see `OpenInViewTest`): entities are detached after each repository
   call. Always save changes explicitly, and read an entity again if another service may have changed it in the meantime.
+  Every query returns new objects, players incl. their avatar image: queries that parse the scores of several tables share one
+  `PlayerLookup` (never keep it longer than the query).
 
 ### Configuration
 

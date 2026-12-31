@@ -27,6 +27,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
@@ -151,5 +152,35 @@ public class HighscoreParsingServiceAnonymousTest {
 
     parsingService.playerDeleted(bert);
     assertEquals("5000000:1", highscore.getAnonymousPlayers());
+  }
+
+  /**
+   * Every query returns new player objects incl. the avatar image: the scores of all tables must not keep their own ones.
+   */
+  @Test
+  void scoresOfAQueryShareTheirPlayers() {
+    when(playerService.getPlayerForInitials(anyLong(), eq("ABC"))).thenAnswer(inv -> player(3, "ABC", false));
+    when(playerService.getBuildInPlayer(2)).thenAnswer(inv -> player(2, "BRT", false));
+    when(playerService.getAdminPlayer()).thenAnswer(inv -> player(1, "ADM", true));
+    highscore.setAnonymousPlayers("7000000:2");
+
+    PlayerLookup players = new PlayerLookup(-1);
+    List<Score> first = parsingService.parseScores(Instant.now(), NEW_RAW, game, players);
+    List<Score> second = parsingService.parseScores(Instant.now(), NEW_RAW, game, players);
+    parsingService.parseScores(Instant.now(), OLD_RAW, game, players);
+
+    assertEquals(List.of("ABC", "BRT", "ADM"), first.stream().map(Score::getPlayerInitials).toList());
+    for (int i = 0; i < first.size(); i++) {
+      assertNotNull(first.get(i).getPlayer());
+      assertSame(first.get(i).getPlayer(), second.get(i).getPlayer());
+    }
+    verify(playerService, times(1)).getPlayerForInitials(-1, "ABC");
+    // unknown initials are not searched again
+    parsingService.parseScores(Instant.now(), OLD_RAW, game, players);
+    verify(playerService, times(1)).getPlayerForInitials(-1, "DEF");
+
+    // the next query sees changed players
+    Score next = parsingService.parseScores(Instant.now(), NEW_RAW, game, new PlayerLookup(-1)).getFirst();
+    assertNotSame(first.getFirst().getPlayer(), next.getPlayer());
   }
 }

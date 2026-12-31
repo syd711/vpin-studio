@@ -6,6 +6,7 @@ import de.mephisto.vpin.server.competitions.ScoreSummary;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.highscores.parsing.HighscoreParsingService;
+import de.mephisto.vpin.server.highscores.parsing.PlayerLookup;
 import de.mephisto.vpin.server.nvrams.NVRamService;
 import de.mephisto.vpin.server.players.Player;
 import org.junit.jupiter.api.Test;
@@ -27,7 +28,6 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -171,7 +171,7 @@ class HighscoreServiceResetTest {
     when(highscoreRepository.findByGameId(1)).thenReturn(Optional.of(highscore));
     when(highscoreVersionRepository.findByGameIdOrderByCreatedAtDesc(1)).thenReturn(List.of(
         version(2, "empty", "raw"), version(1, "empty", "raw"), version(initialPosition, null, "empty")));
-    when(highscoreParser.parseScores(any(), eq("raw"), any(), anyLong())).thenAnswer(i -> new ArrayList<>(List.of(
+    when(highscoreParser.parseScores(any(), eq("raw"), any(), any(PlayerLookup.class))).thenAnswer(i -> new ArrayList<>(List.of(
         new Score(SCAN, 1, "BRE", null, "", 5000, 1), new Score(SCAN, 1, "MFA", mock(Player.class), "", 4000, 2))));
     ScoreSummary summary = highscoreService.getScoreSummaryWithDates(-1, game, skipInitialScores);
     assertEquals(2, summary.getScores().size());
@@ -219,9 +219,9 @@ class HighscoreServiceResetTest {
       versions.addFirst(gameVersion);
     }
     when(highscoreVersionRepository.findByGameIdOrderByCreatedAtDesc(1)).thenReturn(versions);
-    when(highscoreParser.parseScores(any(), eq("old"), any(), anyLong())).thenAnswer(i -> new ArrayList<>(List.of(
+    when(highscoreParser.parseScores(any(), eq("old"), any(), any(PlayerLookup.class))).thenAnswer(i -> new ArrayList<>(List.of(
         new Score(SCAN, 1, "MFA", mock(Player.class), "", 4000, 1))));
-    when(highscoreParser.parseScores(any(), eq("new"), any(), anyLong())).thenAnswer(i -> new ArrayList<>(List.of(
+    when(highscoreParser.parseScores(any(), eq("new"), any(), any(PlayerLookup.class))).thenAnswer(i -> new ArrayList<>(List.of(
         new Score(SCAN, 1, "MFA", mock(Player.class), "", 4000, 1), new Score(SCAN, 1, "MFA", mock(Player.class), "", 5000, 2))));
     return game;
   }

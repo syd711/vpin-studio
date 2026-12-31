@@ -14,6 +14,7 @@ import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.highscores.parsing.HighscoreParsingService;
+import de.mephisto.vpin.server.highscores.parsing.PlayerLookup;
 import de.mephisto.vpin.server.highscores.parsing.nvram.RamOutputToScoreTextConverter;
 import de.mephisto.vpin.server.highscores.parsing.vpreg.VPRegFile;
 import de.mephisto.vpin.server.highscores.parsing.vpreg.VPRegService;
@@ -364,12 +365,13 @@ public class HighscoreService implements InitializingBean {
     List<ScoreSummary> result = new ArrayList<>();
     List<Highscore> byRawIsNotNull = distinctHighscoreFiles(highscoreRepository.findByRawIsNotNull());
     long serverId = preferencesService.getPreferenceValueLong(PreferenceNames.DISCORD_GUILD_ID, -1);
+    PlayerLookup players = new PlayerLookup(serverId);
     for (Highscore highscore : byRawIsNotNull) {
       Game game = gameService.getGame(highscore.getGameId());
       if (game == null) {
         continue;
       }
-      List<Score> scores = highscoreParser.parseScores(highscore.getLastModified(), highscore.getRaw(), game, serverId);
+      List<Score> scores = highscoreParser.parseScores(highscore.getLastModified(), highscore.getRaw(), game, players);
       result.add(new ScoreSummary(scores, highscore.getCreatedAt(), highscore.getRaw()));
     }
     return result;
@@ -408,10 +410,11 @@ public class HighscoreService implements InitializingBean {
    */
   public ScoreList getScoresBetween(@NonNull Game game, Instant start, Instant end, long serverId) {
     ScoreList scoreList = new ScoreList();
+    PlayerLookup players = new PlayerLookup(serverId);
     List<HighscoreVersion> byGameIdAndCreatedAtBetween = highscoreVersionRepository.findByGameIdAndCreatedAtBetween(game.getId(), start, end);
     for (HighscoreVersion version : byGameIdAndCreatedAtBetween) {
       ScoreSummary scoreSummary = null;
-      List<Score> scores = parseScores(version.getCreatedAt(), version.getNewRaw(), game, serverId);
+      List<Score> scores = highscoreParser.parseScores(version.getCreatedAt(), version.getNewRaw(), game, players);
       if (!scores.isEmpty()) {
         scoreSummary = new ScoreSummary(scores, version.getCreatedAt(), version.getNewRaw());
       }
@@ -444,6 +447,7 @@ public class HighscoreService implements InitializingBean {
    */
   public ScoreSummary getAllHighscoresForPlayer(long serverId, String initials) {
     ScoreSummary summary = new ScoreSummary();
+    PlayerLookup players = new PlayerLookup(serverId);
     List<Highscore> all = distinctHighscoreFiles(highscoreRepository.findByRawIsNotNull());
     for (Highscore highscore : all) {
       if (StringUtils.isEmpty(highscore.getRaw())) {
@@ -453,7 +457,7 @@ public class HighscoreService implements InitializingBean {
       if (game == null) {
         continue;
       }
-      List<Score> scores = parseScores(highscore.getCreatedAt(), highscore.getRaw(), game, serverId);
+      List<Score> scores = highscoreParser.parseScores(highscore.getCreatedAt(), highscore.getRaw(), game, players);
       boolean dated = false;
       for (Score score : scores) {
         String playerInitials = score.getPlayerInitials();
@@ -467,7 +471,7 @@ public class HighscoreService implements InitializingBean {
           }
           if (!dated) {
             //the highscore only knows when the table has been scanned for the first time
-            applyDates(scores, game, serverId, false);
+            applyDates(scores, game, players, false);
             dated = true;
           }
           summary.getScores().add(score);
@@ -485,13 +489,18 @@ public class HighscoreService implements InitializingBean {
    */
   @NonNull
   public ScoreSummary getScoreSummary(long serverId, @Nullable Game game) {
+    return getScoreSummary(game, new PlayerLookup(serverId));
+  }
+
+  @NonNull
+  private ScoreSummary getScoreSummary(@Nullable Game game, @NonNull PlayerLookup players) {
     ScoreSummary summary = new ScoreSummary();
     if (game != null) {
       Optional<Highscore> highscore = highscoreRepository.findByGameId(game.getId());
       if (highscore.isPresent()) {
         Highscore h = highscore.get();
         if (!StringUtils.isEmpty(h.getRaw())) {
-          List<Score> scores = parseScores(h.getLastModified() != null ? h.getLastModified() : h.getCreatedAt(), h.getRaw(), game, serverId);
+          List<Score> scores = highscoreParser.parseScores(h.getLastModified() != null ? h.getLastModified() : h.getCreatedAt(), h.getRaw(), game, players);
           summary.setRaw(h.getRaw());
           summary.getScores().addAll(scores);
         }
@@ -499,7 +508,7 @@ public class HighscoreService implements InitializingBean {
         if (summary.getScores().size() < 5) {
           List<HighscoreVersion> highscoreVersions = highscoreVersionRepository.findByGameIdOrderByCreatedAtDesc(game.getId());
           for (HighscoreVersion highscoreVersion : highscoreVersions) {
-            List<Score> scores = parseScores(highscoreVersion.getCreatedAt(), highscoreVersion.getNewRaw(), game, serverId);
+            List<Score> scores = highscoreParser.parseScores(highscoreVersion.getCreatedAt(), highscoreVersion.getNewRaw(), game, players);
             summary.addScores(scores);
           }
           summary.sortScores();
@@ -521,15 +530,16 @@ public class HighscoreService implements InitializingBean {
    *                          them may just have been made.
    */
   public ScoreSummary getScoreSummaryWithDates(long serverId, @NonNull Game game, boolean skipInitialScores) {
-    ScoreSummary summary = getScoreSummary(serverId, game);
-    applyDates(summary.getScores(), game, serverId, skipInitialScores);
+    PlayerLookup players = new PlayerLookup(serverId);
+    ScoreSummary summary = getScoreSummary(game, players);
+    applyDates(summary.getScores(), game, players, skipInitialScores);
     return summary;
   }
 
   /**
    * Sets the date each score was made, null if it is not known.
    */
-  private void applyDates(@NonNull List<Score> scores, @NonNull Game game, long serverId, boolean skipInitialScores) {
+  private void applyDates(@NonNull List<Score> scores, @NonNull Game game, @NonNull PlayerLookup players, boolean skipInitialScores) {
     if (!scores.isEmpty()) {
       List<HighscoreVersion> versions = getHighscoreVersionsByGame(game.getId());
       HighscoreVersion initialVersion = skipInitialScores ? versions.stream()
@@ -549,7 +559,7 @@ public class HighscoreService implements InitializingBean {
           // last version where line has been changed
           // As better score could have been inserted before, check changedPos <= pos
           if (((pos - offset) <= changedPos) && (changedPos <= pos)) {
-            List<Score> versionScores = parseVersionScores(version, version.getNewRaw(), game, serverId, parsedScores);
+            List<Score> versionScores = parseVersionScores(version, version.getNewRaw(), game, players, parsedScores);
           // Guard against historical snapshots with fewer entries than changedPos implies
           if (changedPos >= versionScores.size()) {
               LOG.warn("Changed Position of {} is out of bounds for high score version {} with {} scores (game: {})",
@@ -569,7 +579,7 @@ public class HighscoreService implements InitializingBean {
         }
         if (!found) {
           // the positions of the summary differ from the ones of the version, e.g. if the scores of the file are not sorted
-          HighscoreVersion version = findVersionOfNewScore(newScore, versions, game, serverId, parsedScores);
+          HighscoreVersion version = findVersionOfNewScore(newScore, versions, game, players, parsedScores);
           // otherwise empty the date as it is the last modification date of the Highscore
           newScore.setCreatedAt(version == null || isUndated(initialVersion, version, newScore) ? null : version.getCreatedAt());
         }
@@ -588,14 +598,14 @@ public class HighscoreService implements InitializingBean {
    */
   @Nullable
   private HighscoreVersion findVersionOfNewScore(@NonNull Score score, @NonNull List<HighscoreVersion> versions, @NonNull Game game,
-                                                 long serverId, @NonNull Map<String, List<Score>> parsedScores) {
+                                                 @NonNull PlayerLookup players, @NonNull Map<String, List<Score>> parsedScores) {
     if (score.getScore() <= 0) {
       return null;
     }
     for (HighscoreVersion version : versions) {
       if (version.getChangedPosition() > 0
-          && parseVersionScores(version, version.getNewRaw(), game, serverId, parsedScores).stream().anyMatch(score::matches)
-          && parseVersionScores(version, version.getOldRaw(), game, serverId, parsedScores).stream().noneMatch(score::matches)) {
+          && parseVersionScores(version, version.getNewRaw(), game, players, parsedScores).stream().anyMatch(score::matches)
+          && parseVersionScores(version, version.getOldRaw(), game, players, parsedScores).stream().noneMatch(score::matches)) {
         return version;
       }
     }
@@ -603,12 +613,12 @@ public class HighscoreService implements InitializingBean {
   }
 
   @NonNull
-  private List<Score> parseVersionScores(@NonNull HighscoreVersion version, @Nullable String raw, @NonNull Game game, long serverId,
+  private List<Score> parseVersionScores(@NonNull HighscoreVersion version, @Nullable String raw, @NonNull Game game, @NonNull PlayerLookup players,
                                          @NonNull Map<String, List<Score>> parsedScores) {
     if (StringUtils.isEmpty(raw)) {
       return Collections.emptyList();
     }
-    return parsedScores.computeIfAbsent(raw, r -> highscoreParser.parseScores(version.getCreatedAt(), r, game, serverId));
+    return parsedScores.computeIfAbsent(raw, r -> highscoreParser.parseScores(version.getCreatedAt(), r, game, players));
   }
 
   /**
@@ -619,8 +629,9 @@ public class HighscoreService implements InitializingBean {
   @NonNull
   public Instant getEstimatedScoreDate(long serverId, @NonNull Game game, @NonNull Score score) {
     Map<String, List<Score>> parsedScores = new HashMap<>();
+    PlayerLookup players = new PlayerLookup(serverId);
     for (HighscoreVersion version : getHighscoreVersionsByGame(game.getId()).reversed()) {
-      if (parseVersionScores(version, version.getNewRaw(), game, serverId, parsedScores).stream().anyMatch(score::matches)) {
+      if (parseVersionScores(version, version.getNewRaw(), game, players, parsedScores).stream().anyMatch(score::matches)) {
         return version.getCreatedAt();
       }
     }
@@ -693,13 +704,14 @@ public class HighscoreService implements InitializingBean {
     }
 
     long serverId = preferencesService.getPreferenceValueLong(PreferenceNames.DISCORD_GUILD_ID, -1);
+    PlayerLookup players = new PlayerLookup(serverId);
     for (HighscoreVersion version : all) {
       Game game = gameService.getGame(version.getGameId());
       if (game == null) {
         continue;
       }
 
-      List<Score> versionScores = highscoreParser.parseScores(version.getCreatedAt(), version.getNewRaw(), game, serverId);
+      List<Score> versionScores = highscoreParser.parseScores(version.getCreatedAt(), version.getNewRaw(), game, players);
       //change positions start with 1!
       if (version.getChangedPosition() > versionScores.size()) {
         LOG.error("Found invalid change position '{}' for {}", version.getChangedPosition(), version);

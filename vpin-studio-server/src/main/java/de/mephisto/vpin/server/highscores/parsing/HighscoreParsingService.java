@@ -51,6 +51,8 @@ public class HighscoreParsingService implements InitializingBean, PlayerLifecycl
   private final static Logger LOG = LoggerFactory.getLogger(HighscoreParsingService.class);
 
   private static final String ANONYMOUS = "???";
+  /** key of the default player in the {@link PlayerLookup}, no id and no initials */
+  private static final Object DEFAULT_PLAYER = new Object();
 
   @Autowired
   private PlayerService playerService;
@@ -70,17 +72,27 @@ public class HighscoreParsingService implements InitializingBean, PlayerLifecycl
    */
   @NonNull
   public List<Score> parseScores(@NonNull Instant createdAt, @NonNull String raw, @Nullable Game game, long serverId) {
+    return parseScores(createdAt, raw, game, new PlayerLookup(serverId));
+  }
+
+  /**
+   * @param players shared by all calls of a query that parses the scores of several tables or versions
+   */
+  @NonNull
+  public List<Score> parseScores(@NonNull Instant createdAt, @NonNull String raw, @Nullable Game game, @NonNull PlayerLookup players) {
     List<Score> scores = ScoreListFactory.create(raw, createdAt, game, systemService.getScoringDatabase());
     Map<Long, Long> anonymousPlayers = null;
     for (Score score : scores) {
-      Player player = playerService.getPlayerForInitials(serverId, score.getPlayerInitials());
-      score.setPlayer(player);
+      String initials = score.getPlayerInitials();
+      if (!StringUtils.isEmpty(initials)) {
+        score.setPlayer(players.get(initials, () -> playerService.getPlayerForInitials(players.getServerId(), initials)));
+      }
 
       if (ANONYMOUS.equals(score.getPlayerInitials()) && score.getScore() > 0) {
         if (anonymousPlayers == null) {
           anonymousPlayers = loadAnonymousPlayers(game);
         }
-        Player owner = resolveAnonymous(anonymousPlayers, score.getScore());
+        Player owner = resolveAnonymous(anonymousPlayers, score.getScore(), players);
         if (owner != null) {
           score.setPlayer(owner);
           score.setPlayerInitials(owner.getInitials());
@@ -194,16 +206,16 @@ public class HighscoreParsingService implements InitializingBean, PlayerLifecycl
   }
 
   @Nullable
-  private Player resolveAnonymous(@NonNull Map<Long, Long> anonymousPlayers, long score) {
+  private Player resolveAnonymous(@NonNull Map<Long, Long> anonymousPlayers, long score, @NonNull PlayerLookup players) {
     Long playerId = anonymousPlayers.get(score);
     if (playerId != null) {
-      Player player = playerService.getBuildInPlayer(playerId);
+      Player player = players.get(playerId, () -> playerService.getBuildInPlayer(playerId));
       if (player != null) {
         return player;
       }
     }
     // unknown (scores from before the active player) or the player was deleted
-    return playerService.getAdminPlayer();
+    return players.get(DEFAULT_PLAYER, playerService::getAdminPlayer);
   }
 
   //------------------------------------------- PlayerLifecycleListener -----------------------------------------------
