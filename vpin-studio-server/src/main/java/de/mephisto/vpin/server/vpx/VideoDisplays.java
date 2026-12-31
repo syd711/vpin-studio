@@ -115,7 +115,7 @@ public final class VideoDisplays {
 
   /** the .nix file named after the table, or the one named after its folder */
   @Nullable
-  static File findLayoutFile(@NonNull Game game) {
+  public static File findLayoutFile(@NonNull Game game) {
     File gameFile = game.getGameFile();
     if (gameFile == null || gameFile.getParentFile() == null) {
       return null;

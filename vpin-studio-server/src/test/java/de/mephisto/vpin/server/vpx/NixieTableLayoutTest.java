@@ -80,6 +80,34 @@ public class NixieTableLayoutTest {
     return tempDir.resolve("tables/Godzilla").resolve(name);
   }
 
+  /** a layout that selects the DMD of a ROM with a second display, e.g. Ghostbusters */
+  @Test
+  void selectedDisplayIsKept() throws Exception {
+    File file = write("tables/Godzilla/G.nix", "# comment\n\n" + DMD.replace("\t\t\tSize", "\t\t\tSrc: ctrl://PinMAME/display?id=0\n\t\t\tStyle: Neon Plasma\n\t\t\tSize"));
+    NixieSettings settings = service.getSettings(emulator, game);
+    assertThat(settings.isTableLayoutEditable()).isTrue();
+    assertThat(settings.isTableLayoutMismatch()).isFalse();
+    NixieTableLayout layout = settings.getTableLayout();
+    assertThat(layout.getStyle()).isEqualTo("Neon Plasma");
+    layout.setStyle("Red LED");
+    service.saveTableLayout(emulator, game, layout);
+    assertThat(Files.readString(file.toPath())).contains("# comment", "Src: ctrl://PinMAME/display?id=0", "Style: Red LED");
+  }
+
+  @Test
+  void pathOfTheLayoutFile() throws Exception {
+    assertThat(game.getNixPath()).isNull();
+    game.setEmulator(emulator);
+    assertThat(game.getNixPath()).isNull();
+    File folderFile = write("tables/Godzilla/Godzilla.nix", DMD);
+    assertThat(game.getNixPath()).isEqualTo(folderFile.getAbsolutePath());
+    File tableFile = write("tables/Godzilla/G.nix", DMD);
+    assertThat(game.getNixPath()).isEqualTo(tableFile.getAbsolutePath());
+    // the plugin does not exist there
+    lenient().when(emulator.getEmulatorVersion()).thenReturn("10.8.0.2052");
+    assertThat(game.getNixPath()).isNull();
+  }
+
   @Test
   void displaysOfTheRoms() {
     assertThat(VideoDisplays.getAspectRatio(null)).isEqualTo(4f);

@@ -11,7 +11,9 @@ import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.preferences.VRSettings;
+import de.mephisto.vpin.restclient.vpx.NixieSettings;
 import de.mephisto.vpin.ui.Studio;
+import de.mephisto.vpin.ui.backglassmanager.dialogs.BackglassManagerDialogs;
 import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.tables.dialogs.TableDataController;
 import de.mephisto.vpin.ui.tables.models.TableStatus;
@@ -278,6 +280,22 @@ public class TablesSidebarTableDetailsController implements Initializable {
   private Label activeIniLabel;
   @FXML
   private ToggleButton activeIniToggleBtn;
+  @FXML
+  private Label nixFileTitleLabel;
+  @FXML
+  private Label nixFileLabel;
+  @FXML
+  private HBox nixFileButtons;
+  @FXML
+  private Label nixSharedPill;
+  @FXML
+  private Button nixFileUploadBtn;
+  @FXML
+  private Button nixFileConfigureBtn;
+  @FXML
+  private Button nixFileEditBtn;
+  @FXML
+  private Button nixFileDeleteBtn;
 
   private Optional<GameRepresentation> game = Optional.empty();
 
@@ -301,6 +319,85 @@ public class TablesSidebarTableDetailsController implements Initializable {
   @FXML
   private void onPovUpload() {
       game.ifPresent(gameRepresentation -> TableDialogs.directUpload(Studio.stage, AssetType.POV, gameRepresentation, null));
+  }
+
+  @FXML
+  private void onNixUpload() {
+    game.ifPresent(gameRepresentation -> TableDialogs.directUpload(Studio.stage, AssetType.NIX, gameRepresentation, null));
+  }
+
+  /** the same dialog as in the backglass manager, which only lists tables with a backglass */
+  @FXML
+  private void onNixConfigure() {
+    if (game.isEmpty()) {
+      return;
+    }
+    GameRepresentation g = game.get();
+    nixFileConfigureBtn.setDisable(true);
+    JFXFuture.supplyAsync(() -> client.getVpxService().getNixieSettings(g.getEmulatorId(), g.getId()))
+        .thenAcceptLater((NixieSettings settings) -> {
+          nixFileConfigureBtn.setDisable(false);
+          // another table has been selected meanwhile
+          if (settings == null || game.isEmpty() || game.get().getId() != g.getId()) {
+            return;
+          }
+          if (BackglassManagerDialogs.openNixieLayout(g.getEmulatorId(), g.getId(), settings) != BackglassManagerDialogs.NixieChange.NONE) {
+            EventManager.getInstance().notifyTableChange(g.getId(), g.getRom());
+          }
+        })
+        .onErrorLater(e -> {
+          nixFileConfigureBtn.setDisable(false);
+          LOG.error("Failed to read the Nixie settings of {}: {}", g.getGameDisplayName(), e.getMessage(), e);
+          WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), e.getMessage());
+        });
+  }
+
+  @FXML
+  private void onNixEdit() {
+    if (game.isPresent()) {
+      try {
+        Studio.editGameFile(game.get(), game.get().getNixPath());
+      }
+      catch (Exception e) {
+        LOG.error("Failed to open .nix file: {}", e.getMessage(), e);
+        WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.failed_to_open_nix_file", e.getMessage()));
+      }
+    }
+  }
+
+  /** the ScoreView priorities of the table are reset too, they are part of its score display */
+  @FXML
+  private void onNixDelete() {
+    if (game.isEmpty()) {
+      return;
+    }
+    GameRepresentation g = game.get();
+    Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("msg.delete_nix_for_table", g.getGameDisplayName()),
+        Messages.get("backglass.nixie.reset_table_help"));
+    if (result.isPresent() && result.get().equals(ButtonType.OK)) {
+      JFXFuture.supplyAsync(() -> client.getVpxService().resetNixieLayout(g.getEmulatorId(), g.getId()))
+          .thenAcceptLater(settings -> EventManager.getInstance().notifyTableChange(g.getId(), g.getRom()))
+          .onErrorLater(e -> {
+            LOG.error("Failed to delete .nix file: {}", e.getMessage(), e);
+            WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), e.getMessage());
+          });
+    }
+  }
+
+  /** Only the Nixie plugin of VPX 10.9 reads the file. */
+  private void refreshNixRow(@Nullable GameRepresentation game, boolean vpx109) {
+    nixFileTitleLabel.setVisible(vpx109);
+    nixFileLabel.setVisible(vpx109);
+    nixFileButtons.setVisible(vpx109);
+    String path = game != null ? game.getNixPath() : null;
+    // named after the folder: other tables of the folder use it too
+    boolean shared = path != null && !getBaseName(path).equalsIgnoreCase(getBaseName(game.getGameFileName()));
+    nixFileLabel.setText(StringUtils.defaultIfEmpty(path, "-"));
+    nixSharedPill.setVisible(shared);
+    nixFileUploadBtn.setDisable(game == null);
+    nixFileConfigureBtn.setDisable(game == null);
+    nixFileEditBtn.setDisable(path == null);
+    nixFileDeleteBtn.setDisable(path == null || shared);
   }
 
   @FXML
@@ -609,6 +706,7 @@ public class TablesSidebarTableDetailsController implements Initializable {
       this.povFileUploadBtn.setDisable(false);
       this.povFileDeleteBtn.setDisable(game.getPovPath() == null);
       refreshPovRow(game, vpx109);
+      refreshNixRow(game, vpx109);
       this.povFileEditBtn.setDisable(game.getPovPath() == null);
       VRSettings vrSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.VR_SETTINGS, VRSettings.class);
       setVrIniRowVisible(vrSettings.isEnabled());
@@ -660,6 +758,7 @@ public class TablesSidebarTableDetailsController implements Initializable {
       this.povFileLabel.setText("-");
       this.vrIniFileLabel.setText("-");
       setActiveIniRowVisible(false);
+      refreshNixRow(null, false);
     }
 
     JFXFuture.supplyAsync(() -> {
@@ -874,12 +973,15 @@ public class TablesSidebarTableDetailsController implements Initializable {
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     for (Node node : List.of(resFileTitleLabel, resFileLabel, resFileButtons, resUnusedPill, resFileUploadBtn, resFileEditBtn,
-        iniPill, povFileTitleLabel, povFileLabel, povFileButtons, povUnusedPill)) {
+        iniPill, povFileTitleLabel, povFileLabel, povFileButtons, povUnusedPill, nixFileTitleLabel, nixFileLabel, nixFileButtons, nixSharedPill)) {
       node.managedProperty().bind(node.visibleProperty());
     }
     iniPill.setVisible(false);
     resUnusedPill.setVisible(false);
     resUnusedPill.setTooltip(createHint("validation.vpx109.res_file"));
+    nixFileTitleLabel.setTooltip(createHint("tables.tables_sidebar_tabledata.nix_file_hint"));
+    nixSharedPill.setVisible(false);
+    nixSharedPill.setTooltip(createHint("tables.tables_sidebar_tabledata.nix_shared_hint"));
     povUnusedPill.setVisible(false);
     povUnusedPill.setTooltip(createHint("tables.tables_sidebar_tabledata.pov_unused_hint"));
     tableFilesBox.managedProperty().bindBidirectional(tableFilesBox.visibleProperty());

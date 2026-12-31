@@ -58,6 +58,9 @@ from the software of the manufacturer. ROMs are not included, you have to provid
 - **Renamed and Removed VPX Plugins**: The plugins of "System Manager → Visual Pinball" show "Renamed to Nixie" for the old "ScoreView"
   entry in the `VPinballX.ini` instead of "Not installed", and "Removed from VPX" for "PinUpEvents".
   The internal "vpx" entry is no longer listed.
+- **Display Layout Files**: "Table Files" in the table data of the sidebar shows the `.nix` file of VPX 10.9 tables, e.g. after a
+  table that includes one has been uploaded. The file can be uploaded, edited and deleted there, and the editor for the score
+  display opens for tables without a backglass too.
 - **Rename Folder on Replace**: "Rename folder to match the new version" in the upload dialog also renames the folder of a
   replaced VPX table, so it no longer contains an old version number. It is available if the table is the only one in its folder.
 - **ROM and NVRAM of Uploaded Tables**: "Copy ROM and NVRAM into the table folder" can be deselected in the upload

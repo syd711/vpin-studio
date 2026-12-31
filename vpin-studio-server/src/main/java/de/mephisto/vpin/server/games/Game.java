@@ -9,6 +9,7 @@ import de.mephisto.vpin.restclient.competitions.CompetitionType;
 import de.mephisto.vpin.restclient.dmd.DMDPackageTypes;
 import de.mephisto.vpin.restclient.highscores.HighscoreType;
 import de.mephisto.vpin.restclient.validation.ValidationState;
+import de.mephisto.vpin.server.vpx.VideoDisplays;
 import de.mephisto.vpin.server.vr.VRTableIniSwapper;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -1045,6 +1046,19 @@ public class Game {
       return this.getResFile().getAbsolutePath();
     }
     return null;
+  }
+
+  /**
+   * @return the display layout of the Nixie plugin of VPX 10.9: the file named after the table, or the one named after its
+   * folder. Null if there is none or if the VPX version does not read it.
+   */
+  @Nullable
+  public String getNixPath() {
+    if (emulator == null || !emulator.isVpxEmulator() || !isIniFallbackSupported()) {
+      return null;
+    }
+    File nixFile = VideoDisplays.findLayoutFile(this);
+    return nixFile != null ? nixFile.getAbsolutePath() : null;
   }
 
   public String getDirectB2SPath() {

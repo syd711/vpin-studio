@@ -230,6 +230,46 @@
                                     <Tooltip text="%tables.tables_sidebar_tabledata.active_ini_toggle" />
                                  </tooltip>
                               </ToggleButton>
+                              <!-- VPX 10.9 only -->
+                              <Label fx:id="nixFileTitleLabel" styleClass="sm-hint" text="%tables.tables_sidebar_tabledata.nix_file" GridPane.rowIndex="5" />
+                              <Label fx:id="nixFileLabel" styleClass="sm-text, sm-mono" text="-" GridPane.columnIndex="1" GridPane.rowIndex="5" />
+                              <HBox fx:id="nixFileButtons" alignment="CENTER_RIGHT" spacing="6.0" GridPane.columnIndex="2" GridPane.rowIndex="5">
+                                 <children>
+                                    <Label fx:id="nixSharedPill" minWidth="-Infinity" styleClass="sm-pill, sm-pill-unknown" text="%tables.tables_sidebar_tabledata.ini_shared" />
+                                    <Button fx:id="nixFileUploadBtn" mnemonicParsing="false" onAction="#onNixUpload" styleClass="sm-button, sm-button-icon">
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2u-upload" iconSize="16" styleClass="c-icon-white" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip text="%backups.backup_upload.upload" />
+                                       </tooltip>
+                                    </Button>
+                                    <Button fx:id="nixFileConfigureBtn" mnemonicParsing="false" onAction="#onNixConfigure" styleClass="sm-button, sm-button-icon">
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2c-cog-outline" iconSize="16" styleClass="c-icon-white" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip text="%tables.tables_sidebar_tabledata.nix_configure" />
+                                       </tooltip>
+                                    </Button>
+                                    <Button fx:id="nixFileEditBtn" mnemonicParsing="false" onAction="#onNixEdit" styleClass="sm-button, sm-button-icon">
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2l-lead-pencil" iconSize="16" styleClass="c-icon-white" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip text="%competitions.competitions_discord.edit" />
+                                       </tooltip>
+                                    </Button>
+                                    <Button fx:id="nixFileDeleteBtn" mnemonicParsing="false" onAction="#onNixDelete" styleClass="sm-danger-button, sm-button-icon">
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2d-delete-outline" iconSize="16" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip text="%backups.backups.delete" />
+                                       </tooltip>
+                                    </Button>
+                                 </children>
+                              </HBox>
                            </children>
                         </GridPane>
                      </children>
