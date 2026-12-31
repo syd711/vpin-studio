@@ -35,9 +35,9 @@ from the software of the manufacturer. ROMs are not included, you have to provid
   shown, and the files are deleted there afterwards.
 - **VPX Plugin**: The VPMU plugin of VPX 10.9 plays the ROMs PinMAME does not support. It is installed and enabled for each
   emulator in "System Manager → Visual Pinball → Plugins".
-
-- **SPIKE-2 Highscores**: Ranked highscores of 14 supported ROM versions are read from NVRAM. Reset scores only clears the
-  ranked scores while keeping ROM settings, audits and specialist champions.
+- **SPIKE-2 Highscores**: Ranked highscores of 14 supported ROM versions are read from NVRAM. "Reset scores only" clears the
+  ranked scores while keeping ROM settings, audits and specialist champions. Thanks to
+  [buffdriver](https://github.com/buffdriver) for the contribution!
 
 ### Other Changes
 
