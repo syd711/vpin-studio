@@ -3,6 +3,7 @@ package de.mephisto.vpin.ui.backglassmanager;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
+import de.mephisto.vpin.restclient.vpx.NixieSettings;
 import javafx.scene.control.ButtonType;
 import javafx.stage.Stage;
 import org.jspecify.annotations.NonNull;
@@ -19,6 +20,17 @@ import static de.mephisto.vpin.ui.Studio.client;
  */
 public class NixiePriority {
   private final static Logger LOG = LoggerFactory.getLogger(NixiePriority.class);
+
+  /**
+   * @param renderer one of the renderers of {@link NixieSettings}
+   */
+  @NonNull
+  public static String getRendererLabel(@Nullable String renderer) {
+    if (NixieSettings.RENDERER_PUP.equals(renderer)) {
+      return Messages.get("backglass.nixie.renderer_pup");
+    }
+    return Messages.get(NixieSettings.RENDERER_B2S.equals(renderer) ? "backglass.nixie.renderer_b2s" : "backglass.nixie.renderer_nixie");
+  }
 
   /**
    * To be called after the layout file (.nix) of a table has been changed: only asks if the layout is hidden.

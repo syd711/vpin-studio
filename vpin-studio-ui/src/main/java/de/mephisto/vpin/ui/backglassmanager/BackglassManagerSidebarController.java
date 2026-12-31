@@ -1578,7 +1578,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
           String renderer = layout.getRenderer() != null ? layout.getRenderer() : settings.getGlobal().getRenderer();
           boolean customTable = settings.getTable() != null && (layout.isCustom() || layout.getRenderer() != null);
           nixieStateLabel.setText(Messages.get(customTable ? "backglass.nixie.this_table" : "backglass.nixie.all_tables"));
-          nixieRendererLabel.setText(Messages.get(NixieSettings.RENDERER_B2S.equals(renderer) ? "backglass.nixie.renderer_b2s" : "backglass.nixie.renderer_nixie"));
+          nixieRendererLabel.setText(NixiePriority.getRendererLabel(renderer));
           String mixed = Messages.get("backglass.nixie.mixed");
           nixieStyleLabel.setText(Messages.get("backglass.nixie.styles", layout.getDmdStyle() != null ? layout.getDmdStyle() : mixed,
               layout.getSegmentStyle() != null ? layout.getSegmentStyle() : mixed));

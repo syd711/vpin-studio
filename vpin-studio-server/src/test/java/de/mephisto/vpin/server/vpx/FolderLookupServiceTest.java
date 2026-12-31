@@ -550,6 +550,49 @@ public class FolderLookupServiceTest {
     assertThat(FolderLookupService.isPerTableFolder(null, gamesFolder)).isFalse();
   }
 
+  // ---- useSharedPinMameFolder ----
+
+  @Test
+  void useSharedPinMameFolder_newTable_deletesTheEmptyFolders() throws Exception {
+    createSharedRom("twst_405.zip");
+    Game game = perTableGame("twst_405");
+    folderLookupService.createPerTableFileStructure(game.getGameFolder());
+
+    assertThat(folderLookupService.useSharedPinMameFolder(game)).isTrue();
+    assertThat(new File(game.getGameFolder(), "pinmame")).doesNotExist();
+    assertThat(folderLookupService.isPerTableFileStructure(game)).isFalse();
+  }
+
+  @Test
+  void useSharedPinMameFolder_otherPinMameFiles_areKept() throws Exception {
+    File sharedRom = createSharedRom("twst_405.zip");
+    Game game = perTableGame("twst_405");
+    folderLookupService.createPerTableFileStructure(game.getGameFolder());
+    File cfg = new File(game.getGameFolder(), "pinmame/cfg/twst_405.cfg");
+    cfg.getParentFile().mkdirs();
+    cfg.createNewFile();
+
+    assertThat(folderLookupService.useSharedPinMameFolder(game)).isTrue();
+    assertThat(cfg).exists();
+    assertThat(new File(game.getGameFolder(), "pinmame/roms")).doesNotExist();
+    assertThat(folderLookupService.getRomFile(game)).isEqualTo(sharedRom);
+  }
+
+  @Test
+  void useSharedPinMameFolder_ownRomOrNoSharedFolder_isRefused() throws Exception {
+    Game game = perTableGame("twst_405");
+    File romFolder = new File(game.getGameFolder(), "pinmame/roms");
+    romFolder.mkdirs();
+    assertThat(folderLookupService.useSharedPinMameFolder(game)).isFalse();
+    assertThat(romFolder).exists();
+
+    createSharedRom("twst_405.zip");
+    File rom = new File(romFolder, "twst_405.zip");
+    rom.createNewFile();
+    assertThat(folderLookupService.useSharedPinMameFolder(game)).isFalse();
+    assertThat(rom).exists();
+  }
+
   // ---- copySharedRomToTableFolder ----
 
   @Test

@@ -37,6 +37,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -451,8 +452,9 @@ public class VpxSettingsCheckService {
    * The renderers VPX 10.9 asks for each display window ({@code Priority.<id>} in the section of the window) with the
    * recommended priority, highest first. VPX shows the first renderer (highest priority) that has content, ties are
    * decided by the order in which the renderers register (Nixie before B2S, see {@link DisplayCheck#hasB2SBeforeNixie()}).
-   * ScoreView: the DMD image of the directb2s with the DMD placed on it, the plain DMD (Nixie) for tables without DMD
-   * image. Backglass and topper: PUP before the directb2s. The static media of the frontend is always last.
+   * ScoreView: PUP packs, they only take it if they have an active FullDMD or DMD screen. Then the DMD image of the
+   * directb2s with the DMD placed on it, the plain DMD (Nixie) for tables without DMD image. Backglass and topper: PUP
+   * before the directb2s. The static media of the frontend is always last.
    */
   static final Map<DisplayWindow, Map<String, Integer>> RECOMMENDED_PRIORITIES = new EnumMap<>(DisplayWindow.class);
 
@@ -464,9 +466,9 @@ public class VpxSettingsCheckService {
 
   static {
     Map<String, Integer> scoreView = new LinkedHashMap<>();
-    scoreView.put("B2S", 30);
-    scoreView.put("Nixie", 20);
-    scoreView.put("PUP", 10);
+    scoreView.put("PUP", 30);
+    scoreView.put("B2S", 20);
+    scoreView.put("Nixie", 10);
     scoreView.put(RENDERER_FRONTEND, 0);
     RECOMMENDED_PRIORITIES.put(DisplayWindow.ScoreView, scoreView);
 
@@ -691,8 +693,8 @@ public class VpxSettingsCheckService {
   }
 
   /**
-   * Gives B2S the highest priority on the ScoreView, so the DMD images of the backglasses are shown there. The order of
-   * the other renderers is kept if they have one. VPX writes the ini when it exits, so it must not run.
+   * Gives B2S a higher priority than Nixie on the ScoreView, so the DMD images of the backglasses are shown there. PUP
+   * stays the first renderer if it is. VPX writes the ini when it exits, so it must not run.
    *
    * @return false if B2S is drawn before Nixie already
    */
@@ -710,19 +712,53 @@ public class VpxSettingsCheckService {
       return false;
     }
     checkVpxNotRunning();
-    int highest = display.getRenderers().stream().filter(r -> !"B2S".equals(r.getId()))
-        .mapToInt(RendererPriority::getEffectivePriority).max().orElse(0);
+    Map<String, Integer> ranked = display.hasPriorityTie() ? RECOMMENDED_PRIORITIES.get(DisplayWindow.ScoreView) : rankScoreView(display, "B2S", true);
     Map<String, String> priorities = new LinkedHashMap<>();
-    if (display.hasPriorityTie() || highest >= MAX_PRIORITY) {
-      RECOMMENDED_PRIORITIES.get(DisplayWindow.ScoreView).forEach((id, priority) ->
-          priorities.put(getPriorityKey(values, emulator.getEmulatorVersion(), DisplayWindow.ScoreView, id), String.valueOf(priority)));
-    }
-    else {
-      priorities.put(getPriorityKey(values, emulator.getEmulatorVersion(), DisplayWindow.ScoreView, "B2S"), String.valueOf(Math.max(highest, 0) + 1));
-    }
+    ranked.forEach((id, priority) ->
+        priorities.put(getPriorityKey(values, emulator.getEmulatorVersion(), DisplayWindow.ScoreView, id), String.valueOf(priority)));
     VpxIni.setValues(ini, DisplayWindow.ScoreView.name(), priorities);
     LOG.info("Set the ScoreView priorities {} in {}", priorities, ini.getAbsolutePath());
     return true;
+  }
+
+  /**
+   * The priorities of B2S, Nixie and PUP that let the given one draw the ScoreView. The order of the other ones is kept,
+   * and the values if possible.
+   *
+   * @param keepPup true to leave PUP the first renderer if no other one has a higher priority: it only has content for
+   *                tables with a PUP pack, so the given renderer is the first one for all other tables
+   */
+  @NonNull
+  static Map<String, Integer> rankScoreView(@NonNull DisplayCheck display, @NonNull String renderer, boolean keepPup) {
+    Map<String, Integer> current = new HashMap<>();
+    display.getRenderers().stream().filter(r -> !RENDERER_FRONTEND.equals(r.getId())).forEach(r -> current.put(r.getId(), r.getEffectivePriority()));
+    // removed from the window by a negative priority
+    if (!"PUP".equals(renderer) && current.getOrDefault("PUP", 0) < 0) {
+      current.remove("PUP");
+    }
+    current.replaceAll((id, priority) -> Math.max(priority, 0));
+
+    List<String> order = new ArrayList<>(RECOMMENDED_PRIORITIES.get(DisplayWindow.ScoreView).keySet());
+    order.retainAll(current.keySet());
+    order.sort(Comparator.comparing((String id) -> current.get(id)).reversed());
+    boolean pupFirst = keepPup && order.getFirst().equals("PUP");
+    order.remove(renderer);
+    order.add(pupFirst && !"PUP".equals(renderer) ? 1 : 0, renderer);
+
+    Map<String, Integer> result = new LinkedHashMap<>();
+    int previous = -1;
+    for (String id : order.reversed()) {
+      previous = Math.max(current.get(id), previous + 1);
+      result.put(id, previous);
+    }
+    if (previous > MAX_PRIORITY) {
+      int priority = 0;
+      for (String id : order.reversed()) {
+        priority += 10;
+        result.put(id, priority);
+      }
+    }
+    return result;
   }
 
   /**

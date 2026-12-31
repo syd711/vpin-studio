@@ -11,6 +11,7 @@ import java.util.List;
 public class NixieSettings {
   public static final String RENDERER_B2S = "B2S";
   public static final String RENDERER_NIXIE = "Nixie";
+  public static final String RENDERER_PUP = "PUP";
 
   /** styles of the .nix files (vpinball NixieLayoutFile.cpp) */
   public static final List<String> DMD_STYLES = List.of("Auto", "Neon Plasma", "Red LED", "Green LED", "Yellow LED", "Generic Plasma", "Generic LED", "Colorized");
@@ -18,6 +19,9 @@ public class NixieSettings {
 
   private boolean pluginEnabled;
   private boolean scoreViewEnabled;
+  private boolean pupPluginEnabled;
+  /** all tables: PUP packs that use the ScoreView are shown before B2S and Nixie */
+  private boolean pupFirst;
   /** false if the layouts of the plugin have not been found, nothing can be changed then */
   private boolean layoutsAvailable;
   private List<String> glassImages = new ArrayList<>();
@@ -40,6 +44,22 @@ public class NixieSettings {
   private boolean lcdTable;
   /** the .nix file of the table has been made for its display, B2S should not draw the ScoreView */
   private boolean ownLayout;
+
+  public boolean isPupPluginEnabled() {
+    return pupPluginEnabled;
+  }
+
+  public void setPupPluginEnabled(boolean pupPluginEnabled) {
+    this.pupPluginEnabled = pupPluginEnabled;
+  }
+
+  public boolean isPupFirst() {
+    return pupFirst;
+  }
+
+  public void setPupFirst(boolean pupFirst) {
+    this.pupFirst = pupFirst;
+  }
 
   public List<NixieTableLayout> getTableLayouts() {
     return tableLayouts;

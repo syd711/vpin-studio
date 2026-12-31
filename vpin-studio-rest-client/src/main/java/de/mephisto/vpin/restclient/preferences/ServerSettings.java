@@ -13,6 +13,8 @@ public class ServerSettings extends JsonSettings {
   private boolean backupTableOnOverwrite = true;
   private boolean keepVbsFiles = true;
   private boolean keepModificationDate = false;
+  /** Copies the ROM, NVRAM, ... of new and replaced tables in their own folder from the shared VPinMAME folder */
+  private boolean copySharedRomFiles = true;
   private boolean useSubfolders = false;
   /** The default naming of the table folders created by uploads and by moving or copying tables */
   private SubfolderNaming subfolderNaming = SubfolderNaming.TABLE_NAME;
@@ -75,6 +77,14 @@ public class ServerSettings extends JsonSettings {
 
   public void setKeepModificationDate(boolean keepModificationDate) {
     this.keepModificationDate = keepModificationDate;
+  }
+
+  public boolean isCopySharedRomFiles() {
+    return copySharedRomFiles;
+  }
+
+  public void setCopySharedRomFiles(boolean copySharedRomFiles) {
+    this.copySharedRomFiles = copySharedRomFiles;
   }
 
   public boolean isHighscoreMonitorEnabled() {

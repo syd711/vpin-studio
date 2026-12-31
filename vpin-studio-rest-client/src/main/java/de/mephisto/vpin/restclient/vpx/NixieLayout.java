@@ -17,7 +17,10 @@ public class NixieLayout {
   private String tint;
   /** file name of the glass image */
   private String glassImage;
-  /** the plugin with the highest priority on the ScoreView (B2S or Nixie), null = the setting of the emulator */
+  /**
+   * The plugin that draws the ScoreView. For a table: B2S, Nixie or PUP, null = the setting of the emulator. For all
+   * tables: B2S or Nixie, PUP packs can be shown before both, see {@link NixieSettings#isPupFirst()}.
+   */
   private String renderer;
 
   public boolean isCustom() {

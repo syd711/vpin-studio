@@ -422,7 +422,7 @@ public class VpxSettingsCheck {
     private List<Finding> findings = new ArrayList<>();
     private boolean tablePriorities;
 
-    /** true if the check was made for a table and its ini sets the priorities of B2S or Nixie */
+    /** true if the check was made for a table and its ini sets the priorities of B2S, Nixie or PUP */
     public boolean isTablePriorities() {
       return tablePriorities;
     }
@@ -530,6 +530,18 @@ public class VpxSettingsCheck {
       RendererPriority b2s = findActiveRenderer("B2S");
       RendererPriority nixie = findActiveRenderer("Nixie");
       return b2s != null && (nixie == null || b2s.getEffectivePriority() > nixie.getEffectivePriority());
+    }
+
+    /**
+     * @return true if VPX asks PUP before B2S and Nixie. It only has content for tables with a PUP pack that uses this window.
+     */
+    @JsonIgnore
+    public boolean isPupFirst() {
+      RendererPriority pup = findActiveRenderer("PUP");
+      RendererPriority b2s = findActiveRenderer("B2S");
+      RendererPriority nixie = findActiveRenderer("Nixie");
+      return pup != null && (b2s == null || pup.getEffectivePriority() > b2s.getEffectivePriority())
+          && (nixie == null || pup.getEffectivePriority() > nixie.getEffectivePriority());
     }
 
     /** VPX removes renderers with a negative priority */

@@ -1539,6 +1539,35 @@ public class FolderLookupService {
     }
   }
 
+  /**
+   * Lets a table without a ROM of its own use the shared VPinMAME folder. The empty folders below {@value #PINMAME_FOLDER}
+   * are deleted: with an (empty) roms folder next to the table, the PinMAME plugin of VPX 10.9 does not read the shared
+   * folder. Existing files next to the table are kept.
+   *
+   * @return true if the table uses the shared folder now, false if it has files in its own roms folder or if there is no
+   * shared folder. The table needs all its PinMAME files next to it then.
+   */
+  public boolean useSharedPinMameFolder(@NonNull Game game) {
+    GameEmulator emulator = game.getEmulator();
+    File sharedRomFolder = emulator != null ? getLegacyRomFolder(emulator) : null;
+    if (sharedRomFolder == null || !sharedRomFolder.isDirectory() || game.getGameFolder() == null) {
+      return false;
+    }
+    File pinmameFolder = new File(game.getGameFolder(), PINMAME_FOLDER);
+    File romFolder = new File(pinmameFolder, "roms");
+    // delete() only deletes empty folders
+    if (romFolder.exists() && !romFolder.delete()) {
+      return false;
+    }
+    File[] folders = pinmameFolder.listFiles(File::isDirectory);
+    for (File folder : folders != null ? folders : new File[0]) {
+      folder.delete();
+    }
+    pinmameFolder.delete();
+    LOG.info("\"{}\" uses the shared PinMAME folder \"{}\"", game.getGameDisplayName(), sharedRomFolder.getParent());
+    return true;
+  }
+
   private boolean isPreferLegacyFileStructure(@NonNull GameEmulator emulator) {
     return isPreferLegacyFileStructure(emulator, OSUtil.isWindows());
   }

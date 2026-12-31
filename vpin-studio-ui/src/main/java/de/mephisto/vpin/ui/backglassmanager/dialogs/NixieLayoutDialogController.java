@@ -198,6 +198,9 @@ public class NixieLayoutDialogController implements Initializable, DialogControl
       List<String> renderers = new ArrayList<>(List.of(NixieSettings.RENDERER_B2S, NixieSettings.RENDERER_NIXIE));
       if (isTableScope()) {
         renderers.addFirst(INHERITED);
+        if (settings.isPupPluginEnabled() || NixieSettings.RENDERER_PUP.equals(layout.getRenderer())) {
+          renderers.add(NixieSettings.RENDERER_PUP);
+        }
       }
       rendererCombo.getItems().setAll(renderers);
       rendererCombo.setValue(layout.getRenderer() != null ? layout.getRenderer() : INHERITED);
@@ -269,9 +272,9 @@ public class NixieLayoutDialogController implements Initializable, DialogControl
       return null;
     }
     if (INHERITED.equals(renderer)) {
-      return Messages.get("backglass.nixie.renderer_inherited", settings.getGlobal().getRenderer());
+      return Messages.get("backglass.nixie.renderer_inherited", (settings.isPupFirst() ? NixieSettings.RENDERER_PUP + ", " : "") + settings.getGlobal().getRenderer());
     }
-    return Messages.get(NixieSettings.RENDERER_B2S.equals(renderer) ? "backglass.nixie.renderer_b2s" : "backglass.nixie.renderer_nixie");
+    return NixiePriority.getRendererLabel(renderer);
   }
 
   @FXML

@@ -37,6 +37,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -63,6 +64,8 @@ public class GameMediaServiceSubfolderTest {
   private VpsService vpsService;
   @Mock
   private GameMoveCopyService gameMoveCopyService;
+  @Mock
+  private GameLifecycleService gameLifecycleService;
   @InjectMocks
   private GameMediaService gameMediaService;
 
@@ -269,6 +272,43 @@ public class GameMediaServiceSubfolderTest {
     when(frontendService.getTableInfoVpsVersionId(2)).thenReturn("v5");
     gameMediaService.completePerTableInstallation(game, true);
     verify(gameService).vpsLink(2, "abc123", "v5");
+  }
+
+  @Test
+  public void testSharedPinMameFilesAreOnlyCopiedIfEnabledOrNeeded() {
+    Game game = mock(Game.class);
+    when(game.isVpxGame()).thenReturn(true);
+    when(game.getGameFile()).thenReturn(new File(tables, "Twister/Twister.vpx"));
+    when(folderLookupService.isPerTableFileStructure(game)).thenReturn(true);
+    when(folderLookupService.useSharedPinMameFolder(game)).thenReturn(true);
+
+    // enabled by default
+    gameMediaService.completePerTableInstallation(game, false);
+    verify(folderLookupService, never()).useSharedPinMameFolder(game);
+    verify(folderLookupService).copySharedRomToTableFolder(game);
+    verify(gameMoveCopyService).copySharedPinMameFiles(game);
+
+    ServerSettings settings = new ServerSettings();
+    settings.setCopySharedRomFiles(false);
+    when(preferencesService.getJsonPreference(PreferenceNames.SERVER_SETTINGS, ServerSettings.class)).thenReturn(settings);
+    gameMediaService.completePerTableInstallation(game, false);
+    verify(gameMoveCopyService).writeSharedRomAlias(game);
+    verify(folderLookupService, times(1)).copySharedRomToTableFolder(game);
+    verify(gameMoveCopyService, times(1)).copySharedPinMameFiles(game);
+    verify(folderLookupService, times(2)).copySharedAltSoundToTableFolder(game);
+
+    // the choice of the upload dialog wins over the setting
+    gameMediaService.completePerTableInstallation(game, false, true);
+    verify(gameMoveCopyService, times(2)).copySharedPinMameFiles(game);
+    settings.setCopySharedRomFiles(true);
+    gameMediaService.completePerTableInstallation(game, false, false);
+    verify(gameMoveCopyService, times(2)).writeSharedRomAlias(game);
+    settings.setCopySharedRomFiles(false);
+
+    // a table with its own ROM needs its NVRAM, ... next to it too
+    when(folderLookupService.useSharedPinMameFolder(game)).thenReturn(false);
+    gameMediaService.completePerTableInstallation(game, false);
+    verify(gameMoveCopyService, times(3)).copySharedPinMameFiles(game);
   }
 
   private TableDetails mockExistingTable(String gameFileName) throws Exception {

@@ -827,6 +827,14 @@ public class GameMoveCopyService {
   }
 
   /**
+   * Adds the ROM alias of a table without its own pinmame/roms folder to the alias files of the shared folder: the PinMAME
+   * plugin of VPX 10.9 does not read the VPMAlias.txt.
+   */
+  public void writeSharedRomAlias(@NonNull Game game) {
+    copyRomAlias(game, game.getEmulator(), game.getGameFolder(), false);
+  }
+
+  /**
    * Copies the ROM and NVRAM/highscore file resolved for the original game to wherever they resolve
    * to for the imported game (usually the target emulator's own MAME folder, unless ROM/NVRAM storage
    * is configured machine-wide via the VPinMAME registry settings, in which case source and target are

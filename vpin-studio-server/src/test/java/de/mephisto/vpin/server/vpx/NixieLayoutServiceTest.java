@@ -191,7 +191,7 @@ public class NixieLayoutServiceTest {
     assertThat(saved.getGlassImage()).isEqualTo("Glass-Cracked-1.webp");
     assertThat(saved.getRenderer()).isEqualTo("Nixie");
     assertThat(VpxIni.readValues(tempDir.resolve("tables/AFM 1.2/AFM.ini").toFile()).get("scoreview"))
-        .isEqualTo(Map.of("priority.nixie", "31", "priority.b2s", "30"));
+        .isEqualTo(Map.of("priority.nixie", "31", "priority.b2s", "30", "priority.pup", "10"));
 
     // saving again replaces the values
     service.save(emulator, game, layout("Auto", null, "#FFFFFF", null, "Nixie"));
@@ -220,6 +220,46 @@ public class NixieLayoutServiceTest {
     assertThat(service.prioritizeB2S(emulator, game)).isTrue();
     assertThat(checkScoreView(game).hasB2SBeforeNixie()).isTrue();
     assertThat(Files.readString(ini.toPath())).isEqualTo(global);
+  }
+
+  @Test
+  void pupPackForTheTableOnly() throws Exception {
+    String global = Files.readString(ini.toPath());
+    NixieSettings settings = service.getSettings(emulator, game);
+    assertThat(settings.isPupPluginEnabled()).isTrue();
+    assertThat(settings.isPupFirst()).isFalse();
+
+    service.save(emulator, game, layout(null, null, null, null, "PUP"));
+    assertThat(VpxIni.readValues(tempDir.resolve("tables/AFM 1.2/AFM.ini").toFile()).get("scoreview"))
+        .isEqualTo(Map.of("priority.pup", "31", "priority.b2s", "30", "priority.nixie", "20"));
+    assertThat(service.getSettings(emulator, game).getTable().getRenderer()).isEqualTo("PUP");
+    assertThat(Files.readString(ini.toPath())).isEqualTo(global);
+
+    // only the order of the other two is changed
+    assertThat(service.prioritizeNixie(emulator, game)).isTrue();
+    assertThat(checkScoreView(game).isPupFirst()).isTrue();
+    assertThat(checkScoreView(game).hasB2SBeforeNixie()).isFalse();
+
+    service.save(emulator, game, layout(null, null, null, null, "B2S"));
+    assertThat(checkScoreView(game).isPupFirst()).isFalse();
+    assertThat(service.getSettings(emulator, game).getTable().getRenderer()).isEqualTo("B2S");
+
+    service.reset(emulator, game);
+    assertThat(service.getSettings(emulator, game).getTable().getRenderer()).isNull();
+    assertThatThrownBy(() -> service.save(emulator, null, layout(null, null, null, null, "PUP"))).isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void allTablesKeepPupFirst() throws Exception {
+    Files.writeString(ini.toPath(), "[ScoreView]\r\nScoreViewOutput = 1\r\nPriority.PUP = 30\r\nPriority.B2S = 20\r\nPriority.Nixie = 10\r\n");
+    service.save(emulator, null, layout(null, null, null, null, "Nixie"));
+    NixieSettings settings = service.getSettings(emulator, game);
+    assertThat(settings.isPupFirst()).isTrue();
+    assertThat(settings.getGlobal().getRenderer()).isEqualTo("Nixie");
+
+    // a table can still show its DMD image instead of the PUP pack
+    service.save(emulator, game, layout(null, null, null, null, "B2S"));
+    assertThat(service.getSettings(emulator, game).getTable().getRenderer()).isEqualTo("B2S");
   }
 
   private VpxSettingsCheck.DisplayCheck checkScoreView(Game table) {

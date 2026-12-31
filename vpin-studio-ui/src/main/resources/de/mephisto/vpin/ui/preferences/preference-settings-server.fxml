@@ -199,6 +199,12 @@
                            </VBox.margin>
                         </HBox>
                         <Label styleClass="preference-description" text="%pref.settings_server.table_folder_naming_hint" wrapText="true" />
+                        <CheckBox fx:id="copySharedRomFilesCheckbox" mnemonicParsing="false" text="%pref.settings_server.copy_shared_rom_files" styleClass="sm-text">
+                           <VBox.margin>
+                              <Insets top="12.0" />
+                           </VBox.margin>
+                        </CheckBox>
+                        <Label styleClass="checkbox-description" text="%pref.settings_server.copy_shared_rom_files_hint" wrapText="true" />
                         <CheckBox fx:id="useOriginalVbsFilesCheckbox" mnemonicParsing="false" text="%pref.settings_server.keep_vbs_files_when_editing_table_scripts" styleClass="sm-text">
                            <VBox.margin>
                               <Insets top="12.0" />

@@ -77,12 +77,16 @@ public class GameFilterService {
   /**
    * The games of the given emulator, for the client-facing "all vpx emulators" sentinel (GameFilterRequest.ALL_VPX_ID)
    * the games of every VPX emulator. Unlike GameService.getKnownGames(-1), this includes the emulators that are
-   * disabled in the frontend: the table overview shows their tables as disabled.
+   * disabled in the frontend: the table overview shows their tables as disabled. Emulators with a missing installation
+   * folder are included too, their tables are also shown if the emulator is selected.
    */
   private List<Game> getCandidates(int emulatorId) {
     if (emulatorId == GameFilterRequest.ALL_VPX_ID) {
       List<Game> games = new ArrayList<>();
-      for (GameEmulator emulator : emulatorService.getVpxGameEmulators()) {
+      for (GameEmulator emulator : emulatorService.getGameEmulators()) {
+        if (!emulator.isVpxEmulator()) {
+          continue;
+        }
         games.addAll(gameService.getKnownGames(emulator.getId()));
       }
       return games;

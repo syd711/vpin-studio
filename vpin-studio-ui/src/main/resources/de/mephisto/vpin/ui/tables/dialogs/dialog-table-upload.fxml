@@ -203,6 +203,14 @@
                      </children>
                   </HBox>
 
+                  <!-- only shown for tables with their own pinmame folder, if there is a shared VPinMAME folder too -->
+                  <VBox fx:id="copySharedRomFilesBox" spacing="2.0">
+                     <children>
+                        <CheckBox fx:id="copySharedRomFilesCheckbox" mnemonicParsing="false" selected="true" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.copy_shared_rom_files" />
+                        <Label styleClass="sm-small, sm-checkbox-hint" text="%tables.table_upload.copy_shared_rom_files_hint" wrapText="true" />
+                     </children>
+                  </VBox>
+
                   <!-- only shown when the archive has a medias folder next to the table -->
                   <VBox fx:id="importMediasBox" spacing="2.0">
                      <children>

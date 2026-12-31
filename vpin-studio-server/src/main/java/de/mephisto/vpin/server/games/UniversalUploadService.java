@@ -197,7 +197,7 @@ public class UniversalUploadService {
           // original table and backups their own one by this id.
           boolean linkVps = uploadDescriptor.isAutoFill() || uploadDescriptor.isBackupRestoreMode()
               || UploadType.uploadAndClone.equals(uploadDescriptor.getUploadType());
-          gameMediaService.completePerTableInstallation(game, linkVps);
+          gameMediaService.completePerTableInstallation(game, linkVps, uploadDescriptor.getCopySharedRomFiles());
         }
         if (game != null && isImportEnabled(uploadDescriptor, AssetType.DIRECTB2S)) {
           placeScoreViewDmd(analysis, game);

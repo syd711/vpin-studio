@@ -50,7 +50,13 @@ from the software of the manufacturer. ROMs are not included, you have to provid
 - **PinMAME Section**: The "Table ROM Settings" of the sidebar show the ROM file of tables that use PinMAME and if it
   is missing. The ROM file, the ROM alias and the NVOffset can be deleted there, and the header has a button to open the
   ROM folder.
+- **PUP Packs on the ScoreView**: The recommended priorities for VPX 10.9 show the FullDMD screen of a PUP pack before the DMD
+  image of the backglass and the plain DMD, which used to hide it. Use "Configure priorities…" in the "Display Windows" tab to
+  apply them to an existing setup. For a single table, select "PUP pack" in "Backglass Manager → Score Display (Nixie)".
 - **Table Filters**: The new filter "Enabled" above the table list shows all tables that are not disabled.
+- **ROM and NVRAM of Uploaded Tables**: "Copy ROM and NVRAM into the table folder" can be deselected in the upload
+  dialog, so new and replaced VPX 10.8.1+ tables in their own folder keep using the ROM and NVRAM of the shared VPinMAME
+  folder. The default is set in the server settings and also used for imported tables.
 - **DOF Updates**: The releases are read from the original [DirectOutput](https://github.com/DirectOutput/DirectOutput)
   repository now, which has newer versions (3.3) than the `mjrgh` fork used before.
 - **Media without a Media Folder**: For VPX 10.8.1+ emulators in PinUP Popper that have no media folder, the media of
@@ -83,6 +89,9 @@ from the software of the manufacturer. ROMs are not included, you have to provid
   when VPX was closed or the next table was loaded, and the overlay was not shown on startup.
 - **Display Windows on Linux**: Windows of VPX 10.9 moved to the primary display after a change in the Studio if the name of
   their display starts with a space. This needs the latest VPX 10.9 build.
+- **All VPX Tables**: Tables of VPX emulators without a valid launch folder were missing if "All VPX Tables" was selected.
+- **PinUP Popper Emulators**: The calls that report the start and end of a table were not added to the launch scripts of
+  emulators whose display name differs from their name.
 
 ---
 

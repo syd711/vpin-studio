@@ -54,6 +54,9 @@ public class ServerSettingsPreferencesController implements Initializable {
   private CheckBox keepModificationDateCheckbox;
 
   @FXML
+  private CheckBox copySharedRomFilesCheckbox;
+
+  @FXML
   private CheckBox uploadTableBackups;
 
   @FXML
@@ -206,6 +209,12 @@ public class ServerSettingsPreferencesController implements Initializable {
     keepModificationDateCheckbox.setSelected(serverSettings.isKeepModificationDate());
     keepModificationDateCheckbox.selectedProperty().addListener((observableValue, aBoolean, t1) -> {
       serverSettings.setKeepModificationDate(t1);
+      client.getPreferenceService().setJsonPreference(serverSettings);
+    });
+
+    copySharedRomFilesCheckbox.setSelected(serverSettings.isCopySharedRomFiles());
+    copySharedRomFilesCheckbox.selectedProperty().addListener((observableValue, aBoolean, t1) -> {
+      serverSettings.setCopySharedRomFiles(t1);
       client.getPreferenceService().setJsonPreference(serverSettings);
     });
 

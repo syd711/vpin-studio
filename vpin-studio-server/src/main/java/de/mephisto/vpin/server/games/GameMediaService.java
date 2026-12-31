@@ -433,6 +433,8 @@ public class GameMediaService extends MediaService {
    * Finishes the installation of a new table: when it uses the VPX 10.8.1 file layout, the VPS id of its information
    * file is linked and a missing ROM, ALT sound and ALT color is copied from the shared VPinMAME folder next to it, also
    * its alias, alternate ROMs, NVRAM, .cfg files and samples, see {@link GameMoveCopyService#copySharedPinMameFiles(Game)}.
+   * With {@link ServerSettings#isCopySharedRomFiles()} disabled, a table without a ROM of its own keeps using the shared
+   * folder. ALT sound and ALT color are still copied, the plugins of VPX 10.9 do not read them from there.
    */
   public void completePerTableInstallation(@NonNull Game game) {
     completePerTableInstallation(game, true);
@@ -442,17 +444,19 @@ public class GameMediaService extends MediaService {
    * @param linkVps false to not link the VPS id of the information file, e.g. for uploads without auto-match
    */
   public void completePerTableInstallation(@NonNull Game game, boolean linkVps) {
+    completePerTableInstallation(game, linkVps, null);
+  }
+
+  /**
+   * @param copySharedRomFiles the choice made for this table, null to use {@link ServerSettings#isCopySharedRomFiles()}
+   */
+  public void completePerTableInstallation(@NonNull Game game, boolean linkVps, @Nullable Boolean copySharedRomFiles) {
     if (!game.isVpxGame() || !folderLookupService.isPerTableFileStructure(game)) {
       return;
     }
 
     if (linkVps && StringUtils.isEmpty(game.getExtTableId())) {
       linkTableInfoVpsId(game, getTableInfoVpsVersionId(game));
-    }
-
-    File rom = folderLookupService.copySharedRomToTableFolder(game);
-    if (rom != null) {
-      gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.ROM, FilenameUtils.getBaseName(rom.getName()));
     }
 
     File altSound = folderLookupService.copySharedAltSoundToTableFolder(game);
@@ -474,6 +478,19 @@ public class GameMediaService extends MediaService {
       gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.ALT_COLOR, altColor.get(0).getName());
     }
 
+    // last, the table may not be in the per table layout anymore if it uses the shared folder
+    boolean copyFiles = copySharedRomFiles != null ? copySharedRomFiles
+        : preferencesService.getJsonPreference(PreferenceNames.SERVER_SETTINGS, ServerSettings.class).isCopySharedRomFiles();
+    if (!copyFiles && folderLookupService.useSharedPinMameFolder(game)) {
+      gameMoveCopyService.writeSharedRomAlias(game);
+      gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.ROM, null);
+      return;
+    }
+
+    File rom = folderLookupService.copySharedRomToTableFolder(game);
+    if (rom != null) {
+      gameLifecycleService.notifyGameAssetsChanged(game.getId(), AssetType.ROM, FilenameUtils.getBaseName(rom.getName()));
+    }
     gameMoveCopyService.copySharedPinMameFiles(game);
   }
 

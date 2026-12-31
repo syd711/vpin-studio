@@ -106,7 +106,8 @@ public class PinUPConnector implements FrontendConnector, InitializingBean {
   }
 
   private void initEmulatorScripts(GameEmulator emulator) {
-    String emulatorName = emulator.getName();
+    // the scripts are read and written by "EmuName", the display name may differ or be the name of another emulator
+    String emulatorName = emulator.getSafeName();
 
     String emulatorStartupScript = this.getEmulatorStartupScript(emulatorName);
     checkScript("LaunchScript", emulator, emulatorStartupScript, CURL_COMMAND_TABLE_START, CURL_COMMAND_TABLE_START_LEGACY);
@@ -136,7 +137,7 @@ public class PinUPConnector implements FrontendConnector, InitializingBean {
     }
 
     if (!updated.equals(script)) {
-      this.updateScript(emulator.getName(), dbFieldName, updated);
+      this.updateScript(emulator.getSafeName(), dbFieldName, updated);
     }
   }
 

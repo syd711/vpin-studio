@@ -55,6 +55,13 @@ public class UploadDescriptor {
    */
   private boolean importMedias = true;
 
+  /**
+   * Whether the ROM, NVRAM, ... of the shared VPinMAME folder are copied next to the table, null to use the server setting,
+   * see {@link de.mephisto.vpin.restclient.preferences.ServerSettings#isCopySharedRomFiles()}.
+   */
+  @Nullable
+  private Boolean copySharedRomFiles;
+
   private boolean backupRestoreMode = false;
 
   private List<String> excludedFiles = new ArrayList<>();
@@ -62,6 +69,15 @@ public class UploadDescriptor {
   private List<String> enablePlugins = new ArrayList<>();
 
   private final List<File> tempFiles = new ArrayList<>();
+
+  @Nullable
+  public Boolean getCopySharedRomFiles() {
+    return copySharedRomFiles;
+  }
+
+  public void setCopySharedRomFiles(@Nullable Boolean copySharedRomFiles) {
+    this.copySharedRomFiles = copySharedRomFiles;
+  }
 
   public boolean isImportMedias() {
     return importMedias;

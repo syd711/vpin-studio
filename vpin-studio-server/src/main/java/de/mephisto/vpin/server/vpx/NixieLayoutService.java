@@ -6,7 +6,6 @@ import de.mephisto.vpin.restclient.vpx.NixieSettings;
 import de.mephisto.vpin.restclient.vpx.NixieTableLayout;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.DisplayCheck;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.DisplayWindow;
-import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.RendererPriority;
 import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.server.games.Game;
@@ -45,10 +44,10 @@ public class NixieLayoutService {
   private final static Logger LOG = LoggerFactory.getLogger(NixieLayoutService.class);
 
   static final String SECTION = "Plugin.Nixie";
+  private static final List<String> RENDERERS = List.of(NixieSettings.RENDERER_B2S, NixieSettings.RENDERER_NIXIE, NixieSettings.RENDERER_PUP);
   static final String LAYOUT_FOLDER = "LayoutFolder";
   /** next to the VPinballX.ini, so that it survives updates of VPX */
   static final String STUDIO_FOLDER = "NixieLayouts";
-  private static final int MAX_PRIORITY = 100;
 
   @Autowired
   private VpxSettingsService vpxSettingsService;
@@ -61,6 +60,8 @@ public class NixieLayoutService {
     settings.setPluginEnabled(vpxSettingsService.isPluginEnabled(emulator, "Nixie"));
     DisplayCheck scoreView = checkScoreView(emulator, values);
     settings.setScoreViewEnabled(scoreView.isEnabled());
+    settings.setPupPluginEnabled(VpxPluginFolders.isPluginEnabled(VpxSettingsService.mergeTableIniValues(values, game), "PUP", emulator.getEmulatorVersion()));
+    settings.setPupFirst(scoreView.isPupFirst());
 
     File folder = getLayoutFolder(emulator, values);
     File customFolder = getCustomFolder(values);
@@ -122,6 +123,9 @@ public class NixieLayoutService {
   public void save(@NonNull GameEmulator emulator, @Nullable Game game, @NonNull NixieLayout layout) throws IOException {
     checkSupported(emulator);
     validate(layout);
+    if (game == null && NixieSettings.RENDERER_PUP.equals(layout.getRenderer())) {
+      throw new IllegalArgumentException("PUP can only be selected for a table.");
+    }
     Map<String, Map<String, String>> values = vpxSettingsService.getIniValues(emulator);
     File folder = getLayoutFolder(emulator, values);
     if (folder == null) {
@@ -141,12 +145,12 @@ public class NixieLayoutService {
       }
     }
     if (game != null) {
-      saveTableRenderer(emulator, game, values, layout.getRenderer(), before.getRenderer());
+      saveTableRenderer(emulator, game, values, layout.getRenderer(), before.getRenderer(), false);
     }
     else if (layout.getRenderer() != null && !layout.getRenderer().equals(before.getRenderer())) {
       File ini = requireWritableIni(emulator);
-      VpxIni.setValues(ini, DisplayWindow.ScoreView.name(), getPriorities(emulator, VpxIni.readValues(ini), layout.getRenderer()));
-      LOG.info("{} has the highest ScoreView priority in {}", layout.getRenderer(), ini.getAbsolutePath());
+      VpxIni.setValues(ini, DisplayWindow.ScoreView.name(), getPriorities(emulator, VpxIni.readValues(ini), layout.getRenderer(), true));
+      LOG.info("{} draws the ScoreView of tables without a PUP pack in {}", layout.getRenderer(), ini.getAbsolutePath());
     }
   }
 
@@ -164,7 +168,7 @@ public class NixieLayoutService {
         LOG.info("Deleted {}", file.getAbsolutePath());
         deletePictures(game, null);
       }
-      saveTableRenderer(emulator, game, values, null, getTableRenderer(emulator, game, values));
+      saveTableRenderer(emulator, game, values, null, getTableRenderer(emulator, game, values), false);
       return;
     }
     File custom = getCustomFolder(values);
@@ -422,7 +426,7 @@ public class NixieLayoutService {
     if (layout.getDmdStyle() != null && !NixieSettings.DMD_STYLES.contains(layout.getDmdStyle())
         || layout.getSegmentStyle() != null && !NixieSettings.SEGMENT_STYLES.contains(layout.getSegmentStyle())
         || layout.getTint() != null && !layout.getTint().matches("#[0-9a-fA-F]{6}")
-        || layout.getRenderer() != null && !List.of(NixieSettings.RENDERER_B2S, NixieSettings.RENDERER_NIXIE).contains(layout.getRenderer())) {
+        || layout.getRenderer() != null && !RENDERERS.contains(layout.getRenderer())) {
       throw new IllegalArgumentException("Invalid Nixie settings.");
     }
   }
@@ -515,7 +519,8 @@ public class NixieLayoutService {
   }
 
   /**
-   * Gives B2S the highest priority on the ScoreView of the table, in the ini of the table.
+   * Gives B2S a higher priority than Nixie on the ScoreView of the table, in the ini of the table. PUP stays the first
+   * renderer if it is.
    *
    * @return false if B2S is drawn before Nixie already
    */
@@ -525,12 +530,13 @@ public class NixieLayoutService {
     if (VpxSettingsCheckService.checkScoreView(values, emulator, game).hasB2SBeforeNixie()) {
       return false;
     }
-    saveTableRenderer(emulator, game, values, NixieSettings.RENDERER_B2S, NixieSettings.RENDERER_NIXIE);
+    saveTableRenderer(emulator, game, values, NixieSettings.RENDERER_B2S, null, true);
     return true;
   }
 
   /**
-   * Gives Nixie the highest priority on the ScoreView of the table, in the ini of the table.
+   * Gives Nixie a higher priority than B2S on the ScoreView of the table, in the ini of the table. PUP stays the first
+   * renderer if it is.
    *
    * @return false if Nixie is drawn before B2S already
    */
@@ -540,11 +546,11 @@ public class NixieLayoutService {
     if (!VpxSettingsCheckService.checkScoreView(values, emulator, game).hasB2SBeforeNixie()) {
       return false;
     }
-    saveTableRenderer(emulator, game, values, NixieSettings.RENDERER_NIXIE, NixieSettings.RENDERER_B2S);
+    saveTableRenderer(emulator, game, values, NixieSettings.RENDERER_NIXIE, null, true);
     return true;
   }
 
-  /** @return null if the ini of the table does not set a priority of the two plugins */
+  /** @return null if the ini of the table does not set a priority of the plugins */
   @Nullable
   private static String getTableRenderer(@NonNull GameEmulator emulator, @NonNull Game game, @NonNull Map<String, Map<String, String>> values) throws IOException {
     File ini = game.getEffectiveIniFile();
@@ -552,11 +558,15 @@ public class NixieLayoutService {
     if (getPriorityKeys(emulator, VpxSettingsService.mergeTableIniValues(values, game)).stream().noneMatch(key -> section.containsKey(key.toLowerCase(Locale.ROOT)))) {
       return null;
     }
-    return VpxSettingsCheckService.checkScoreView(values, emulator, game).hasB2SBeforeNixie() ? NixieSettings.RENDERER_B2S : NixieSettings.RENDERER_NIXIE;
+    DisplayCheck scoreView = VpxSettingsCheckService.checkScoreView(values, emulator, game);
+    if (scoreView.isPupFirst()) {
+      return NixieSettings.RENDERER_PUP;
+    }
+    return scoreView.hasB2SBeforeNixie() ? NixieSettings.RENDERER_B2S : NixieSettings.RENDERER_NIXIE;
   }
 
   private void saveTableRenderer(@NonNull GameEmulator emulator, @NonNull Game game, @NonNull Map<String, Map<String, String>> values,
-                                 @Nullable String renderer, @Nullable String before) throws IOException {
+                                 @Nullable String renderer, @Nullable String before, boolean keepPup) throws IOException {
     if (renderer == null ? before == null : renderer.equals(before)) {
       return;
     }
@@ -567,7 +577,7 @@ public class NixieLayoutService {
       Map<String, String> section = ini.isFile() ? VpxIni.readValues(ini).getOrDefault(sectionKey(), Map.of()) : Map.of();
       Map<String, String> priorities = new LinkedHashMap<>();
       if (renderer != null) {
-        priorities.putAll(getPriorities(emulator, merge(tableValues, section), renderer));
+        priorities.putAll(getPriorities(emulator, merge(tableValues, section), renderer, keepPup));
       }
       else {
         // VPX uses the VPinballX.ini for empty values
@@ -588,31 +598,20 @@ public class NixieLayoutService {
     LOG.info("Set the ScoreView renderer of \"{}\" to {}", game.getGameDisplayName(), renderer);
   }
 
-  /** the keys of the backglass plugin that is used and of Nixie */
+  /** the keys of the backglass plugin that is used, of Nixie and PUP */
   @NonNull
   private static List<String> getPriorityKeys(@NonNull GameEmulator emulator, @NonNull Map<String, Map<String, String>> values) {
-    return VpxSettingsCheckService.getPriorityKeys(values, emulator.getEmulatorVersion(), DisplayWindow.ScoreView,
-        List.of(NixieSettings.RENDERER_B2S, NixieSettings.RENDERER_NIXIE));
+    return VpxSettingsCheckService.getPriorityKeys(values, emulator.getEmulatorVersion(), DisplayWindow.ScoreView, RENDERERS);
   }
 
-  /** both values are set, so that a table ini does not depend on later changes of the VPinballX.ini */
+  /** all values are set, so that a table ini does not depend on later changes of the VPinballX.ini */
   @NonNull
-  private static Map<String, String> getPriorities(@NonNull GameEmulator emulator, @NonNull Map<String, Map<String, String>> values, @NonNull String renderer) {
-    boolean b2s = NixieSettings.RENDERER_B2S.equals(renderer);
-    String other = b2s ? NixieSettings.RENDERER_NIXIE : NixieSettings.RENDERER_B2S;
-    int highest = checkScoreView(emulator, values).getRenderers().stream().filter(r -> !renderer.equals(r.getId()))
-        .mapToInt(RendererPriority::getEffectivePriority).max().orElse(0);
-    int priority = Math.min(Math.max(highest, 0) + 1, MAX_PRIORITY);
+  private static Map<String, String> getPriorities(@NonNull GameEmulator emulator, @NonNull Map<String, Map<String, String>> values,
+                                                   @NonNull String renderer, boolean keepPup) {
     Map<String, String> priorities = new LinkedHashMap<>();
-    String version = emulator.getEmulatorVersion();
-    priorities.put(VpxSettingsCheckService.getPriorityKey(values, version, DisplayWindow.ScoreView, renderer), String.valueOf(priority));
-    priorities.put(VpxSettingsCheckService.getPriorityKey(values, version, DisplayWindow.ScoreView, other), String.valueOf(Math.min(Math.max(getPriority(emulator, values, other), 0), priority - 1)));
+    VpxSettingsCheckService.rankScoreView(checkScoreView(emulator, values), renderer, keepPup).forEach((id, priority) ->
+        priorities.put(VpxSettingsCheckService.getPriorityKey(values, emulator.getEmulatorVersion(), DisplayWindow.ScoreView, id), String.valueOf(priority)));
     return priorities;
-  }
-
-  private static int getPriority(@NonNull GameEmulator emulator, @NonNull Map<String, Map<String, String>> values, @NonNull String renderer) {
-    return checkScoreView(emulator, values).getRenderers().stream().filter(r -> renderer.equals(r.getId()))
-        .mapToInt(RendererPriority::getEffectivePriority).findFirst().orElse(0);
   }
 
   @NonNull

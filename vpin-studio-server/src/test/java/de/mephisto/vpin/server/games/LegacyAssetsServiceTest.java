@@ -73,6 +73,10 @@ public class LegacyAssetsServiceTest {
   private HighscoreService highscoreService;
   @Mock
   private GameLifecycleService gameLifecycleService;
+  @Mock
+  private de.mephisto.vpin.server.preferences.PreferencesService preferencesService;
+
+  private final de.mephisto.vpin.restclient.preferences.ServerSettings serverSettings = new de.mephisto.vpin.restclient.preferences.ServerSettings();
 
   @InjectMocks
   private LegacyAssetsService service;
@@ -98,6 +102,8 @@ public class LegacyAssetsServiceTest {
     game.setRom("tz_94h");
     new File(game.getGameFolder(), "pinmame").mkdirs();
 
+    when(preferencesService.getJsonPreference(de.mephisto.vpin.restclient.PreferenceNames.SERVER_SETTINGS,
+        de.mephisto.vpin.restclient.preferences.ServerSettings.class)).thenReturn(serverSettings);
     when(emulatorService.getGameEmulators()).thenReturn(List.of(source, target));
     when(frontendService.getGames()).thenReturn(List.of(original, game));
     Frontend frontend = new Frontend();
@@ -220,6 +226,19 @@ public class LegacyAssetsServiceTest {
     write(new File(mame, "altsound/tz_94h/altsound.csv"), "csv");
 
     assertThat(missing()).containsExactly("ALT_SOUND");
+  }
+
+  @Test
+  void sharedPinMameFiles_notReportedIfTheCopyIsDisabled() throws IOException {
+    write(new File(mame, "roms/tz_94h.zip"), "rom");
+    assertThat(missing()).containsExactly("ROM");
+
+    serverSettings.setCopySharedRomFiles(false);
+    assertThat(missing()).isEmpty();
+
+    // the plugin does not read the shared folder anymore
+    new File(game.getGameFolder(), "pinmame/roms").mkdirs();
+    assertThat(missing()).containsExactly("ROM");
   }
 
   @Test

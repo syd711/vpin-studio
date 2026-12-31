@@ -1,11 +1,13 @@
 package de.mephisto.vpin.server.games;
 
+import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.frontend.FrontendMedia;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.frontend.VpxMediaFiles;
 import de.mephisto.vpin.restclient.games.LegacyAsset;
 import de.mephisto.vpin.restclient.games.LegacyAssetType;
+import de.mephisto.vpin.restclient.preferences.ServerSettings;
 import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.restclient.util.UploaderAnalysis;
 import de.mephisto.vpin.server.altcolor.AltColorService;
@@ -18,6 +20,7 @@ import de.mephisto.vpin.server.frontend.standalone.StandaloneMediaAccessStrategy
 import de.mephisto.vpin.server.highscores.HighscoreService;
 import de.mephisto.vpin.server.listeners.EventOrigin;
 import de.mephisto.vpin.server.music.MusicService;
+import de.mephisto.vpin.server.preferences.PreferencesService;
 import de.mephisto.vpin.server.puppack.PupPack;
 import de.mephisto.vpin.server.puppack.PupPacksService;
 import de.mephisto.vpin.server.vpinmame.VPinMameRomAliasService;
@@ -57,7 +60,8 @@ import java.util.Set;
  * existing files of the table are never overwritten.
  * <p>
  * The ROM, NVRAM, .cfg and samples are only checked for tables with a pinmame folder. Without it, the PinMAME plugin
- * uses the shared VPinMAME folder, which is an option of the move/copy dialog.
+ * uses the shared VPinMAME folder, which is an option of the move/copy dialog. With "copySharedRomFiles" of the server
+ * settings disabled, this also applies to tables with a pinmame folder without a roms folder.
  */
 @Service
 public class LegacyAssetsService {
@@ -114,6 +118,9 @@ public class LegacyAssetsService {
 
   @Autowired
   private GameLifecycleService gameLifecycleService;
+
+  @Autowired
+  private PreferencesService preferencesService;
 
   private record LegacyGames(long created, List<Game> games) {
   }
@@ -215,7 +222,7 @@ public class LegacyAssetsService {
       Set<GameEmulator> emulators = new LinkedHashSet<>(legacyEmulators);
       // the VPinMAME folder is still there if the 10.8 emulator has been removed
       emulators.add(emulator);
-      if (folderLookupService.isPerTableFileStructure(game)) {
+      if (folderLookupService.isPerTableFileStructure(game) && !isSharedPinMameFolderWanted(game)) {
         addPinMameFiles(game, originals, emulators, result);
       }
       addAltSound(game, emulators, result);
@@ -225,6 +232,11 @@ public class LegacyAssetsService {
     addMusic(game, legacyEmulators, result);
     addMedia(game, getOriginals(game, legacyEmulators), result);
     return result;
+  }
+
+  private boolean isSharedPinMameFolderWanted(@NonNull Game game) {
+    return !new File(game.getGameFolder(), FolderLookupService.PINMAME_FOLDER + "/roms").isDirectory()
+        && !preferencesService.getJsonPreference(PreferenceNames.SERVER_SETTINGS, ServerSettings.class).isCopySharedRomFiles();
   }
 
   private void addPinMameFiles(@NonNull Game game, @NonNull List<Game> originals, @NonNull Set<GameEmulator> emulators, @NonNull List<Candidate> result) {

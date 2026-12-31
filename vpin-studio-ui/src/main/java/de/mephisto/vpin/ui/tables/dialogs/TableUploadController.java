@@ -143,6 +143,17 @@ public class TableUploadController implements Initializable, DialogController {
   private Label importMediasHint;
 
   @FXML
+  private VBox copySharedRomFilesBox;
+
+  @FXML
+  private CheckBox copySharedRomFilesCheckbox;
+
+  /**
+   * True if the selected table keeps its ROM, NVRAM, ... next to it, a table without them is not changed when it is replaced.
+   */
+  private boolean perTableGame = false;
+
+  @FXML
   private VBox enablePluginsBox;
 
   @FXML
@@ -376,6 +387,7 @@ public class TableUploadController implements Initializable, DialogController {
       String vpsTableId = getVpsTableIdToLink(useSubFolder && vpsSubfolder);
       String vpsVersionId = vpsTableId != null && selectedVpsVersion != null ? selectedVpsVersion.getId() : null;
       int gameId = getGameId();
+      Boolean copySharedRomFiles = copySharedRomFilesBox.isVisible() ? copySharedRomFilesCheckbox.isSelected() : null;
       List<String> enablePlugins = enablePluginsBox.isVisible() && enablePluginsCheckbox.isSelected() ? disabledPlugins : List.of();
 
       uploadBtn.setDisable(true);
@@ -393,6 +405,7 @@ public class TableUploadController implements Initializable, DialogController {
         uploadDescriptor.setVpsVersionId(vpsVersionId);
         uploadDescriptor.setAutoFill(autoFill);
         uploadDescriptor.setEnablePlugins(enablePlugins);
+        uploadDescriptor.setCopySharedRomFiles(copySharedRomFiles);
         uploadDescriptor.setImportMedias(!importMediasBox.isVisible() || importMediasCheckbox.isSelected());
 
         uploadDescriptor.setExcludedFiles(uploaderAnalysis.getExcludedFiles());
@@ -656,7 +669,32 @@ public class TableUploadController implements Initializable, DialogController {
     subfolderSuggestionsBtn.setDisable(!editable);
     boolean sharedFolders = applies && uploadType == UploadType.uploadAndImport && isPerTableEmulator() && !subfolderCheckbox.isSelected();
     subfolderHint.setText(Messages.get(sharedFolders ? "tables.table_upload.subfolder_shared_hint" : "tables.table_upload.subfolder_description"));
+    copySharedRomFilesBox.setVisible(isCopySharedRomFilesSupported());
     updateTargetPath();
+  }
+
+  /**
+   * Only for tables with files of their own on an emulator that has a shared VPinMAME folder too. Clones always get copies.
+   */
+  private boolean isCopySharedRomFilesSupported() {
+    if (selection == null || !subfolderSupported || !isPerTableEmulator() || emulatorRepresentation.isPerTableFileStructure()) {
+      return false;
+    }
+    return switch (uploadType) {
+      case uploadAndImport -> subfolderCheckbox.isSelected();
+      case uploadAndReplace -> perTableGame;
+      default -> false;
+    };
+  }
+
+  private void loadPerTableGame(@NonNull GameRepresentation game) {
+    JFXFuture.supplyAsync(() -> client.getGameService().getUploadTargets(game.getId()))
+        .thenAcceptLater(targets -> {
+          perTableGame = targets != null && targets.getTableFolder() != null && targets.getRomFolder() != null
+              && StringUtils.startsWithAny(targets.getRomFolder(), targets.getTableFolder() + "\\", targets.getTableFolder() + "/");
+          updateSubfolderControls();
+        })
+        .onErrorLater(e -> LOG.warn("Failed to read the folders of the existing table: {}", e.getMessage(), e));
   }
 
   /**
@@ -1183,6 +1221,11 @@ public class TableUploadController implements Initializable, DialogController {
     importMediasCheckbox.setSelected(!"false".equalsIgnoreCase(LocalUISettings.getString(IMPORT_MEDIAS)));
     importMediasCheckbox.selectedProperty().addListener((obs, o, n) -> LocalUISettings.saveProperty(IMPORT_MEDIAS, String.valueOf(n)));
 
+    copySharedRomFilesBox.managedProperty().bind(copySharedRomFilesBox.visibleProperty());
+    copySharedRomFilesBox.setVisible(false);
+    // only for this upload, the default is changed in the server settings
+    copySharedRomFilesCheckbox.setSelected(serverSettings.isCopySharedRomFiles());
+
     enablePluginsBox.managedProperty().bind(enablePluginsBox.visibleProperty());
     enablePluginsBox.setVisible(false);
     enablePluginsCheckbox.setSelected(!"false".equalsIgnoreCase(LocalUISettings.getString(ENABLE_PLUGINS)));
@@ -1352,6 +1395,7 @@ public class TableUploadController implements Initializable, DialogController {
 
       GameEmulatorRepresentation gameEmulator = Studio.client.getEmulatorService().getGameEmulator(game.getEmulatorId());
       emulatorCombo.setValue(gameEmulator);
+      loadPerTableGame(game);
     }
     else {
       this.replaceTargetLabel.setText(Messages.get("tables.table_upload.no_table_selected"));

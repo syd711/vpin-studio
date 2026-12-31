@@ -697,7 +697,7 @@ public class BackglassService implements InitializingBean, EmulatorChangeListene
       layout.setScoreViewEnabled(scoreView.isEnabled() || (tableOutput != null && !layout.isScoreViewHidden()));
       layout.setB2sBeforeNixie(scoreView.hasB2SBeforeNixie());
       layout.setTablePriorities(VpxSettingsCheckService.getPriorityKeys(VpxSettingsService.mergeTableIniValues(iniValues, game),
-              emulator.getEmulatorVersion(), VpxSettingsCheck.DisplayWindow.ScoreView, List.of("B2S", "Nixie")).stream()
+              emulator.getEmulatorVersion(), VpxSettingsCheck.DisplayWindow.ScoreView, List.of("B2S", "Nixie", "PUP")).stream()
           .anyMatch(key -> vpxSettingsService.getTableIniValue(game, VpxSettingsCheck.DisplayWindow.ScoreView.name(), key) != null));
     }
 

@@ -613,7 +613,7 @@ public class VpxSettingsCheckServiceTest {
     GameEmulator emulator = emulator("10.9.0", "");
 
     assertThat(service.prioritizeB2SOnScoreView(emulator)).isTrue();
-    assertThat(Files.readString(ini.toPath())).contains("Priority.Nixie = 20\nPriority.PUP = 10\nPriority.B2S = 30\n");
+    assertThat(Files.readString(ini.toPath())).contains("Priority.Nixie = 10\nPriority.PUP = 30\nPriority.B2S = 20\n");
     assertThat(display(service.check(emulator), VpxSettingsCheck.DisplayWindow.ScoreView).getFindings()).isEmpty();
     assertThat(service.prioritizeB2SOnScoreView(emulator)).isFalse();
   }
@@ -635,7 +635,15 @@ public class VpxSettingsCheckServiceTest {
     File ini = writeIni("appdata/VPinballX/10.9/VPinballX.ini", "[ScoreView]\nScoreViewOutput = 1\nPriority.Nixie = 40\nPriority.PUP = 50\nPriority.B2S = 20\n");
 
     assertThat(service.prioritizeB2SOnScoreView(emulator("10.9.0", ""))).isTrue();
-    assertThat(Files.readString(ini.toPath())).contains("Priority.Nixie = 40\nPriority.PUP = 50\nPriority.B2S = 51\n");
+    assertThat(Files.readString(ini.toPath())).contains("Priority.Nixie = 40\nPriority.PUP = 50\nPriority.B2S = 41\n");
+  }
+
+  @Test
+  void rankScoreView_staysInTheRangeOfVpx() {
+    VpxSettingsCheck.DisplayCheck display = scoreView("99", "100");
+    assertThat(VpxSettingsCheckService.rankScoreView(display, "B2S", false)).isEqualTo(java.util.Map.of("B2S", 30, "Nixie", 20, "PUP", 10));
+    // without a priority PUP is not the first one
+    assertThat(VpxSettingsCheckService.rankScoreView(display, "PUP", false)).isEqualTo(java.util.Map.of("PUP", 30, "Nixie", 20, "B2S", 10));
   }
 
   @Test
