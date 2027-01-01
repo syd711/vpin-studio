@@ -2,24 +2,32 @@ Hi there!
 
 VPin Studio version **6.5.0** has been released. Please read the summary of the release notes below.
 
-- **VR profiles**: Create several VR setups and switch between them in the toolbar.
-- **Easier VR setup**: Save your current VPX settings as VR settings with one click. VPX 10.9: changes made in VR no longer affect the desktop.
-- **VPMU support**: Install VPMU in the System Manager and create ROMs of newer machines, e.g. Stern SPIKE, from the manufacturer's software (not included). VPX 10.9 can play them with the VPMU plugin.
-- **SPIKE-2 highscores**: Highscores of 14 ROMs are shown and can be reset. Thanks to **@buffdriver**!
-- **Future Pinball**: The backbox no longer covers the PUP pack of PinEvent tables, and the DMD can be shown with dmdext.
-- **Linux**: VPX 10.9 is fully detected, including plugins and display windows.
-- **rom2altsound**: The tool that creates ALT sounds from ROMs is now in the System Manager.
-- **Serum colors for VPX 10.9**: Serum v2 `.cRZ` files are converted automatically.
-- **Media next to the table**: VPX 10.9 emulators without a media folder in Popper now use the `medias` folder of each table.
-- **DOF updates**: DOF 3.3 is offered again.
-- **Table updates**: The table folder can be renamed when you replace a table.
+- **VR**: Create several VR profiles, or save your current VPX settings for VR with one click.
+- **VPMU**: Create ROMs of newer machines, e.g. Stern SPIKE, and play them with VPX 10.9 (manufacturer's software required).
+- **SPIKE-2 highscores**: Supported for 14 ROMs. Thanks to **@buffdriver**!
+- **Future Pinball**: The backbox no longer covers PinEvent PUP packs, DMD support via dmdext.
+- **Linux**: VPX 10.9 is fully detected.
+- **Table upload**: New dialog layout, folders can be renamed on replace, copying ROMs is optional.
+- **System Manager**: Update checks run in the background, plugin updates are highlighted.
+- **rom2altsound**: Now installed in the System Manager.
+- **Serum**: v2 `.cRZ` files are converted for VPX 10.9.
+- **PUP packs**: Can be shown before the backglass DMD image in VPX 10.9.
+- **PinMAME**: View and delete ROM, alias and NVOffset in the sidebar.
+- **Score displays**: Upload and edit `.nix` files of tables.
+- **Media**: VPX tables can use their own `medias` folder in Popper.
+- **DOF**: Version 3.3 is available.
+- **Toolbar**: Running jobs show their progress.
+- **Table filter**: "Enabled" hides disabled tables.
 
 **Fixes**
-- Scores on highscore cards are aligned correctly. Generate your cards again to apply the fix.
-- Copied tables show their highscores right away, and no score files are left behind.
-- New scores are no longer sent to VPin Mania with an old date.
-- Standalone: Tables started from the VPX 10.9 frontend are tracked correctly again with the latest VPX builds.
-- The server no longer hangs while the tables are loading.
+- Server no longer hangs while tables are loading.
+- Score alignment on highscore cards (please generate them again).
+- Copied tables keep their highscores.
+- Wrong score dates on VPin Mania.
+- Standalone: Table exits are detected with the latest VPX builds.
+- ALT sound packages are no longer installed as ROM.
+- Popper: Missing start/end tracking for some emulators.
+- DOF sync for portable VPX installations.
 
 Full release notes and download:
 https://github.com/syd711/vpin-studio/releases/tag/6.5.0
