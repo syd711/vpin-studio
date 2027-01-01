@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Set;
@@ -53,8 +54,22 @@ public class FolderMonitoringThreadTest {
     }
   }
 
+  /**
+   * Only meaningful on Windows: the check of a temporary file must not block its owner from renaming it.
+   */
   @Test
-  void monitorSurvivesFailingListener() throws Exception {
+  void checkedFileCanBeRenamed() throws Exception {
+    File temp = Files.writeString(folder.resolve("table (1).directb2s.tmp"), "x").toFile();
+    File target = folder.resolve("table.directb2s").toFile();
+    try (FileChannel channel = FolderMonitoringThread.openShared(temp)) {
+      assertTrue(channel.isOpen());
+      assertTrue(temp.renameTo(target));
+    }
+    assertTrue(target.exists());
+  }
+
+  @Test
+  void monitorSurvivesFailingListener()throws Exception {
     Set<File> notified = ConcurrentHashMap.newKeySet();
     FolderMonitoringThread monitor = new FolderMonitoringThread((f, file) -> {
       if (file != null) {
