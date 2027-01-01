@@ -9,8 +9,8 @@ import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.RandomAccessFile;
 import java.lang.invoke.MethodHandles;
+import java.nio.channels.FileChannel;
 import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.HashMap;
@@ -209,14 +209,8 @@ public class FolderMonitoringThread {
     LOG.info("File detected: '{}'", file.getAbsolutePath());
     boolean locked = true;
     while (locked) {
-      // creating RAF will throw FileNotFoundException is used
-      try (RandomAccessFile raf = new RandomAccessFile(file, "r")) {
-        //FileChannel channel = raf.getChannel();
-        //channel.lock(0, Long.MAX_VALUE, true);
-
-        // just to make sure everything was copied, goes to the last byte
-        raf.seek(file.length());
-
+      // opening the file fails if it is still used exclusively
+      try (FileChannel channel = openShared(file)) {
         locked = false;
       }
       catch (Exception e) {
@@ -230,6 +224,14 @@ public class FolderMonitoringThread {
         }
       }
     }
+  }
+
+  /**
+   * Opens the file without blocking others: on Windows, a file opened with java.io (e.g. RandomAccessFile) can't be renamed or
+   * deleted until it is closed, so the check would break operations that rename their temporary file right after creating it.
+   */
+  static FileChannel openShared(File file) throws IOException {
+    return FileChannel.open(file.toPath(), StandardOpenOption.READ);
   }
 
   private void notifyUpdates(@Nullable File file) {
