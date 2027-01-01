@@ -7,9 +7,12 @@ import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheck;
+import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheckDescriptor;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.games.descriptors.SubfolderNaming;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
+import de.mephisto.vpin.restclient.util.FileUtils;
+import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.tables.TableOverviewController;
 import de.mephisto.vpin.commons.utils.localsettings.LocalUISettings;
 import de.mephisto.vpin.ui.util.ProgressDialog;
@@ -102,6 +105,12 @@ public class TableMoveCopyController implements Initializable, DialogController 
 
   @FXML
   private CheckBox coinDoorCheckBox;
+
+  @FXML
+  private VBox sqlPlaylistsBox;
+
+  @FXML
+  private CheckBox sqlPlaylistsCheckBox;
 
   @FXML
   private VBox enablePluginsBox;
@@ -222,6 +231,8 @@ public class TableMoveCopyController implements Initializable, DialogController 
       coinDoorCheckBox.setSelected(false);
     }
 
+    refreshSqlPlaylists();
+
     setVisible(enablePluginsBox, check != null && !check.getDisabledPlugins().isEmpty());
     updateEnablePlugins(check, enablePluginsCheckBox, enablePluginsHintLabel);
 
@@ -234,6 +245,16 @@ public class TableMoveCopyController implements Initializable, DialogController 
     exportMediasCheckBox.setSelected(mediaFolderMissing || isExportMediasSetting());
     refreshSkippedAssets();
     updateTargetPath();
+  }
+
+  /**
+   * Tables that are moved would disappear from the playlists that select the tables of the source emulator.
+   */
+  private void refreshSqlPlaylists() {
+    List<String> playlists = checkResult != null ? checkResult.getSqlPlaylists() : Collections.emptyList();
+    boolean visible = isMove() && !playlists.isEmpty();
+    sqlPlaylistsCheckBox.setText(visible ? Messages.get("tables.table_move_copy.sql_playlists", joinNames(playlists)) : "");
+    setVisible(sqlPlaylistsBox, visible);
   }
 
   /**
@@ -321,43 +342,79 @@ public class TableMoveCopyController implements Initializable, DialogController 
       return;
     }
 
-    //VPX 10.8.1/10.9: an existing table folder is only used when the user confirms to overwrite its files, otherwise
-    //the dialog stays open, so that another folder naming can be selected
-    if (!targetEmulator.isPerTableFileStructureSupported()) {
-      startMoveOrCopy(stage, targetEmulator, Collections.emptySet());
-      return;
-    }
-    SubfolderNaming subfolderNaming = getSelectedSubfolderNaming();
-    List<Integer> gameIds = games.stream().map(GameRepresentation::getId).toList();
+    boolean perTable = targetEmulator.isPerTableFileStructureSupported();
+    MoveCopyCheckDescriptor descriptor = new MoveCopyCheckDescriptor();
+    descriptor.setGameIds(games.stream().map(GameRepresentation::getId).toList());
+    descriptor.setTargetEmulatorId(targetEmulator.getId());
+    descriptor.setSubfolderNaming(getSelectedSubfolderNaming());
+    descriptor.setCheckSpace(true);
+    descriptor.setMove(isMove());
+    descriptor.setSkipVPinMAMEFiles(perTable && skipVPinMAMECheckBox.isSelected());
+    descriptor.setExportMediasFolder(perTable && exportMediasCheckBox.isSelected());
     okBtn.setDisable(true);
-    JFXFuture.supplyAsync(() -> client.getGameService().checkMoveOrCopy(gameIds, targetEmulator.getId(), subfolderNaming))
+    JFXFuture.supplyAsync(() -> client.getGameService().checkMoveOrCopy(descriptor))
         .thenAcceptLater(check -> {
           okBtn.setDisable(false);
-          //checked again here: the length depends on the selected folder naming
-          if (!check.getLongPathTables().isEmpty()) {
-            Optional<ButtonType> result = WidgetFactory.showConfirmation(stage,
-                Messages.get("tables.table_move_copy.path_too_long", String.valueOf(check.getMaxPathLength())),
-                joinNames(check.getLongPathTables()), Messages.get("tables.table_move_copy.path_too_long_hint"), okBtn.getText());
-            if (result.isEmpty() || !result.get().equals(ButtonType.OK)) {
-              return;
-            }
-          }
-          List<String> existingFolders = check.getExistingFolders();
-          if (existingFolders.isEmpty()) {
-            startMoveOrCopy(stage, targetEmulator, Collections.emptySet());
-            return;
-          }
-          String folders = existingFolders.stream().map(f -> "\"" + f + "\"").collect(Collectors.joining(", "));
-          Optional<ButtonType> result = WidgetFactory.showConfirmation(stage,
-              Messages.get(existingFolders.size() == 1 ? "tables.table_move_copy.folder_exists" : "tables.table_move_copy.folders_exist", targetEmulator.getName()),
-              folders, Messages.get("tables.table_move_copy.folder_exists_hint"), Messages.get("tables.table_move_copy.overwrite_button"));
-          if (result.isPresent() && result.get().equals(ButtonType.OK)) {
-            startMoveOrCopy(stage, targetEmulator, new HashSet<>(check.getExistingFolderGameIds()));
-          }
+          onChecked(stage, targetEmulator, check);
+        })
+        .onErrorLater(ex -> {
+          LOG.error("Failed to check the move/copy to {}: {}", targetEmulator.getName(), ex.getMessage(), ex);
+          okBtn.setDisable(false);
+          WidgetFactory.showAlert(stage, Messages.get("common.error"), ex.getMessage());
         });
   }
 
-  private void startMoveOrCopy(Stage stage, GameEmulatorRepresentation targetEmulator, Set<Integer> overwriteGameIds) {
+  /**
+   * VPX 10.8.1/10.9: an existing table folder is only used when the user confirms to overwrite its files or to copy only
+   * the changed ones. If a question is cancelled, the dialog stays open, so that another folder naming can be selected.
+   */
+  private void onChecked(Stage stage, GameEmulatorRepresentation targetEmulator, MoveCopyCheck check) {
+    //checked again here: the length depends on the selected folder naming
+    if (!check.getLongPathTables().isEmpty() && !isConfirmed(WidgetFactory.showConfirmation(stage,
+        Messages.get("tables.table_move_copy.path_too_long", String.valueOf(check.getMaxPathLength())),
+        joinNames(check.getLongPathTables()), Messages.get("tables.table_move_copy.path_too_long_hint"), okBtn.getText()))) {
+      return;
+    }
+
+    Set<Integer> overwriteGameIds = Collections.emptySet();
+    Set<Integer> updateGameIds = Collections.emptySet();
+    List<String> existingFolders = check.getExistingFolders();
+    if (!existingFolders.isEmpty()) {
+      String folders = existingFolders.stream().map(f -> "\"" + f + "\"").collect(Collectors.joining(", "));
+      String text = Messages.get(existingFolders.size() == 1 ? "tables.table_move_copy.folder_exists" : "tables.table_move_copy.folders_exist", targetEmulator.getName());
+      String overwrite = Messages.get("tables.table_move_copy.overwrite_button");
+      boolean updatable = !isMove() && new HashSet<>(check.getUpdatableGameIds()).containsAll(check.getExistingFolderGameIds());
+      Optional<ButtonType> result = updatable
+          ? WidgetFactory.showConfirmationWithOption(stage, text, folders, Messages.get("tables.table_move_copy.folder_exists_update_hint"), overwrite, Messages.get("tables.table_move_copy.update_button"))
+          : WidgetFactory.showConfirmation(stage, text, folders, Messages.get("tables.table_move_copy.folder_exists_hint"), overwrite);
+      if (isConfirmed(result)) {
+        overwriteGameIds = new HashSet<>(check.getExistingFolderGameIds());
+      }
+      else if (result.isPresent() && result.get().equals(ButtonType.APPLY)) {
+        updateGameIds = new HashSet<>(check.getExistingFolderGameIds());
+      }
+      else {
+        return;
+      }
+    }
+
+    //an update only needs the space of the changed files
+    if (!check.getMissingSpace().isEmpty() && updateGameIds.size() < games.size()) {
+      String drives = check.getMissingSpace().stream().map(s -> Messages.get("tables.table_move_copy.space_missing_drive",
+          s.drive(), FileUtils.readableFileSize(s.required()), FileUtils.readableFileSize(s.free()))).collect(Collectors.joining("\n"));
+      if (!isConfirmed(WidgetFactory.showConfirmation(stage, Messages.get("tables.table_move_copy.space_missing"), drives,
+          Messages.get("tables.table_move_copy.space_missing_hint"), okBtn.getText()))) {
+        return;
+      }
+    }
+    startMoveOrCopy(stage, targetEmulator, overwriteGameIds, updateGameIds);
+  }
+
+  private static boolean isConfirmed(Optional<ButtonType> result) {
+    return result.isPresent() && result.get().equals(ButtonType.OK);
+  }
+
+  private void startMoveOrCopy(Stage stage, GameEmulatorRepresentation targetEmulator, Set<Integer> overwriteGameIds, Set<Integer> updateGameIds) {
     boolean createSubfolder = subfolderCheckBox.isSelected();
     SubfolderNaming subfolderNaming = getSelectedSubfolderNaming();
     boolean skipVPinMAMEFiles = targetEmulator.isPerTableFileStructureSupported() && skipVPinMAMECheckBox.isSelected();
@@ -369,10 +426,16 @@ public class TableMoveCopyController implements Initializable, DialogController 
       stage.close();
     });
 
-    ProgressDialog.createProgressDialog(new TableMoveCopyProgressModel(games, targetEmulator, isMove(), createSubfolder, subfolderNaming, skipVPinMAMEFiles,
-        exportMedias, copyCoinDoorSettings, enablePlugins, overwriteGameIds));
+    boolean extendSqlPlaylists = sqlPlaylistsBox.isVisible() && sqlPlaylistsCheckBox.isSelected();
+    TableMoveCopyProgressModel model = new TableMoveCopyProgressModel(games, targetEmulator, isMove(), createSubfolder, subfolderNaming, skipVPinMAMEFiles,
+        exportMedias, copyCoinDoorSettings, enablePlugins, overwriteGameIds, updateGameIds, extendSqlPlaylists);
+    ProgressDialog.createProgressDialog(model);
     if (tableOverviewController != null) {
       tableOverviewController.doReload();
+    }
+    if (!updateGameIds.isEmpty()) {
+      WidgetFactory.showInformation(Studio.stage, Messages.get("tables.table_move_copy.updated", model.getUpdatedFiles().size()),
+          model.getKeptFiles().isEmpty() ? null : Messages.get("tables.table_move_copy.updated_kept", joinNames(model.getKeptFiles())));
     }
   }
 
@@ -399,6 +462,7 @@ public class TableMoveCopyController implements Initializable, DialogController 
       descriptionLabel1.setText(move ? Messages.get("dialog.move_table_desc", game.getGameDisplayName()) : Messages.get("dialog.copy_table_desc", game.getGameDisplayName()));
       descriptionLabel2.setText(move ? Messages.get("dialog.move_table_removed_hint") : "");
     }
+    refreshSqlPlaylists();
     descriptionLabel2.setVisible(move);
     descriptionLabel2.setManaged(move);
   }

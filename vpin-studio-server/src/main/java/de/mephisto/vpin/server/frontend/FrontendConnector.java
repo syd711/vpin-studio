@@ -240,6 +240,28 @@ public interface FrontendConnector {
    */
   default void restoreStats(int gameId, @Nullable Integer numberPlays, @Nullable OffsetDateTime lastPlayed) {
   }
+
+  /**
+   * Hands over everything the frontend only knows by the id of a game, when a table is moved to another emulator and gets
+   * a new entry there: the play statistics, the playlists incl. the favorites and the date the table has been added. The
+   * values are merged if the target has been used already.
+   */
+  void transferGameData(int sourceGameId, int targetGameId);
+
+  /**
+   * @return the playlists with an SQL query that selects the tables of the source emulator, but not the ones of the
+   * target emulator: moved tables would disappear from them
+   */
+  @NonNull
+  default List<Playlist> getSqlPlaylistsToExtend(int sourceEmulatorId, int targetEmulatorId) {
+    return List.of();
+  }
+
+  /**
+   * Adds the target emulator to the queries of {@link #getSqlPlaylistsToExtend(int, int)}.
+   */
+  default void extendSqlPlaylists(int sourceEmulatorId, int targetEmulatorId) {
+  }
   //----------------------------------
 
   // Pinup control management

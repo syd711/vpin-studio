@@ -5,6 +5,8 @@ import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.util.ServerMessages;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.IOException;
@@ -24,6 +26,8 @@ import java.util.regex.Pattern;
  * {@code NixieLayoutFile.cpp}: one invalid field is enough and the plugin ignores the whole file.
  */
 public final class NixieUploadCheck {
+  private final static Logger LOG = LoggerFactory.getLogger(NixieUploadCheck.class);
+
   private static final String WHITESPACE = " \t\r";
   /** like std::stof and std::stoi: text after the number is ignored */
   private static final Pattern FLOAT = Pattern.compile("\\s*([+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?)");
@@ -105,6 +109,28 @@ public final class NixieUploadCheck {
     }
     return problem.line == 0 ? ServerMessages.msg("upload.error.nix_no_layout", fileName)
         : ServerMessages.msg("upload.error.nix_invalid", fileName, String.valueOf(problem.line), problem.text.strip());
+  }
+
+  /**
+   * @return the number of the first invalid line of the layout file next to the table, 0 if the file has no layout, -1 if
+   * the file is valid or there is none
+   */
+  public static int getInvalidLine(@NonNull Game game) {
+    if (game.getGameFile() == null) {
+      return -1;
+    }
+    File file = NixieLayoutService.getTableLayoutFile(game);
+    if (!file.isFile()) {
+      return -1;
+    }
+    try {
+      Problem problem = validate(read(file));
+      return problem != null ? problem.line : -1;
+    }
+    catch (IOException e) {
+      LOG.warn("Failed to read {}: {}", file.getAbsolutePath(), e.getMessage());
+      return -1;
+    }
   }
 
   /** @return what is wrong with the valid layout file next to the table, null if nothing is known to be */

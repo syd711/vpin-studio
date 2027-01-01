@@ -14,9 +14,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.*;
 
@@ -66,7 +69,7 @@ public class VpmuRomJobTest {
     assertThat(job.getProgress()).isEqualTo(1);
     assertThat(romFolder.toFile().list()).containsExactly("gbust_117h.zip");
     assertThat(romFolder.resolve("gbust_117h.zip")).content().startsWith("new");
-    verify(service).installed(1, List.of("gbust_117h"));
+    verify(service).installed(1, List.of("gbust_117h"), false);
     assertNoStagingFolder();
   }
 
@@ -75,7 +78,8 @@ public class VpmuRomJobTest {
     JobDescriptor job = run("echo new>%4\\gbust_117.zip");
     assertThat(job.getError()).contains("gbust_117\"").contains("gbust_117h");
     assertThat(romFolder.resolve("gbust_117.zip")).exists();
-    verify(service).installed(1, List.of("gbust_117"));
+    // the folder is new
+    verify(service).installed(1, List.of("gbust_117"), true);
   }
 
   @Test
@@ -85,7 +89,7 @@ public class VpmuRomJobTest {
     JobDescriptor job = run("echo Image: image.iso", "echo part>%4\\gbust_117h.zip", "echo Not built: unknown version 1>&2", "exit /b 1");
     assertThat(job.getError()).contains("unknown version").doesNotContain("Image:");
     assertThat(romFolder.resolve("gbust_117h.zip")).hasContent("old");
-    verify(service, never()).installed(anyInt(), any());
+    verify(service, never()).installed(anyInt(), any(), anyBoolean());
     assertNoStagingFolder();
   }
 
@@ -98,7 +102,7 @@ public class VpmuRomJobTest {
     assertThat(romFolder.resolve("gbust_117h.zip")).content().startsWith("0123456789abcdef");
 
     List<String> command = new VpmuRomJob(service, 1, "gbust_117h", romFolder.toFile(), List.of(tempDir.toFile()), options, tempDir.toFile(), Locale.ENGLISH)
-        .createCommand(tempDir.toFile());
+        .createCommand(tempDir.toFile(), List.of(tempDir.toFile()));
     assertThat(command).contains("--download", "--key-file", "-", "--python", tempDir.resolve("python").toFile().getAbsolutePath()).doesNotContain("0123456789abcdef");
   }
 
@@ -110,6 +114,53 @@ public class VpmuRomJobTest {
     verify(service).deleteUploads(options);
     job.execute(descriptor);
     verify(service, never()).jobStarted();
+  }
+
+  private JobDescriptor run(String rom, Path software, String... script) throws IOException {
+    Path exe = tempDir.resolve("vpmu.cmd");
+    Files.writeString(exe, "@echo off\r\n" + String.join("\r\n", script) + "\r\n");
+    when(service.getExecutable()).thenReturn(exe.toFile());
+    JobDescriptor descriptor = new JobDescriptor(JobType.VPMU_ROM);
+    new VpmuRomJob(service, 1, rom, romFolder.toFile(), List.of(software.toFile()), options, null, Locale.ENGLISH).execute(descriptor);
+    return descriptor;
+  }
+
+  private Path zip(String name, String... entries) throws IOException {
+    Path zip = tempDir.resolve(name);
+    try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(zip))) {
+      for (String entry : entries) {
+        out.putNextEntry(new ZipEntry(entry));
+        out.write("software".getBytes());
+      }
+    }
+    return zip;
+  }
+
+  @Test
+  void acceptsTheSetTheRomIsPlayedFrom() throws IOException {
+    JobDescriptor job = run("bm66_114s", tempDir.resolve("image.iso"), "echo new>%4\\bm66_114h.zip");
+    assertThat(job.getError()).isNull();
+    assertThat(romFolder.resolve("bm66_114h.zip")).exists();
+  }
+
+  @Test
+  void extractsFunFiles() throws IOException {
+    JobDescriptor job = run("dune_261117", zip("BOF_DUNE.zip", "../update/dune.fun", "readme.txt"), "echo %2>%4\\dune_261117.zip", "type %2>>%4\\dune_261117.zip");
+    assertThat(job.getError()).isNull();
+    assertThat(romFolder.resolve("dune_261117.zip")).content().contains("software0\\dune.fun").endsWith("software");
+    assertThat(romFolder.toFile().list()).containsExactly("dune_261117.zip");
+    assertNoStagingFolder();
+  }
+
+  @Test
+  void otherArchivesAreNotExtracted() throws IOException {
+    Path other = zip("TBL.zip", "a.bin");
+    run("tbl_115", other, "echo %2>%4\\tbl_115.zip");
+    assertThat(romFolder.resolve("tbl_115.zip")).content().contains(other.toString());
+
+    Path damaged = Files.writeString(tempDir.resolve("damaged.zip"), "no zip");
+    run("tbl_115", damaged, "echo %2>%4\\tbl_115.zip");
+    assertThat(romFolder.resolve("tbl_115.zip")).content().contains(damaged.toString());
   }
 
   @Test

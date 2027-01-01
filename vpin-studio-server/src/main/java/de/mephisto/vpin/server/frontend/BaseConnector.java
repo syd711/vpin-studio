@@ -912,6 +912,66 @@ public abstract class BaseConnector implements FrontendConnector {
   }
 
   @Override
+  public void transferGameData(int sourceGameId, int targetGameId) {
+    Game target = getGame(targetGameId);
+    for (Playlist playlist : playlists.values()) {
+      if (playlist.containsGame(sourceGameId) && !playlist.containsGame(targetGameId) && target != null && isPlaylistSupported(playlist, target)) {
+        addToPlaylist(playlist.getId(), targetGameId, 0);
+      }
+    }
+    //the frontend may have changed them since they have been loaded
+    reloadFavorites();
+    if (isFavorite(sourceGameId)) {
+      addToPlaylist(PlaylistRepresentation.PLAYLIST_FAVORITE_ID, targetGameId, 1);
+      deleteFromPlaylist(PlaylistRepresentation.PLAYLIST_FAVORITE_ID, sourceGameId);
+    }
+
+    //refreshes the cached statistics
+    getAlxData();
+    TableAlxEntry source = getGameStat(sourceGameId);
+    if (source == null) {
+      return;
+    }
+    TableAlxEntry existing = getGameStat(targetGameId);
+    TableAlxEntry stat = new TableAlxEntry();
+    stat.setGameId(targetGameId);
+    stat.setUniqueId(targetGameId);
+    stat.setDisplayName(source.getDisplayName());
+    stat.setNumberOfPlays(mergeStat(source.getNumberOfPlays(), existing != null ? existing.getNumberOfPlays() : 0));
+    stat.setTimePlayedSecs(mergeStat(source.getTimePlayedSecs(), existing != null ? existing.getTimePlayedSecs() : 0));
+    OffsetDateTime lastPlayed = source.getLastPlayed();
+    if (existing != null && existing.getLastPlayed() != null && (lastPlayed == null || existing.getLastPlayed().isAfter(lastPlayed))) {
+      lastPlayed = existing.getLastPlayed();
+    }
+    stat.setLastPlayed(lastPlayed);
+    if (writeStats(stat)) {
+      gameStats.put(targetGameId, stat);
+      LOG.info("Transferred the play statistics of game {} to game {}", sourceGameId, targetGameId);
+    }
+  }
+
+  /**
+   * The sum: the target may be an existing entry that has been played already.
+   */
+  protected int mergeStat(int source, int target) {
+    return source + target;
+  }
+
+  /**
+   * @return false if the playlist can not have the game, e.g. because it belongs to another emulator
+   */
+  protected boolean isPlaylistSupported(@NonNull Playlist playlist, @NonNull Game game) {
+    return true;
+  }
+
+  /**
+   * Writes the play statistics of a game into the files of the frontend.
+   */
+  protected boolean writeStats(@NonNull TableAlxEntry stat) {
+    return false;
+  }
+
+  @Override
   public boolean updateNumberOfPlaysForGame(int gameId, long value) {
     // update internal cache
     TableAlxEntry stat = gameStats.get(gameId);

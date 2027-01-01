@@ -211,9 +211,10 @@ public class BackglassPluginInstaller {
     status.setSupported(isSupported(emulator, plugin));
     File installed = findPluginFolder(emulator, plugin);
     status.setInstalled(installed != null);
-    status.setFolder((installed != null ? installed : getDefaultFolder(emulator, plugin)).getAbsolutePath());
+    File pointerTarget = installed != null ? getPointerTarget(installed) : null;
+    status.setFolder((pointerTarget != null ? pointerTarget : installed != null ? installed : getDefaultFolder(emulator, plugin)).getAbsolutePath());
     if (installed != null) {
-      status.setInstalledVersion(readConfiguration(installed).get("version"));
+      status.setInstalledVersion(readConfiguration(pointerTarget != null ? pointerTarget : installed).get("version"));
     }
     if (status.isSupported()) {
       CachedRelease latest = getLatestRelease(plugin);
@@ -222,7 +223,8 @@ public class BackglassPluginInstaller {
         String version = latest.release().version();
         status.setLatestVersion(version);
         // an unknown installed version can be replaced too, and the B2SLegacy plugin of an older VPX build
-        status.setUpdateAvailable(installed != null && (status.getInstalledVersion() == null
+        // the plugin of an own installation of VPMU is updated by its setup
+        status.setUpdateAvailable(installed != null && pointerTarget == null && (status.getInstalledVersion() == null
             || (plugin == ExternalPlugin.LEGACY && !isLegacyRelease(installed))
             || VpxIni.compareVersion(version, status.getInstalledVersion()) > 0));
       }
@@ -246,10 +248,15 @@ public class BackglassPluginInstaller {
           + (plugin == ExternalPlugin.VPMU ? " or Linux." : "."));
     }
     checkVpxNotRunning();
+    File installed = findPluginFolder(emulator, plugin);
+    File pointerTarget = installed != null ? getPointerTarget(installed) : null;
+    if (pointerTarget != null) {
+      throw new IllegalStateException("The " + plugin.title + " plugin belongs to the installation in " + pointerTarget.getAbsolutePath()
+          + ". Update it with the setup of " + plugin.title + ", or remove the plugin first.");
+    }
     Release release = requireLatestRelease(plugin);
     byte[] zip = plugin != ExternalPlugin.VPMU ? download(plugin, release) : null;
 
-    File installed = findPluginFolder(emulator, plugin);
     File target = installed != null ? installed : getDefaultFolder(emulator, plugin);
     // next to the plugins folder: on the same drive, but VPX does not find a second plugin if the server is stopped
     File base = target.getParentFile().getParentFile();
@@ -335,6 +342,7 @@ public class BackglassPluginInstaller {
     if (!Features.VPMU_ENABLED) {
       return messages;
     }
+    vpmuComponent.loadRomSets();
     for (GameEmulator emulator : emulatorService.getVpxGameEmulators()) {
       try {
         BackglassPluginStatus status = getStatus(emulator, VpxPlugins.VPMU);
@@ -474,11 +482,36 @@ public class BackglassPluginInstaller {
   }
 
   /**
-   * @return the folder of the plugin the emulator uses, null if it is not installed
+   * @return the folder with the files of the plugin the emulator uses, null if it is not installed
    */
   @Nullable
   public File getInstalledPluginFolder(@NonNull GameEmulator emulator, @NonNull String pluginId) {
-    return findPluginFolder(emulator, ExternalPlugin.of(pluginId));
+    File folder = findPluginFolder(emulator, ExternalPlugin.of(pluginId));
+    File pointerTarget = folder != null ? getPointerTarget(folder) : null;
+    return pointerTarget != null ? pointerTarget : folder;
+  }
+
+  /**
+   * The setup of VPMU 1.4.8 and newer does not copy the plugin: the folder VPX reads only has a plugin.cfg with the full path of the
+   * library.
+   *
+   * @return the folder with the library, null if it is the one of the plugin itself
+   */
+  @Nullable
+  private static File getPointerTarget(@NonNull File pluginFolder) {
+    try {
+      for (String library : VpxIni.readValues(new File(pluginFolder, PLUGIN_CFG)).getOrDefault("libraries", Map.of()).values()) {
+        File file = new File(library);
+        if (file.isAbsolute() && file.isFile() && !file.getParentFile().equals(pluginFolder.getAbsoluteFile())
+            && new File(file.getParentFile(), PLUGIN_CFG).isFile()) {
+          return file.getParentFile();
+        }
+      }
+    }
+    catch (IOException e) {
+      LOG.warn("Failed to read the {} of {}: {}", PLUGIN_CFG, pluginFolder.getAbsolutePath(), e.getMessage());
+    }
+    return null;
   }
 
   private void disable(@NonNull GameEmulator emulator, @NonNull ExternalPlugin plugin) throws IOException {

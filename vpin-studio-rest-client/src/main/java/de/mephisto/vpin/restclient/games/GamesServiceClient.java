@@ -16,6 +16,7 @@ import de.mephisto.vpin.restclient.games.descriptors.MoveCopyDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.SubfolderNaming;
 import de.mephisto.vpin.restclient.games.descriptors.TableFolderRenameDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.TableFolderRenameResult;
+import de.mephisto.vpin.restclient.games.descriptors.TableUpdateResult;
 import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.UploadTargets;
 import de.mephisto.vpin.restclient.games.descriptors.UploadType;
@@ -300,16 +301,32 @@ public class GamesServiceClient extends VPinStudioClientService {
    * the given naming.
    */
   public MoveCopyCheck checkMoveOrCopy(List<Integer> gameIds, int targetEmulatorId, SubfolderNaming subfolderNaming) {
+    MoveCopyCheckDescriptor descriptor = new MoveCopyCheckDescriptor();
+    descriptor.setGameIds(gameIds);
+    descriptor.setTargetEmulatorId(targetEmulatorId);
+    descriptor.setSubfolderNaming(subfolderNaming);
+    return checkMoveOrCopy(descriptor);
+  }
+
+  public MoveCopyCheck checkMoveOrCopy(MoveCopyCheckDescriptor descriptor) {
     try {
-      MoveCopyCheckDescriptor descriptor = new MoveCopyCheckDescriptor();
-      descriptor.setGameIds(gameIds);
-      descriptor.setTargetEmulatorId(targetEmulatorId);
-      descriptor.setSubfolderNaming(subfolderNaming);
       return getRestClient().post(API + "games/moveOrCopy/check", descriptor, MoveCopyCheck.class);
     }
     catch (Exception e) {
-      LOG.error("Failed to check the move/copy of games " + gameIds + ": " + e.getMessage(), e);
+      LOG.error("Failed to check the move/copy of games " + descriptor.getGameIds() + ": " + e.getMessage(), e);
       return new MoveCopyCheck();
+    }
+  }
+
+  /**
+   * Copies only the files that are newer than the ones of the existing copy of the table, see {@link MoveCopyCheck#getUpdatableGameIds()}.
+   */
+  public TableUpdateResult updateCopy(MoveCopyDescriptor descriptor) throws Exception {
+    try {
+      return getRestClient().post(API + "games/moveOrCopy/update", descriptor, TableUpdateResult.class);
+    }
+    finally {
+      clearCache();
     }
   }
 

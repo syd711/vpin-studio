@@ -477,8 +477,20 @@ Never bundle ROMs, images or keys, also not for tests.
   never logged. UI entry points: `VpmuSupport`. Remote clients upload the files as request body
   (`VpmuUploads`, `resources/vpmu-uploads/<id>/`, no multipart: the server would save them twice) or enter paths of the cabinet.
   Uploads are deleted after the job, if it is refused or cancelled, and on server start.
-- **Applicable tables:** `VpmuRomSets` reads the bundled `restclient/vpmu/romsets.txt` (known sets; other versions of the same
-  game match by family). Update it if VPMU supports new machines. SPIKE 1 sets, e.g. Ghostbusters, are played by PinMAME.
+- **Applicable tables:** `VpmuRomSets` has the bundled `restclient/vpmu/romsets.txt` plus the sets in the README of the installed
+  VPMU (`VpmuComponent#loadRomSets`, clients load them with `GET vpmu/romsets`); other versions of the same game match by family.
+  SPIKE 1 sets, e.g. Ghostbusters, are played by PinMAME. Never edit `romsets.txt` by hand: `vpin-tools/vpmu/update_romsets.py`
+  generates it (same README parser as `VpmuReadme`), `vpmu-romsets.yml` runs it daily and opens a pull request for new sets. A new
+  machine also needs the size of its LCD in `VideoDisplays.LCD_BY_ROM` (SPIKE 2 games share one).
+- **`playsFrom`:** some sets have no own file (`bm66_114s` → `bm66_114h.zip`), use `VpmuRomSets.getRomFileNames`.
+- **Validation 100** (`Vpx109Issue.VPMU_*`): plugin missing or disabled, old script start, no ScoreView layout. Nixie only uses a
+  screen layout with exactly the aspect ratio of the LCD, the 16:9 one of VPX does not match SPIKE 2 (1360x768).
+- **Old script start:** `VpmuScriptService` replaces `LoadVPMALT "", "spike2.vbs"` / `"cgc.vbs"` in the `<table>.vbs` override, never in
+  the `.vpx`. The VPMU controller runs the rest of `LoadVPMALT` (B2S, DOF) itself. Other scripts are not touched.
+- **Plugin pointer:** the setup of VPMU 1.4.8 only writes a `plugin.cfg` with the full path of the library into the VPX folder
+  (`BackglassPluginInstaller#getPointerTarget`). Such a plugin is never updated or replaced by the Studio.
+- **Hard links:** `RomFileCopy` links ROMs of VPMU from 50 MB on instead of copying them (same drive). Never change a ROM file in
+  place, always replace it.
 
 ## rom2altsound
 

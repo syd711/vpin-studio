@@ -119,6 +119,12 @@
                         <Label fx:id="enablePluginsHintLabel" maxWidth="1.7976931348623157E308" styleClass="sm-small, sm-checkbox-hint" wrapText="true" />
                      </children>
                   </VBox>
+                  <VBox fx:id="sqlPlaylistsBox" managed="false" spacing="4.0" visible="false">
+                     <children>
+                        <CheckBox fx:id="sqlPlaylistsCheckBox" mnemonicParsing="false" selected="true" styleClass="sm-text" wrapText="true" />
+                        <Label maxWidth="1.7976931348623157E308" styleClass="sm-small, sm-checkbox-hint" text="%tables.table_move_copy.sql_playlists_hint" wrapText="true" />
+                     </children>
+                  </VBox>
                   <VBox fx:id="coinDoorBox" spacing="4.0">
                      <children>
                         <CheckBox fx:id="coinDoorCheckBox" mnemonicParsing="false" styleClass="sm-text" text="%tables.table_move_copy.copy_coin_door_settings" />

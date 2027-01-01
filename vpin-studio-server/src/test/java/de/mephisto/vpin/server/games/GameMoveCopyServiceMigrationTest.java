@@ -62,6 +62,24 @@ public class GameMoveCopyServiceMigrationTest {
   @Mock
   private de.mephisto.vpin.server.highscores.HighscoreService highscoreService;
 
+  @Mock
+  private de.mephisto.vpin.server.frontend.FrontendService frontendService;
+
+  @Mock
+  private de.mephisto.vpin.server.emulators.EmulatorService emulatorService;
+
+  @Mock
+  private GameService gameService;
+
+  @Mock
+  private MoveCopySpaceService moveCopySpaceService;
+
+  @Mock
+  private de.mephisto.vpin.server.vpx.VPXService vpxService;
+
+  @Mock
+  private de.mephisto.vpin.server.puppack.PupDmdService pupDmdService;
+
   @InjectMocks
   private GameMoveCopyService service;
 
@@ -109,6 +127,42 @@ public class GameMoveCopyServiceMigrationTest {
     file.getParentFile().mkdirs();
     Files.writeString(file.toPath(), content);
     return file;
+  }
+
+  /** An existing folder can only be updated if it has the table, not if it only has leftover files */
+  @Test
+  void check_playlistsSpaceAndUpdatableCopies() {
+    source.setId(10);
+    target.setId(20);
+    source.setType(de.mephisto.vpin.restclient.frontend.EmulatorType.VisualPinball);
+    target.setType(de.mephisto.vpin.restclient.frontend.EmulatorType.VisualPinball);
+    original.setGameFileName("Twilight Zone.vpx");
+    original.setGameName("Twilight Zone");
+    when(emulatorService.getGameEmulator(20)).thenReturn(target);
+    when(gameService.getGame(1)).thenReturn(original);
+    when(gameService.getGameByFilename(org.mockito.ArgumentMatchers.eq(20), any())).thenReturn(imported);
+    when(frontendService.getFrontendConnector()).thenReturn(org.mockito.Mockito.mock(de.mephisto.vpin.server.frontend.FrontendConnector.class));
+    de.mephisto.vpin.server.playlists.Playlist playlist = new de.mephisto.vpin.server.playlists.Playlist();
+    playlist.setName("VPX");
+    when(frontendService.getSqlPlaylistsToExtend(10, 20)).thenReturn(List.of(playlist));
+    when(moveCopySpaceService.getMissingSpace(any(), any(), any(), any())).thenReturn(List.of(new MoveCopyCheck.MissingSpace("C:\\", 2, 1)));
+    when(vpxSettingsService.getPluginFolders(any())).thenReturn(de.mephisto.vpin.server.vpx.VpxPluginFolders.NONE);
+
+    de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheckDescriptor descriptor = new de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheckDescriptor();
+    descriptor.setGameIds(List.of(1));
+    descriptor.setTargetEmulatorId(20);
+    descriptor.setSubfolderNaming(SubfolderNaming.TABLE_FILENAME);
+    MoveCopyCheck check = service.check(descriptor);
+    assertThat(check.getSqlPlaylists()).containsExactly("VPX");
+    assertThat(check.getMissingSpace()).isEmpty();
+    assertThat(check.getExistingFolderGameIds()).containsExactly(1);
+    assertThat(check.getUpdatableGameIds()).containsExactly(1);
+
+    assertThat(imported.getGameFile().delete()).isTrue();
+    descriptor.setCheckSpace(true);
+    check = service.check(descriptor);
+    assertThat(check.getMissingSpace()).hasSize(1);
+    assertThat(check.getUpdatableGameIds()).isEmpty();
   }
 
   @Test

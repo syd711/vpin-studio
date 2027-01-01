@@ -66,6 +66,8 @@ public class GameValidationServiceTest {
   @Mock
   private PupPacksService pupPacksService;
   @Mock
+  private de.mephisto.vpin.server.puppack.PupDmdService pupDmdService;
+  @Mock
   private VPinMameService vPinMameService;
   @Mock
   private FrontendService frontendService;
@@ -95,6 +97,10 @@ public class GameValidationServiceTest {
   private VpxSettingsService vpxSettingsService;
   @Mock
   private LegacyAssetsService legacyAssetsService;
+  @Mock
+  private de.mephisto.vpin.server.vpmu.VpmuScriptService vpmuScriptService;
+  @Mock
+  private de.mephisto.vpin.server.vpx.NixieLayoutService nixieLayoutService;
 
   @InjectMocks
   private GameValidationService service;
@@ -525,6 +531,29 @@ public class GameValidationServiceTest {
     when(game.getEffectiveIniFile()).thenReturn(ini);
     assertEquals(List.of("VPINSPA"), service.getVpx109Issues(game));
     assertTrue(service.getUnusedAssets(game).isEmpty());
+  }
+
+  @Test
+  void vpx109Issues_vpmu() {
+    Game game = serumGameOn("10.9.0.1234");
+    when(game.getRom()).thenReturn("godzilla_117h");
+    when(game.getPupPackName()).thenReturn(null);
+    assertTrue(service.getVpx109Issues(game).isEmpty());
+
+    when(vpxSettingsService.isPluginEnabled(game.getEmulator(), "VPMU")).thenReturn(false);
+    when(vpmuScriptService.getOldScript(game)).thenReturn("spike2.vbs");
+    when(nixieLayoutService.getDisplayWithoutLayout(game.getEmulator(), game)).thenReturn(new de.mephisto.vpin.server.vpx.VideoDisplays.VideoDisplay(1360, 768, false));
+    assertEquals(List.of("VPMU_PLUGIN_MISSING", "VPMU_OLD_SCRIPT:spike2.vbs", "VPMU_NO_LAYOUT:1360x768"), service.getVpx109Issues(game));
+    when(vpxSettingsService.isPluginFolderInstalled(game.getEmulator(), "VPMU")).thenReturn(true);
+    assertEquals("VPMU_PLUGIN_DISABLED", service.getVpx109Issues(game).getFirst());
+
+    // played by PinMAME
+    when(game.getRom()).thenReturn("gbust_117h");
+    assertTrue(service.getVpx109Issues(game).isEmpty());
+    // an original that is named like another version
+    when(game.getRom()).thenReturn("godzilla_999");
+    lenient().when(game.isRomRequired()).thenReturn(false);
+    assertTrue(service.getVpx109Issues(game).isEmpty());
   }
 
   @Test

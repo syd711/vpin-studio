@@ -3,6 +3,7 @@ package de.mephisto.vpin.server.vpmu;
 import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
 import de.mephisto.vpin.restclient.jobs.Job;
 import de.mephisto.vpin.restclient.vpmu.VpmuRomOptions;
+import de.mephisto.vpin.restclient.vpmu.VpmuRomSets;
 import de.mephisto.vpin.server.util.ServerMessages;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
@@ -15,6 +16,7 @@ import org.slf4j.LoggerFactory;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -24,6 +26,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipException;
+import java.util.zip.ZipFile;
 
 /**
  * Runs the command line of VPMU into a staging folder and moves the created ROM into the ROM folder of the table.
@@ -34,6 +39,7 @@ public class VpmuRomJob implements Job {
   private static final String STAGING_PREFIX = "vpmu-rom-";
   private static final String NOT_BUILT = "Not built:";
   private static final int ERROR_LINES = 3;
+  private static final String FUN_SUFFIX = ".fun";
 
   private final VpmuService service;
   private final int gameId;
@@ -79,7 +85,8 @@ public class VpmuRomJob implements Job {
       // ROMs can have several GB, so the folder is on the drive of the ROM folder and the ROM is only moved
       staging = Files.createTempDirectory(findExistingFolder(romFolder).toPath(), STAGING_PREFIX).toFile();
 
-      String error = build(result, staging);
+      List<File> software = extractSoftware(result, staging);
+      String error = result.isCancelled() ? null : build(result, staging, software);
       if (result.isCancelled()) {
         LOG.info("VPMU job for \"{}\" cancelled.", rom);
         return;
@@ -90,14 +97,15 @@ public class VpmuRomJob implements Job {
       }
 
       result.setStatus(ServerMessages.get("vpmu.status.installing", locale, romFolder.getAbsolutePath()));
+      boolean newFolder = !romFolder.exists();
       List<String> roms = install(staging);
       if (roms.isEmpty()) {
         result.setError(ServerMessages.get("vpmu.error.no_rom", locale));
         return;
       }
       LOG.info("VPMU created {} in {}, took {}s", roms, romFolder.getAbsolutePath(), (System.currentTimeMillis() - start) / 1000);
-      service.installed(gameId, roms);
-      if (roms.stream().noneMatch(rom::equalsIgnoreCase)) {
+      service.installed(gameId, roms, newFolder);
+      if (roms.stream().noneMatch(r -> VpmuRomSets.getRomFileNames(rom).stream().anyMatch(r::equalsIgnoreCase))) {
         // the software of another version, the ROM is kept: the script of the table can be changed
         result.setError(ServerMessages.get("vpmu.error.other_rom", locale, String.join(", ", roms), rom));
         return;
@@ -118,11 +126,57 @@ public class VpmuRomJob implements Job {
   }
 
   /**
+   * Barrels of Fun offers its updates as zip file with a single .fun file, VPMU only reads the latter.
+   *
+   * @return the files for VPMU, the extracted ones are in a subfolder of the staging folder
+   */
+  @NonNull
+  private List<File> extractSoftware(@NonNull JobDescriptor result, @NonNull File staging) throws IOException {
+    List<File> software = new ArrayList<>();
+    for (File file : files) {
+      File extracted = null;
+      if (file.isFile() && file.getName().toLowerCase(Locale.ROOT).endsWith(".zip")) {
+        try (ZipFile zip = new ZipFile(file)) {
+          List<? extends ZipEntry> entries = zip.stream().filter(e -> !e.isDirectory() && e.getName().toLowerCase(Locale.ROOT).endsWith(FUN_SUFFIX)).toList();
+          if (entries.size() == 1) {
+            extracted = extract(result, zip, entries.getFirst(), new File(staging, "software" + software.size()));
+          }
+        }
+        catch (ZipException e) {
+          LOG.info("{} is no zip file the Studio can read, VPMU gets it as it is: {}", file.getAbsolutePath(), e.getMessage());
+        }
+      }
+      software.add(extracted != null ? extracted : file);
+    }
+    return software;
+  }
+
+  @NonNull
+  private File extract(@NonNull JobDescriptor result, @NonNull ZipFile zip, @NonNull ZipEntry entry, @NonNull File folder) throws IOException {
+    // without the path of the archive
+    File target = new File(folder, FilenameUtils.getName(entry.getName()));
+    result.setStatus(ServerMessages.get("vpmu.status.extracting", locale, target.getName()));
+    Files.createDirectories(folder.toPath());
+    if (entry.getSize() > folder.getUsableSpace()) {
+      throw new IOException(ServerMessages.get("vpmu.error.upload_space", locale, target.getName()));
+    }
+    byte[] buffer = new byte[1024 * 1024];
+    try (InputStream in = zip.getInputStream(entry); OutputStream out = Files.newOutputStream(target.toPath())) {
+      int count;
+      while (!result.isCancelled() && (count = in.read(buffer)) >= 0) {
+        out.write(buffer, 0, count);
+      }
+    }
+    LOG.info("Extracted {} of {}", entry.getName(), zip.getName());
+    return target;
+  }
+
+  /**
    * @return the reason why no ROM was created, null if there is one
    */
   @Nullable
-  private String build(@NonNull JobDescriptor result, @NonNull File staging) throws Exception {
-    List<String> command = createCommand(staging);
+  private String build(@NonNull JobDescriptor result, @NonNull File staging, @NonNull List<File> software) throws Exception {
+    List<String> command = createCommand(staging, software);
     LOG.info("Executing {}", String.join(" ", command));
     // errors are written to stderr, everything else to stdout
     Process p = new ProcessBuilder(command).directory(staging).redirectErrorStream(true).start();
@@ -182,10 +236,10 @@ public class VpmuRomJob implements Job {
   }
 
   @NonNull
-  List<String> createCommand(@NonNull File staging) {
+  List<String> createCommand(@NonNull File staging, @NonNull List<File> software) {
     List<String> command = new ArrayList<>();
     command.add(service.getExecutable().getAbsolutePath());
-    for (File file : files) {
+    for (File file : software) {
       command.add("--build");
       command.add(file.getAbsolutePath());
     }

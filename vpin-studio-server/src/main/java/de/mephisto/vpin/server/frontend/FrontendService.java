@@ -666,6 +666,28 @@ public class FrontendService implements InitializingBean, PreferenceChangedListe
     getFrontendConnector().copyStats(sourceGameId, targetGameId);
   }
 
+  /**
+   * See {@link FrontendConnector#transferGameData(int, int)}.
+   */
+  public void transferGameData(int sourceGameId, int targetGameId) {
+    getFrontendConnector().transferGameData(sourceGameId, targetGameId);
+  }
+
+  /**
+   * See {@link FrontendConnector#getSqlPlaylistsToExtend(int, int)}.
+   */
+  @NonNull
+  public List<Playlist> getSqlPlaylistsToExtend(int sourceEmulatorId, int targetEmulatorId) {
+    return getFrontendConnector().getSqlPlaylistsToExtend(sourceEmulatorId, targetEmulatorId);
+  }
+
+  /**
+   * See {@link FrontendConnector#extendSqlPlaylists(int, int)}.
+   */
+  public void extendSqlPlaylists(int sourceEmulatorId, int targetEmulatorId) {
+    getFrontendConnector().extendSqlPlaylists(sourceEmulatorId, targetEmulatorId);
+  }
+
   public void restoreStats(int gameId, @Nullable Integer numberPlays, @Nullable OffsetDateTime lastPlayed) {
     getFrontendConnector().restoreStats(gameId, numberPlays, lastPlayed);
   }

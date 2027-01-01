@@ -94,6 +94,36 @@ public class NixieTableLayoutTest {
     assertThat(Files.readString(file.toPath())).contains("# comment", "Src: ctrl://PinMAME/display?id=0", "Style: Red LED");
   }
 
+  /** the 16:9 layout of VPX does not match the LCD of SPIKE 2 games */
+  @Test
+  void vpmuGamesNeedTheirOwnLayout() throws Exception {
+    write("vpx/plugins/nixie/layouts/b.nix", SCREEN.replace("1366, 768", "16, 9"));
+    game.setRom("godzilla_117h");
+    assertThat(VideoDisplays.isLcdTable(game)).isTrue();
+    assertThat(VideoDisplays.getAspectRatio(game)).isEqualTo(1360f / 768);
+    assertThat(service.getDisplayWithoutLayout(emulator, game)).isEqualTo(new VideoDisplays.VideoDisplay(1360, 768, false));
+    NixieTableLayout layout = service.getSettings(emulator, game).getTableLayout();
+    assertThat(layout.getStyle()).isEqualTo(NixieTableLayout.STYLE_LCD);
+    assertThat(layout.getSourceWidth() * 768).isEqualTo(layout.getSourceHeight() * 1360);
+    service.saveTableLayout(emulator, game, layout);
+    assertThat(service.getDisplayWithoutLayout(emulator, game)).isNull();
+    Files.delete(table("G.nix"));
+
+    // exactly 16:9
+    game.setRom("evildead_261030");
+    assertThat(service.getDisplayWithoutLayout(emulator, game)).isNull();
+    assertThat(VideoDisplays.isLcdTable(game)).isTrue();
+    // segment displays, a game of PinMAME and a table without ROM
+    for (String rom : new String[]{"pulpf_104", "gbust_117h", "godzilla", null}) {
+      game.setRom(rom);
+      assertThat(service.getDisplayWithoutLayout(emulator, game)).isNull();
+      assertThat(VideoDisplays.isLcdTable(game)).isFalse();
+    }
+    game.setRom("godzilla_117h");
+    write("appdata/VPinballX/10.9/VPinballX.ini", "[ScoreView]\r\nScoreViewOutput = 0\r\n");
+    assertThat(service.getDisplayWithoutLayout(emulator, game)).isNull();
+  }
+
   @Test
   void pathOfTheLayoutFile() throws Exception {
     assertThat(game.getNixPath()).isNull();

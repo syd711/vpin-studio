@@ -229,6 +229,15 @@ public class VpxSettingsService implements org.springframework.beans.factory.Ini
   }
 
   /**
+   * @return the VPinballX.ini VPX uses if it is started without the options of the frontend, e.g. from the Explorer
+   */
+  @Nullable
+  public File getDefaultIniFile(@NonNull GameEmulator emulator) {
+    Location location = VpxIni.expected(appData(), emulator.getEmulatorVersion(), VpxLaunchOptions.NONE);
+    return location != null ? location.file() : null;
+  }
+
+  /**
    * VPX 10.9+ creates its VPinballX.ini with the first start, by copying the one of an older version (vpinball
    * {@code FileLocator::SetupPrefPath}). Until then {@link #findIniFile(GameEmulator)} may return the ini of the older
    * version: changes in it would affect that version instead.
@@ -351,7 +360,7 @@ public class VpxSettingsService implements org.springframework.beans.factory.Ini
   /**
    * @return true if one of the plugins folders VPX scans has the folder of the plugin
    */
-  private boolean isPluginFolderInstalled(@NonNull GameEmulator emulator, @NonNull String pluginId) {
+  public boolean isPluginFolderInstalled(@NonNull GameEmulator emulator, @NonNull String pluginId) {
     return java.util.stream.Stream.of(emulator.getInstallationFolder(), getPrefFolder(emulator))
         .filter(Objects::nonNull)
         .anyMatch(folder -> new File(folder, "plugins/" + pluginId.toLowerCase(java.util.Locale.ROOT) + "/plugin.cfg").isFile());

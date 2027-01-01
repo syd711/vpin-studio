@@ -5,6 +5,7 @@ import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.vpinmame.PinMamePluginInfo;
 import de.mephisto.vpin.restclient.vpinmame.RomRepairResult;
 import de.mephisto.vpin.restclient.vpinmame.VPinMameOptions;
+import de.mephisto.vpin.restclient.vpmu.VpmuRomSets;
 import de.mephisto.vpin.server.dmd.DMDDeviceIniService;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.games.Game;
@@ -14,6 +15,7 @@ import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.games.GameValidationService;
 import de.mephisto.vpin.server.games.UniversalUploadService;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
+import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -130,7 +132,15 @@ public class VPinMameResource {
   public List<String> getRomUsages(@PathVariable("gameId") int gameId) {
     Game game = getGame(gameId);
     File romFile = game.getEmulator() != null ? vPinMameService.getRomFile(game) : null;
-    return romFile != null ? getOtherTables(game, game.getRom(), g -> romFile.equals(vPinMameService.getRomFile(g))) : List.of();
+    if (romFile == null) {
+      return List.of();
+    }
+    List<String> result = new ArrayList<>(getOtherTables(game, game.getRom(), g -> romFile.equals(vPinMameService.getRomFile(g))));
+    // VPMU plays some ROMs from the file of another one
+    String file = FilenameUtils.getBaseName(romFile.getName());
+    VpmuRomSets.getAll().stream().filter(set -> set.romFileName().equalsIgnoreCase(file) && !set.name().equalsIgnoreCase(game.getRom()))
+        .forEach(set -> result.addAll(getOtherTables(game, set.name(), g -> romFile.equals(vPinMameService.getRomFile(g)))));
+    return result;
   }
 
   @DeleteMapping("/rom/{gameId}")

@@ -28,6 +28,11 @@ public class MoveCopyDescriptor {
    * The ids of the VPX plugins to enable in the VPinballX.ini of the target, see {@link MoveCopyCheck#getDisabledPlugins()}.
    */
   private List<String> enablePlugins = new ArrayList<>();
+  /**
+   * Only for a move: the target emulator is added to the SQL playlists of the frontend that select the tables of the
+   * source emulator, see {@link MoveCopyCheck#getSqlPlaylists()}.
+   */
+  private boolean extendSqlPlaylists;
 
   public int getGameId() {
     return gameId;
@@ -107,5 +112,13 @@ public class MoveCopyDescriptor {
 
   public void setEnablePlugins(List<String> enablePlugins) {
     this.enablePlugins = enablePlugins;
+  }
+
+  public boolean isExtendSqlPlaylists() {
+    return extendSqlPlaylists;
+  }
+
+  public void setExtendSqlPlaylists(boolean extendSqlPlaylists) {
+    this.extendSqlPlaylists = extendSqlPlaylists;
   }
 }

@@ -5,6 +5,7 @@ import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.SubfolderNaming;
+import de.mephisto.vpin.restclient.games.descriptors.TableUpdateResult;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.util.ProgressModel;
 import de.mephisto.vpin.ui.util.ProgressResultModel;
@@ -13,6 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.lang.invoke.MethodHandles;
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
@@ -37,10 +39,17 @@ public class TableMoveCopyProgressModel extends ProgressModel<GameRepresentation
    * The tables whose existing folder at the target may be overwritten, as confirmed by the user.
    */
   private final Set<Integer> overwriteGameIds;
+  /**
+   * The tables that already have a copy at the target, only their changed files are copied.
+   */
+  private final Set<Integer> updateGameIds;
+  private final boolean extendSqlPlaylists;
+  private final List<String> updatedFiles = new ArrayList<>();
+  private final List<String> keptFiles = new ArrayList<>();
 
   public TableMoveCopyProgressModel(List<GameRepresentation> games, GameEmulatorRepresentation targetEmulator, boolean move, boolean createSubfolder, SubfolderNaming subfolderNaming,
                                     boolean skipVPinMAMEFiles, boolean exportMedias, boolean copyCoinDoorSettings, List<String> enablePlugins,
-                                    Set<Integer> overwriteGameIds) {
+                                    Set<Integer> overwriteGameIds, Set<Integer> updateGameIds, boolean extendSqlPlaylists) {
     super(move ? Messages.get("dialog.moving_table") : Messages.get("dialog.copying_table_title"));
     this.games = games;
     this.gameIterator = games.iterator();
@@ -53,6 +62,22 @@ public class TableMoveCopyProgressModel extends ProgressModel<GameRepresentation
     this.copyCoinDoorSettings = copyCoinDoorSettings;
     this.enablePlugins = enablePlugins;
     this.overwriteGameIds = overwriteGameIds;
+    this.updateGameIds = updateGameIds;
+    this.extendSqlPlaylists = extendSqlPlaylists;
+  }
+
+  /**
+   * @return the files copied to existing copies of the tables
+   */
+  public List<String> getUpdatedFiles() {
+    return updatedFiles;
+  }
+
+  /**
+   * @return the files of existing copies that are newer than the original
+   */
+  public List<String> getKeptFiles() {
+    return keptFiles;
   }
 
   @Override
@@ -100,7 +125,15 @@ public class TableMoveCopyProgressModel extends ProgressModel<GameRepresentation
       descriptor.setCopyCoinDoorSettings(copyCoinDoorSettings);
       descriptor.setEnablePlugins(enablePlugins);
       descriptor.setOverwriteExistingFolder(overwriteGameIds.contains(game.getId()));
-      client.getGameService().moveOrCopyGame(descriptor);
+      descriptor.setExtendSqlPlaylists(extendSqlPlaylists);
+      if (updateGameIds.contains(game.getId())) {
+        TableUpdateResult result = client.getGameService().updateCopy(descriptor);
+        updatedFiles.addAll(result.getUpdatedFiles());
+        keptFiles.addAll(result.getKeptFiles());
+      }
+      else {
+        client.getGameService().moveOrCopyGame(descriptor);
+      }
       progressResultModel.addProcessed(game.getId());
     }
     catch (Exception e) {

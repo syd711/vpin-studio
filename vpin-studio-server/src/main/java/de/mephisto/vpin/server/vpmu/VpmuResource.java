@@ -3,6 +3,9 @@ package de.mephisto.vpin.server.vpmu;
 import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
 import de.mephisto.vpin.restclient.vpmu.VpmuRomInfo;
 import de.mephisto.vpin.restclient.vpmu.VpmuRomOptions;
+import de.mephisto.vpin.restclient.vpmu.VpmuRomSet;
+import de.mephisto.vpin.restclient.vpmu.VpmuRomSets;
+import de.mephisto.vpin.restclient.vpmu.VpmuScriptUpdate;
 import de.mephisto.vpin.restclient.vpmu.VpmuUpload;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameService;
@@ -14,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
+import java.util.Collection;
 
 import static de.mephisto.vpin.server.VPinStudioServer.API_SEGMENT;
 import static de.mephisto.vpin.server.VPinStudioServer.Features;
@@ -40,6 +44,40 @@ public class VpmuResource {
   @GetMapping("/{gameId}")
   public VpmuRomInfo getRomInfo(@PathVariable("gameId") int gameId) {
     return vpmuService.getRomInfo(getGame(gameId));
+  }
+
+  /**
+   * @return the known ROM sets, including the ones only the installed VPMU version knows
+   */
+  @GetMapping("/romsets")
+  public Collection<VpmuRomSet> getRomSets() {
+    checkEnabled();
+    return VpmuRomSets.getAll();
+  }
+
+  @PostMapping("/{gameId}/plugin")
+  public boolean enablePlugin(@PathVariable("gameId") int gameId) {
+    Game game = getGame(gameId);
+    try {
+      vpmuService.enablePlugin(game);
+      return true;
+    }
+    catch (Exception e) {
+      LOG.error("Failed to enable the VPMU plugin for \"{}\": {}", game.getGameDisplayName(), e.getMessage(), e);
+      throw new ResponseStatusException(INTERNAL_SERVER_ERROR, e.getMessage());
+    }
+  }
+
+  @PostMapping("/{gameId}/script")
+  public VpmuScriptUpdate updateScript(@PathVariable("gameId") int gameId) {
+    Game game = getGame(gameId);
+    try {
+      return vpmuService.updateScript(game);
+    }
+    catch (Exception e) {
+      LOG.error("Failed to update the VPMU script of \"{}\": {}", game.getGameDisplayName(), e.getMessage());
+      throw new ResponseStatusException(INTERNAL_SERVER_ERROR, e.getMessage());
+    }
   }
 
   /**

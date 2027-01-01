@@ -23,7 +23,19 @@ public enum Vpx109Issue {
   /** the table ini enables a backglass plugin that is not installed and disables the other ones, detail: the plugin */
   BACKGLASS_PLUGIN_MISSING,
   /** the B2S plugin does not read the screen res file of the table */
-  RES_FILE;
+  RES_FILE,
+  /** the PUP pack hides the DMD, its position in VPX 10.8 is known and can be taken over */
+  PUP_DMD,
+  /** the Nixie plugin ignores the layout file of the table, detail: the number of the invalid line, 0 if it has no layout */
+  NIX_INVALID,
+  /** the ROM is only played by the VPMU plugin, which is not installed for the emulator */
+  VPMU_PLUGIN_MISSING,
+  /** the ROM is only played by the VPMU plugin, which is disabled for the emulator or the table */
+  VPMU_PLUGIN_DISABLED,
+  /** the script loads the system script of the machine itself, VPMU will drop the support for it. Detail: the script */
+  VPMU_OLD_SCRIPT,
+  /** the plugin of VPX has no layout for the video screen of the machine, detail: its size, e.g. 1360x768 */
+  VPMU_NO_LAYOUT;
 
   public static final String DETAIL_SEPARATOR = ":";
 

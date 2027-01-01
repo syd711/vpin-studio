@@ -1,5 +1,6 @@
 package de.mephisto.vpin.ui;
 
+import de.mephisto.vpin.ui.tables.VpmuSupport;
 import de.mephisto.vpin.ui.util.ThemeColors;
 import de.mephisto.vpin.commons.SystemInfo;
 import de.mephisto.vpin.commons.fx.ConfirmationResult;
@@ -383,6 +384,7 @@ public class Studio extends Application {
       //replace the OverlayFX client with the Studio one
       Studio.client = client;
       Studio.Features = client.getSystemService().getFeatures();
+      VpmuSupport.loadRomSets();
       Studio.ServerOS = resolveServerOS(client);
       ServerFX.client = Studio.client;
 

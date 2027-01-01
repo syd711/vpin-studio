@@ -27,6 +27,11 @@ import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.restclient.util.MimeTypeUtil;
 import de.mephisto.vpin.restclient.util.UploaderAnalysis;
 import de.mephisto.vpin.restclient.validation.*;
+import de.mephisto.vpin.restclient.vpmu.VpmuRomSet;
+import de.mephisto.vpin.restclient.vpmu.VpmuRomSets;
+import de.mephisto.vpin.server.vpmu.VpmuScriptService;
+import de.mephisto.vpin.server.vpx.NixieLayoutService;
+import de.mephisto.vpin.server.vpx.VideoDisplays;
 import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.altcolor.AltColorService;
 import de.mephisto.vpin.server.altsound.AltSoundService;
@@ -42,6 +47,8 @@ import de.mephisto.vpin.server.vpinmame.RomSetService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import de.mephisto.vpin.server.preferences.PreferenceChangedListener;
 import de.mephisto.vpin.server.preferences.PreferencesService;
+import de.mephisto.vpin.server.puppack.PupDmdService;
+import de.mephisto.vpin.server.vpx.NixieUploadCheck;
 import de.mephisto.vpin.server.puppack.PupPack;
 import de.mephisto.vpin.server.puppack.PupPacksService;
 import de.mephisto.vpin.server.system.SystemService;
@@ -95,6 +102,9 @@ public class GameValidationService implements InitializingBean, PreferenceChange
     private PupPacksService pupPacksService;
 
     @Autowired
+    private PupDmdService pupDmdService;
+
+    @Autowired
     private VPinMameService vPinMameService;
 
     @Autowired
@@ -138,6 +148,12 @@ public class GameValidationService implements InitializingBean, PreferenceChange
 
     @Autowired
     private LegacyAssetsService legacyAssetsService;
+
+    @Autowired
+    private VpmuScriptService vpmuScriptService;
+
+    @Autowired
+    private NixieLayoutService nixieLayoutService;
 
     /**
      * The media that is validated in Standalone mode, only the built-in frontend of VPX 10.9 shows it. The other
@@ -875,6 +891,16 @@ public class GameValidationService implements InitializingBean, PreferenceChange
                 issues.add(Vpx109Issue.PUP_CUSTOMPOS_LOOP.withDetail(loop.stream().map(String::valueOf).collect(Collectors.joining(" → "))));
             }
         }
+        if (pupDmdService.isDmdPositionMissing(game) && isPluginEnabled(game, emulator, "PUP")) {
+            issues.add(Vpx109Issue.PUP_DMD.name());
+        }
+        int invalidLine = NixieUploadCheck.getInvalidLine(game);
+        if (invalidLine >= 0 && isPluginEnabled(game, emulator, "Nixie")) {
+            issues.add(Vpx109Issue.NIX_INVALID.withDetail(String.valueOf(invalidLine)));
+        }
+        if (Features.VPMU_ENABLED) {
+            addVpmuIssues(issues, game, emulator, invalidLine >= 0);
+        }
         if (game.isVpinSpa()) {
             issues.add(Vpx109Issue.VPINSPA.name());
         }
@@ -882,6 +908,32 @@ public class GameValidationService implements InitializingBean, PreferenceChange
             issues.add(Vpx109Issue.RES_FILE.name());
         }
         return issues;
+    }
+
+    /**
+     * The ROMs PinMAME does not support need the VPMU plugin.
+     */
+    private void addVpmuIssues(@NonNull List<String> issues, @NonNull Game game, @NonNull GameEmulator emulator, boolean invalidLayout) {
+        VpmuRomSet set = VpmuRomSets.find(game.getRom());
+        // originals may be named like a game
+        if (set == null || !set.playedByVpmu() || (VpmuRomSets.get(game.getRom()) == null && !game.isRomRequired())) {
+            return;
+        }
+        if (!isPluginEnabled(game, emulator, VpxPlugins.VPMU)) {
+            issues.add(vpxSettingsService.isPluginFolderInstalled(emulator, VpxPlugins.VPMU) ? Vpx109Issue.VPMU_PLUGIN_DISABLED.name()
+                    : Vpx109Issue.VPMU_PLUGIN_MISSING.name());
+        }
+        String oldScript = vpmuScriptService.getOldScript(game);
+        if (oldScript != null) {
+            issues.add(Vpx109Issue.VPMU_OLD_SCRIPT.withDetail(oldScript));
+        }
+        // a PUP pack may show something else there
+        if (!invalidLayout && isPluginEnabled(game, emulator, "Nixie") && (game.getPupPackName() == null || !isPluginEnabled(game, emulator, "PUP"))) {
+            VideoDisplays.VideoDisplay display = nixieLayoutService.getDisplayWithoutLayout(emulator, game);
+            if (display != null) {
+                issues.add(Vpx109Issue.VPMU_NO_LAYOUT.withDetail(display.width() + "x" + display.height()));
+            }
+        }
     }
 
     /**

@@ -3,6 +3,8 @@ package de.mephisto.vpin.server.components.facades;
 import de.mephisto.vpin.connectors.github.GithubRelease;
 import de.mephisto.vpin.connectors.github.GithubReleaseFactory;
 import de.mephisto.vpin.restclient.components.ComponentType;
+import de.mephisto.vpin.restclient.vpmu.VpmuRomSet;
+import de.mephisto.vpin.restclient.vpmu.VpmuRomSets;
 import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.components.Component;
@@ -19,6 +21,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -139,6 +142,25 @@ public class VpmuComponent implements ComponentFacade {
       LOG.warn("Failed to read the VPMU version from {}: {}", config.getAbsolutePath(), e.getMessage());
       return null;
     }
+  }
+
+  /**
+   * Takes over the ROM sets of the installed version from its README, so that new machines do not need a new Studio version.
+   */
+  public void loadRomSets() {
+    List<VpmuRomSet> sets = List.of();
+    File readme = new File(getInstallationFolder(), "README.md");
+    if (isInstalled() && readme.isFile()) {
+      try {
+        sets = VpmuRomSets.parseReadme(Files.readString(readme.toPath()));
+        List<String> names = sets.stream().map(VpmuRomSet::name).filter(name -> VpmuRomSets.get(name) == null).toList();
+        LOG.info("VPMU {} lists {} ROM sets, new ones: {}", getInstalledVersion(), sets.size(), names);
+      }
+      catch (IOException | RuntimeException e) {
+        LOG.warn("Failed to read the ROM sets of {}: {}", readme.getAbsolutePath(), e.getMessage());
+      }
+    }
+    VpmuRomSets.setInstalledSets(sets);
   }
 
   @Nullable

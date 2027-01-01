@@ -4,6 +4,7 @@ import de.mephisto.vpin.restclient.vpx.VpxPlugins;
 import de.mephisto.vpin.restclient.system.ScoringDBMapping;
 import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.restclient.util.UploaderAnalysis;
+import de.mephisto.vpin.restclient.vpmu.VpmuRomSets;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.restclient.util.FileUtils;
@@ -14,6 +15,7 @@ import de.mephisto.vpin.server.highscores.parsing.vpreg.VPRegIni;
 import de.mephisto.vpin.server.music.MusicFiles;
 import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
+import de.mephisto.vpin.server.vpmu.RomFileCopy;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
@@ -971,6 +973,20 @@ public class FolderLookupService {
       return null;
     }
 
+    // VPMU plays some ROMs from the file of another one
+    File file = null;
+    for (String name : VpmuRomSets.getRomFileNames(rom)) {
+      File candidate = findRomFile(game, name);
+      if (candidate != null && candidate.exists()) {
+        return candidate;
+      }
+      file = file != null ? file : candidate;
+    }
+    return file;
+  }
+
+  @Nullable
+  private File findRomFile(@NonNull Game game, @NonNull String rom) {
     File romFolder = getRomFolder(game);
     File romFile = romFolder.exists() ? findIgnoreCase(romFolder, rom + ".zip") : null;
     if (romFile != null && romFile.exists()) {
@@ -1015,6 +1031,12 @@ public class FolderLookupService {
     if (legacyRomFolder == null || !legacyRomFolder.exists()) {
       return null;
     }
+    for (String name : VpmuRomSets.getRomFileNames(rom)) {
+      rom = name;
+      if (findIgnoreCase(legacyRomFolder, name + ".zip").isFile()) {
+        break;
+      }
+    }
     File sharedRom = findIgnoreCase(legacyRomFolder, rom + ".zip");
     if (!sharedRom.isFile() || legacyRomFolder.getAbsoluteFile().equals(romFolder.getAbsoluteFile())) {
       return null;
@@ -1031,7 +1053,7 @@ public class FolderLookupService {
         LOG.error("Failed to create ROM folder \"{}\"", romFolder.getAbsolutePath());
         return null;
       }
-      org.apache.commons.io.FileUtils.copyFile(sharedRom, target);
+      RomFileCopy.copy(sharedRom, target);
       LOG.info("Copied ROM \"{}\" next to table \"{}\": {}", sharedRom.getAbsolutePath(), game.getGameDisplayName(), target.getAbsolutePath());
 
       copySharedParentRom(game, sharedRom, romFolder);

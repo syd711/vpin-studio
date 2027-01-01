@@ -10,6 +10,7 @@ import de.mephisto.vpin.restclient.jobs.JobDescriptorFactory;
 import de.mephisto.vpin.restclient.puppacks.PupPackRepresentation;
 import de.mephisto.vpin.restclient.util.UploaderAnalysis;
 import de.mephisto.vpin.server.games.Game;
+import de.mephisto.vpin.server.games.GameLifecycleService;
 import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.games.GameValidationService;
 import de.mephisto.vpin.server.games.UniversalUploadService;
@@ -41,6 +42,12 @@ public class PupPacksResource {
 
   @Autowired
   private PupPacksService pupPacksService;
+
+  @Autowired
+  private PupDmdService pupDmdService;
+
+  @Autowired
+  private GameLifecycleService gameLifecycleService;
 
   @Autowired
   private GameService gameService;
@@ -92,6 +99,21 @@ public class PupPacksResource {
     Game game = gameService.getGame(id);
     if (game != null) {
       return pupPacksService.setPupPackEnabled(game, enable);
+    }
+    return false;
+  }
+
+  /**
+   * Takes over the position of the DMD in VPX 10.8 for the PUP plugin of VPX 10.9.
+   *
+   * @return false if there is no position or the PUP pack has one already
+   */
+  @PostMapping("/dmdposition/{id}")
+  public boolean writeDmdPosition(@PathVariable("id") int id) {
+    Game game = gameService.getGame(id);
+    if (game != null && pupDmdService.writeDmdPosition(game)) {
+      gameLifecycleService.notifyGameAssetsChanged(id, AssetType.PUP_PACK, null);
+      return true;
     }
     return false;
   }

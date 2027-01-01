@@ -7,16 +7,21 @@ import de.mephisto.vpin.restclient.jobs.JobType;
 import de.mephisto.vpin.restclient.vpmu.VpmuRomInfo;
 import de.mephisto.vpin.restclient.vpmu.VpmuRomOptions;
 import de.mephisto.vpin.restclient.vpmu.VpmuRomSets;
+import de.mephisto.vpin.restclient.vpmu.VpmuScriptUpdate;
 import de.mephisto.vpin.restclient.vpx.VpxPlugins;
+import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.components.facades.VpmuComponent;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.games.GameLifecycleService;
+import de.mephisto.vpin.server.games.GameMoveCopyService;
+import de.mephisto.vpin.server.games.GameService;
 import de.mephisto.vpin.server.jobs.JobService;
 import de.mephisto.vpin.server.util.ServerMessages;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
 import de.mephisto.vpin.server.vpx.BackglassPluginInstaller;
 import de.mephisto.vpin.server.vpx.FolderLookupService;
+import de.mephisto.vpin.server.vpx.VpxPluginsService;
 import de.mephisto.vpin.server.vpx.VpxSettingsService;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
@@ -24,9 +29,11 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -61,6 +68,20 @@ public class VpmuService {
 
   @Autowired
   private JobService jobService;
+
+  @Autowired
+  private VpxPluginsService vpxPluginsService;
+
+  @Autowired
+  private VpmuScriptService vpmuScriptService;
+
+  @Lazy
+  @Autowired
+  private GameService gameService;
+
+  @Lazy
+  @Autowired
+  private GameMoveCopyService gameMoveCopyService;
 
   @NonNull
   public VpmuRomInfo getRomInfo(@NonNull Game game) {
@@ -159,10 +180,65 @@ public class VpmuService {
   }
 
   /**
-   * Called by the job once the ROMs are in the ROM folder.
+   * With a pinmame/roms folder next to the table, VPX also reads the highscores and settings there.
    */
-  void installed(int gameId, @NonNull List<String> roms) {
+  private void copySharedFiles(int gameId) {
+    try {
+      Game game = gameService.getGame(gameId);
+      if (game != null) {
+        gameMoveCopyService.copySharedPinMameFiles(game);
+      }
+    }
+    catch (Exception e) {
+      LOG.error("Failed to copy the highscores next to table {}: {}", gameId, e.getMessage(), e);
+    }
+  }
+
+  /**
+   * Installs the VPMU plugin for the emulator of the table if it is missing, and enables it for the table.
+   */
+  public void enablePlugin(@NonNull Game game) throws IOException {
+    GameEmulator emulator = game.getEmulator();
+    if (emulator == null || !emulator.isVpxEmulator()) {
+      throw new IllegalArgumentException("\"" + game.getGameDisplayName() + "\" is not a VPX table.");
+    }
+    if (pluginInstaller.getInstalledPluginFolder(emulator, VpxPlugins.VPMU) == null) {
+      if (!vpmuComponent.isInstalled()) {
+        throw new IllegalStateException(ServerMessages.msg("vpmu.error.not_installed"));
+      }
+      pluginInstaller.install(emulator, VpxPlugins.VPMU);
+    }
+    if (!vpxSettingsService.isPluginEnabled(emulator, VpxPlugins.VPMU)) {
+      vpxPluginsService.setPluginEnabled(emulator, VpxPlugins.VPMU, true);
+    }
+    // the table does not disable it anymore
+    Boolean tableValue = VpxIni.parseBool(vpxSettingsService.getTableIniValue(game, "Plugin." + VpxPlugins.VPMU, "Enable"));
+    if (Boolean.FALSE.equals(tableValue)) {
+      vpxSettingsService.setTableIniValue(game, "Plugin." + VpxPlugins.VPMU, "Enable", null);
+    }
+    LOG.info("Enabled the VPMU plugin for \"{}\"", game.getGameDisplayName());
+  }
+
+  /**
+   * See {@link VpmuScriptService#updateScript(Game)}.
+   */
+  @NonNull
+  public VpmuScriptUpdate updateScript(@NonNull Game game) throws Exception {
+    VpmuScriptUpdate update = vpmuScriptService.updateScript(game);
+    gameService.scanGame(game.getId(), true);
+    return update;
+  }
+
+  /**
+   * Called by the job once the ROMs are in the ROM folder.
+   *
+   * @param newFolder true if the ROM folder did not exist before
+   */
+  void installed(int gameId, @NonNull List<String> roms, boolean newFolder) {
     roms.forEach(vPinMameService::clearValidation);
+    if (newFolder) {
+      copySharedFiles(gameId);
+    }
     gameLifecycleService.notifyGameAssetsChanged(gameId, AssetType.ROM, roms.getFirst());
   }
 

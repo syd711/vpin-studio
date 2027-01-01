@@ -49,6 +49,17 @@ public class VpxIniTest {
     assertThat(VpxIni.setPluginEnabled(result, "pinmame", false)).isEqualTo(ini);
   }
 
+  /** VPX uses the last value of a repeated key, also if the spelling differs */
+  @Test
+  public void repeatedKeysAndSections_allAreChanged() {
+    String ini = "[Player]\nSound = 1\nsound = 0\n[Other]\nSound = 5\n[player]\nSound = 0\n";
+    assertThat(VpxIni.setValues(ini, "Player", java.util.Map.of("Sound", "2"))).isEqualTo("[Player]\nSound = 2\nsound = 2\n[Other]\nSound = 5\n[player]\nSound = 2\n");
+
+    String plugin = "[Plugin.PUP]\nEnable = 1\n[Player]\nA = 1\n[plugin.pup]\nEnable = 0\n";
+    assertThat(VpxIni.isPluginEnabled(plugin, "PUP")).isFalse();
+    assertThat(VpxIni.isPluginEnabled(VpxIni.setPluginEnabled(plugin, "PUP", true), "PUP")).isTrue();
+  }
+
   @Test
   public void addsKeyToSectionWithoutEnable() {
     String ini = "[plugin.scoreserver]\nMachineId = cab\n";

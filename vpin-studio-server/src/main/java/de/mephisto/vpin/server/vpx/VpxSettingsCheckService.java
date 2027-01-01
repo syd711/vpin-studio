@@ -191,7 +191,19 @@ public class VpxSettingsCheckService {
     if (!ignored.isEmpty()) {
       check.getFindings().add(new VpxSettingsCheck.Finding(Code.INI_IGNORED, List.of(String.valueOf(ignored.size()))));
     }
+    VpxInputSettings.Difference inputSettings = findIgnoredInputSettings(emulator);
+    if (inputSettings != null) {
+      check.getFindings().add(new VpxSettingsCheck.Finding(Code.INPUT_SETTINGS_IGNORED,
+          List.of(String.valueOf(inputSettings.count()), inputSettings.source().getAbsolutePath())));
+    }
     return location != null ? location.file() : null;
+  }
+
+  private VpxInputSettings.@Nullable Difference findIgnoredInputSettings(@NonNull GameEmulator emulator) {
+    if (!EmulatorVersion.isVpx109CommandLine(emulator.getEmulatorVersion()) || !vpxSettingsService.isIniCreated(emulator)) {
+      return null;
+    }
+    return VpxInputSettings.findNewer(vpxSettingsService.getDefaultIniFile(emulator), vpxSettingsService.findIniFile(emulator));
   }
 
   //------------------------------------------- B. folders ------------------------------------------------------------
@@ -771,6 +783,18 @@ public class VpxSettingsCheckService {
    * @throws IllegalStateException if there is no automatic fix or no ini yet
    */
   public boolean fix(@NonNull GameEmulator emulator, @NonNull Code code) throws Exception {
+    if (code == Code.INPUT_SETTINGS_IGNORED) {
+      VpxInputSettings.Difference inputSettings = findIgnoredInputSettings(emulator);
+      if (inputSettings == null) {
+        return false;
+      }
+      File ini = vpxSettingsService.findIniFile(emulator);
+      for (Map.Entry<String, Map<String, String>> section : inputSettings.values().entrySet()) {
+        VpxIni.setValues(ini, section.getKey(), section.getValue());
+      }
+      LOG.info("Copied {} input setting(s) from {} to {}: {}", inputSettings.count(), inputSettings.source().getAbsolutePath(), ini.getAbsolutePath(), inputSettings.values());
+      return true;
+    }
     FolderCheck folder = check(emulator).getFolders().stream().filter(f -> f.getCode() == code).findFirst().orElse(null);
     if (folder == null) {
       return false;

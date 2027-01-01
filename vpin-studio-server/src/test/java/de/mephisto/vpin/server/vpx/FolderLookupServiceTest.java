@@ -250,6 +250,19 @@ public class FolderLookupServiceTest {
   }
 
   @Test
+  void getRomFile_playedFromTheFileOfAnotherRom() throws Exception {
+    GameEmulator emulator = legacyEmulator();
+    when(vPinMameService.getRomsFolder()).thenReturn(tempDir.toFile());
+    Game game = mockGame(emulator);
+    when(game.getRom()).thenReturn("bm66_114s");
+    assertThat(folderLookupService.getRomFile(game).getName()).isEqualTo("bm66_114s.zip");
+    java.nio.file.Files.createFile(tempDir.resolve("bm66_114h.zip"));
+    assertThat(folderLookupService.getRomFile(game).getName()).isEqualTo("bm66_114h.zip");
+    java.nio.file.Files.createFile(tempDir.resolve("bm66_114s.zip"));
+    assertThat(folderLookupService.getRomFile(game).getName()).isEqualTo("bm66_114s.zip");
+  }
+
+  @Test
   void getRomFile_withNoRom_returnsNull() {
     Game game = mock(Game.class);
     when(game.getRom()).thenReturn("");

@@ -915,6 +915,23 @@ public class StandaloneConnector extends BaseConnector {
     }
   }
 
+  /**
+   * The copied .info file of the target already has the values of the source.
+   */
+  @Override
+  protected int mergeStat(int source, int target) {
+    return Math.max(source, target);
+  }
+
+  @Override
+  protected synchronized boolean writeStats(@NonNull TableAlxEntry stat) {
+    if (getGameEntry(stat.getGameId()) == null) {
+      return false;
+    }
+    restoreStats(stat.getGameId(), stat.getNumberOfPlays(), stat.getLastPlayed());
+    return updateSecondsPlayedForGame(stat.getGameId(), stat.getTimePlayedSecs());
+  }
+
   @Override
   public synchronized void restoreStats(int gameId, @Nullable Integer numberPlays, @Nullable OffsetDateTime lastPlayed) {
     GameEntry entry = getGameEntry(gameId);

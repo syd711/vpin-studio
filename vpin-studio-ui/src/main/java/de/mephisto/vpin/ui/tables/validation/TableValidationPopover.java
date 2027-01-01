@@ -9,6 +9,7 @@ import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.validation.GameValidationCode;
 import de.mephisto.vpin.restclient.validation.ValidationState;
 import de.mephisto.vpin.restclient.validation.Vpx109Issue;
+import de.mephisto.vpin.ui.backglassmanager.dialogs.BackglassManagerDialogs;
 import de.mephisto.vpin.ui.NavigationController;
 import de.mephisto.vpin.ui.NavigationItem;
 import de.mephisto.vpin.ui.NavigationOptions;
@@ -622,10 +623,10 @@ public class TableValidationPopover {
         .map(issue -> switch (issue) {
           case PAC -> Section.AltColor;
           case B2SPRO, BACKGLASS_PLUGIN_CONFLICT, BACKGLASS_PLUGIN_MISSING, RES_FILE -> Section.Backglass;
-          case PINSOUND -> null;
+          case PINSOUND, NIX_INVALID, VPMU_PLUGIN_MISSING, VPMU_PLUGIN_DISABLED, VPMU_NO_LAYOUT -> null;
           case NVOFFSET -> Section.Mame;
-          case PUP_CUSTOMPOS_LOOP -> Section.PupPack;
-          case VPINSPA -> Section.ScriptDetails;
+          case PUP_CUSTOMPOS_LOOP, PUP_DMD -> Section.PupPack;
+          case VPINSPA, VPMU_OLD_SCRIPT -> Section.ScriptDetails;
         })
         .filter(Objects::nonNull)
         .distinct()
@@ -640,10 +641,69 @@ public class TableValidationPopover {
       button.setTooltip(new Tooltip(Messages.get("validation.action.convert_pac_tooltip")));
       actions.addFirst(button);
     }
+    if (issues.contains(Vpx109Issue.PUP_DMD)) {
+      Button button = createButton(Messages.get("validation.action.place_pup_dmd"), "mdi2d-dots-grid", this::placePupDmd);
+      button.setTooltip(new Tooltip(Messages.get("validation.action.place_pup_dmd_tooltip")));
+      actions.addFirst(button);
+    }
+    if (issues.contains(Vpx109Issue.VPMU_NO_LAYOUT)) {
+      Button button = createButton(Messages.get("validation.action.vpmu_layout"), "mdi2m-monitor", this::openDisplayLayout);
+      button.setTooltip(new Tooltip(Messages.get("validation.action.vpmu_layout_tooltip")));
+      actions.addFirst(button);
+    }
+    if (issues.contains(Vpx109Issue.VPMU_OLD_SCRIPT)) {
+      addScriptEditor(actions);
+      Button button = createButton(Messages.get("validation.action.vpmu_script"), "mdi2a-auto-fix", () -> {
+        hide();
+        VpmuSupport.updateScript(game);
+      });
+      button.setTooltip(new Tooltip(Messages.get("validation.action.vpmu_script_tooltip")));
+      actions.addFirst(button);
+    }
+    if (issues.contains(Vpx109Issue.VPMU_PLUGIN_MISSING) || issues.contains(Vpx109Issue.VPMU_PLUGIN_DISABLED)) {
+      Button button = createButton(Messages.get(issues.contains(Vpx109Issue.VPMU_PLUGIN_MISSING) ? "validation.action.vpmu_plugin_install"
+          : "validation.action.vpmu_plugin_enable"), "mdi2p-puzzle-outline", () -> {
+        hide();
+        VpmuSupport.enablePlugin(game);
+      });
+      actions.addFirst(button);
+    }
+    if (issues.contains(Vpx109Issue.NIX_INVALID)) {
+      addSection(actions, Section.TableData);
+    }
     // the "ROM / PinMAME" section does not show the VPinMAME options of these tables
     if (issues.contains(Vpx109Issue.PINSOUND)) {
       actions.add(createButton(Messages.get("validation.action.reset_sound_mode"), "mdi2v-volume-high", this::resetSoundMode));
     }
+  }
+
+  private void openDisplayLayout() {
+    hide();
+    JFXFuture.supplyAsync(() -> client.getVpxService().getNixieSettings(game.getEmulatorId(), game.getId()))
+        .thenAcceptLater(settings -> {
+          if (settings != null && BackglassManagerDialogs.openNixieLayout(game.getEmulatorId(), game.getId(), settings) != BackglassManagerDialogs.NixieChange.NONE) {
+            EventManager.getInstance().notifyTableChange(game.getId(), game.getRom());
+          }
+        })
+        .onErrorLater(e -> {
+          LOG.error("Failed to read the Nixie settings of {}: {}", game.getGameDisplayName(), e.getMessage(), e);
+          WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), e.getMessage());
+        });
+  }
+
+  private void placePupDmd() {
+    hide();
+    JFXFuture.supplyAsync(() -> client.getPupPackService().writeDmdPosition(game.getId()))
+        .thenAcceptLater(placed -> {
+          EventManager.getInstance().notifyTableChange(game.getId(), game.getRom());
+          if (!placed) {
+            WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.pup_dmd_failed"));
+          }
+        })
+        .onErrorLater(e -> {
+          LOG.error("Failed to place the DMD on the PUP pack of {}: {}", game.getGameDisplayName(), e.getMessage(), e);
+          WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), e.getMessage());
+        });
   }
 
   private void convertPacFile() {

@@ -309,6 +309,13 @@ public class GameValidationTexts {
         case PUP_CUSTOMPOS_LOOP -> Messages.get("validation.vpx109.pup_custompos_loop", Vpx109Issue.getDetail(option));
         case VPINSPA -> Messages.get("validation.vpx109.vpinspa");
         case RES_FILE -> Messages.get("validation.vpx109.res_file");
+        case PUP_DMD -> Messages.get("validation.vpx109.pup_dmd");
+        case NIX_INVALID -> "0".equals(Vpx109Issue.getDetail(option)) ? Messages.get("validation.vpx109.nix_empty")
+            : Messages.get("validation.vpx109.nix_invalid", Vpx109Issue.getDetail(option));
+        case VPMU_PLUGIN_MISSING -> Messages.get("validation.vpx109.vpmu_plugin_missing");
+        case VPMU_PLUGIN_DISABLED -> Messages.get("validation.vpx109.vpmu_plugin_disabled");
+        case VPMU_OLD_SCRIPT -> Messages.get("validation.vpx109.vpmu_old_script", Vpx109Issue.getDetail(option));
+        case VPMU_NO_LAYOUT -> Messages.get("validation.vpx109.vpmu_no_layout", Vpx109Issue.getDetail(option));
       });
     }
     return String.join("\n", texts);

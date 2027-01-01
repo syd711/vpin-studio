@@ -89,6 +89,12 @@
                                  </children>
                               </HBox>
                               <Label maxWidth="1.7976931348623157E308" minHeight="-Infinity" styleClass="sm-hint" text="%tables.vpmu.software_hint" wrapText="true" />
+                              <VBox fx:id="requirementsBox" minHeight="-Infinity" spacing="2.0">
+                                 <children>
+                                    <Label fx:id="requirementsLabel" maxWidth="1.7976931348623157E308" minHeight="-Infinity" styleClass="sm-text" wrapText="true" />
+                                    <Hyperlink fx:id="supportLink" onAction="#onSupportLink" styleClass="sm-link" />
+                                 </children>
+                              </VBox>
                               <VBox fx:id="sourceBox" minHeight="-Infinity" spacing="6.0">
                                  <children>
                                     <RadioButton fx:id="uploadRadio" mnemonicParsing="false" styleClass="sm-text" text="%tables.vpmu.source_upload" />
@@ -101,7 +107,7 @@
                         </VBox>
                         <VBox fx:id="keyBox" spacing="6.0">
                            <children>
-                              <Label styleClass="sm-text" text="%tables.vpmu.key" />
+                              <Label fx:id="keyLabel" maxWidth="1.7976931348623157E308" minHeight="-Infinity" styleClass="sm-text" text="%tables.vpmu.key" wrapText="true" />
                               <TextArea fx:id="keyText" minHeight="50.0" prefRowCount="2" />
                               <Label maxWidth="1.7976931348623157E308" minHeight="-Infinity" styleClass="sm-small" text="%tables.vpmu.key_hint" wrapText="true" />
                            </children>
@@ -110,6 +116,7 @@
                            <children>
                               <CheckBox fx:id="downloadCheckbox" mnemonicParsing="false" styleClass="sm-text" text="%tables.vpmu.download" />
                               <Label maxWidth="1.7976931348623157E308" minHeight="-Infinity" styleClass="sm-small, sm-checkbox-hint" text="%tables.vpmu.download_hint" wrapText="true" />
+                              <Label fx:id="downloadSizeLabel" maxWidth="1.7976931348623157E308" minHeight="-Infinity" styleClass="sm-small, sm-checkbox-hint" wrapText="true" />
                            </children>
                         </VBox>
                      </children>

@@ -359,6 +359,34 @@ public class StandaloneConnectorTest {
     assertThat(connector.getGameStat(GAME_ID).getTimePlayedSecs()).isEqualTo(310);
   }
 
+  /** The .info file with the counters of VPX is moved with the table, so they must not be added twice */
+  @Test
+  void transferGameData_countersAreNotAddedTwice() throws IOException {
+    table(installFolder);
+    info(vpx(5, 300));
+    StandaloneConnector connector = connectorWithGame();
+    int targetId = GAME_ID + 1;
+    String targetName = "Copy/" + new File(TABLE).getName();
+    File targetFile = new File(new File(installFolder, TABLE).getParentFile().getParentFile(), targetName);
+    targetFile.getParentFile().mkdirs();
+    Files.writeString(targetFile.toPath(), "x");
+    GameEntry source = new GameEntry(1, TABLE, GAME_ID);
+    GameEntry target = new GameEntry(1, targetName, targetId);
+    ReflectionTestUtils.setField(connector, "mapFilenames", new HashMap<>(Map.of(GAME_ID, source, targetId, target)));
+    ReflectionTestUtils.setField(connector, "gamesByEmu", new HashMap<>(Map.of(1, new java.util.ArrayList<>(java.util.List.of(source, target)))));
+    connector.addPlay(GAME_ID, 2, 60, java.time.Instant.parse("2026-12-01T20:00:00Z"));
+    connector.saveFavorite(GAME_ID, true);
+
+    connector.transferGameData(GAME_ID, targetId);
+    assertThat(connector.getGameStat(targetId).getNumberOfPlays()).isEqualTo(7);
+    assertThat(connector.getGameStat(targetId).getTimePlayedSecs()).isEqualTo(360);
+    assertThat(connector.loadFavorites()).containsExactly(targetId);
+
+    //an interrupted move that is repeated
+    connector.transferGameData(GAME_ID, targetId);
+    assertThat(connector.getGameStat(targetId).getNumberOfPlays()).isEqualTo(7);
+  }
+
   //------------------------------------------------ competitions
 
   @Test

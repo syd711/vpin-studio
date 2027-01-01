@@ -54,6 +54,11 @@ public class VpxSettingsCheck {
     INI_NOT_CREATED(Severity.INFO, false),
     LAUNCH_OPTION_UNRESOLVED(Severity.WARN, true),
     INI_IGNORED(Severity.INFO, false),
+    /**
+     * The plunger, nudge and buttons have been set up in a VPX started without the launch options of the frontend, so they
+     * are in the VPinballX.ini of the AppData folder. Arguments: the number of settings and the path of this file
+     */
+    INPUT_SETTINGS_IGNORED(Severity.WARN, false),
     PINMAME_PATH_MISSING(Severity.WARN, true),
     PINMAME_PLUGIN_OFF(Severity.INFO, false),
     PLUGIN_FOLDER_MISSING(Severity.WARN, false),
@@ -107,6 +112,7 @@ public class VpxSettingsCheck {
       case PUP_FOLDER_MISMATCH -> args.size() < 2 ? null : "[Plugin.PUP] PUPFolder = " + args.getLast();
       // without a VPinMAME folder with ROMs, the only argument is the invalid path
       case PINMAME_PATH_MISSING -> args.size() < 2 ? null : "[Plugin.PinMAME] PinMAMEPath = " + args.getLast();
+      case INPUT_SETTINGS_IGNORED -> args.size() < 2 ? null : "[Input], [Player]: " + args.getLast();
       default -> null;
     };
   }

@@ -144,6 +144,24 @@ public class VPinScreenService implements InitializingBean {
   }
 
   /**
+   * @return the score view window VPX 10.9 opens for the table according to its settings, null if it has none
+   */
+  @Nullable
+  public FrontendPlayerDisplay getScoreViewWindow(@NonNull Game game) {
+    GameEmulator emulator = game.getEmulator();
+    return emulator == null ? null
+        : toVpxDisplay(VPinScreen.DMD, emulator.getEmulatorVersion(), getWindowValues(VPinScreen.DMD, emulator, game), systemService.getMonitorInfos());
+  }
+
+  /**
+   * @return the screen as configured in the frontend, null if there is none, e.g. in Standalone mode
+   */
+  @Nullable
+  public FrontendPlayerDisplay getFrontendDisplay(@NonNull VPinScreen screen) {
+    return FrontendPlayerDisplay.valueOfScreen(getFrontendDisplays(false), screen);
+  }
+
+  /**
    * There are no frontend displays in Standalone mode: the windows of VPX 10.9, otherwise (VPX 10.8, other emulators,
    * the B2S server) playfield, backglass and full DMD from the screenres.txt of B2S.
    *

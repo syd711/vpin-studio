@@ -10,6 +10,7 @@ import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.frontend.VpxMediaFiles;
 import de.mephisto.vpin.restclient.games.descriptors.DeleteDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheck;
+import de.mephisto.vpin.restclient.games.descriptors.MoveCopyCheckDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyDescriptor;
 import de.mephisto.vpin.restclient.util.UploaderAnalysis;
 import de.mephisto.vpin.server.vps.VpsService;
@@ -17,6 +18,7 @@ import de.mephisto.vpin.server.vpx.VpxPluginFolders;
 import de.mephisto.vpin.server.emulators.EmulatorVersion;
 import de.mephisto.vpin.server.vpinmame.VPinMameRomAliasService;
 import de.mephisto.vpin.server.vpinmame.VPinMameService;
+import de.mephisto.vpin.server.vpmu.RomFileCopy;
 import de.mephisto.vpin.server.vpx.VPXService;
 import de.mephisto.vpin.server.vpx.VPXUtil;
 import de.mephisto.vpin.server.util.FileUpdateWriter;
@@ -37,6 +39,8 @@ import de.mephisto.vpin.server.frontend.FrontendService;
 import de.mephisto.vpin.server.frontend.MediaAccessStrategy;
 import de.mephisto.vpin.server.frontend.standalone.StandaloneMediaAccessStrategy;
 import de.mephisto.vpin.server.music.MusicService;
+import de.mephisto.vpin.server.playlists.Playlist;
+import de.mephisto.vpin.server.puppack.PupDmdService;
 import de.mephisto.vpin.server.puppack.PupPack;
 import de.mephisto.vpin.server.puppack.PupPacksService;
 import de.mephisto.vpin.server.system.SystemService;
@@ -222,6 +226,12 @@ public class GameMoveCopyService {
   private PupPacksService pupPacksService;
 
   @Autowired
+  private PupDmdService pupDmdService;
+
+  @Autowired
+  private MoveCopySpaceService moveCopySpaceService;
+
+  @Autowired
   private SystemService systemService;
 
   @Lazy
@@ -303,6 +313,9 @@ public class GameMoveCopyService {
    *   <li>{@link MoveCopyDescriptor#isExportMediasFolder()}: for the VPX 10.8.1 layout, the frontend media is also
    *   copied into the medias folder of the table, see {@link #exportMediasFolder(Game, File)}. If the target emulator
    *   has no media folder in the frontend, a move deletes the original media once all of it has been copied there.</li>
+   *   <li>A move hands over the play statistics, the playlists, the favorites and the date the table has been added, see
+   *   {@link FrontendService#transferGameData(int, int)}, and with {@link MoveCopyDescriptor#isExtendSqlPlaylists()} the
+   *   target emulator is added to the SQL playlists that select the tables of the source emulator.</li>
    *   <li>{@link MoveCopyDescriptor#getEnablePlugins()}: these plugins are enabled in the VPinballX.ini of the target
    *   first, nothing is moved or copied if that fails.</li>
    *   <li>For VPX 10.9 targets that draw the backglass with the B2S plugin, the DMD is placed on the copied backglass,
@@ -526,7 +539,15 @@ public class GameMoveCopyService {
     //the table has been scanned before its highscore files were copied, the highscore type is only known afterwards
     gameService.scanScore(returningGameId, EventOrigin.USER_INITIATED);
 
+    //the position of the DMD on the PUP pack, VPX 10.9 has no DMD window on top of it
+    pupDmdService.writeDmdPosition(original, importedGame);
+
     if (move) {
+      //before the frontend entry of the original is deleted
+      frontendService.transferGameData(original.getId(), returningGameId);
+      if (descriptor.isExtendSqlPlaylists()) {
+        frontendService.extendSqlPlaylists(original.getEmulatorId(), targetEmulator.getId());
+      }
       //before the scores of the original are deleted
       competitionGameMoveService.reassign(original.getId(), returningGameId);
       //clean up the original table now that the copy at the target emulator succeeded;
@@ -848,7 +869,7 @@ public class GameMoveCopyService {
         File targetRom = new File(targetRomFolder, sourceRom.getName());
         if (!sourceRom.getAbsoluteFile().equals(targetRom.getAbsoluteFile())) {
           targetRomFolder.mkdirs();
-          org.apache.commons.io.FileUtils.copyFile(sourceRom, targetRom);
+          RomFileCopy.copy(sourceRom, targetRom);
           LOG.info("Copied ROM \"{}\" to \"{}\"", sourceRom.getAbsolutePath(), targetRom.getAbsolutePath());
 
           //a split clone ROM does not start without its parent, which must be next to it in pinmame/roms
@@ -1240,6 +1261,17 @@ public class GameMoveCopyService {
    * 10.8.1/10.9 layout are looked up with the given naming, see {@link MoveCopyCheck#getExistingFolders()}.
    */
   public MoveCopyCheck check(List<Integer> gameIds, int targetEmulatorId, @Nullable SubfolderNaming subfolderNaming) {
+    MoveCopyCheckDescriptor descriptor = new MoveCopyCheckDescriptor();
+    descriptor.setGameIds(gameIds);
+    descriptor.setTargetEmulatorId(targetEmulatorId);
+    descriptor.setSubfolderNaming(subfolderNaming);
+    return check(descriptor);
+  }
+
+  public MoveCopyCheck check(MoveCopyCheckDescriptor descriptor) {
+    List<Integer> gameIds = descriptor.getGameIds();
+    int targetEmulatorId = descriptor.getTargetEmulatorId();
+    SubfolderNaming subfolderNaming = descriptor.getSubfolderNaming();
     MoveCopyCheck check = new MoveCopyCheck();
     GameEmulator targetEmulator = emulatorService.getGameEmulator(targetEmulatorId);
     if (targetEmulator == null || !targetEmulator.isVpxEmulator() || gameIds == null) {
@@ -1256,6 +1288,12 @@ public class GameMoveCopyService {
     check.setMaxPathLength(MAX_PATH_LENGTH);
     if (gameIds.size() == 1) {
       addTargetFiles(check, games.get(0), targetEmulator);
+    }
+    if (sourceEmulator != null) {
+      check.setSqlPlaylists(frontendService.getSqlPlaylistsToExtend(sourceEmulator.getId(), targetEmulator.getId()).stream().map(Playlist::getName).toList());
+    }
+    if (descriptor.isCheckSpace()) {
+      check.setMissingSpace(moveCopySpaceService.getMissingSpace(games, targetEmulator, getMediaTarget(targetEmulator), descriptor));
     }
 
     if (!targetEmulator.isPerTableFileStructureSupported()) {
@@ -1411,7 +1449,27 @@ public class GameMoveCopyService {
       }
       check.getExistingFolderGameIds().add(game.getId());
       check.getExistingFolders().add(name);
+      Game copy = findCopy(game, targetEmulator, subfolderNaming);
+      if (copy != null && copy.getId() != game.getId()) {
+        check.getUpdatableGameIds().add(game.getId());
+      }
     }
+  }
+
+  /**
+   * The copy of the table that would be updated: registered with the target emulator, in the table folder of the given
+   * naming and with the file name of the original.
+   */
+  @Nullable
+  Game findCopy(@NonNull Game original, @NonNull GameEmulator targetEmulator, @NonNull SubfolderNaming naming) {
+    if (original.getGameFile() == null || !targetEmulator.isPerTableFileStructureSupported()) {
+      return null;
+    }
+    TargetFile target = resolveTargetFile(original, targetEmulator, naming, true);
+    if (!target.existingFolder() || target.subfolder() == null || !target.file().isFile()) {
+      return null;
+    }
+    return gameService.getGameByFilename(targetEmulator.getId(), FileUtils.joinGameFileName(target.subfolder().getName(), target.file().getName()));
   }
 
   private static boolean isSourceTableFolder(Game game, File folder) {
@@ -1424,6 +1482,17 @@ public class GameMoveCopyService {
       return true;
     }
     return StringUtils.isNotBlank(emulator.getMediaDirectory());
+  }
+
+  /**
+   * @return a folder on the drive the frontend media is copied to, null if it is not copied
+   */
+  @Nullable
+  private File getMediaTarget(GameEmulator emulator) {
+    if (!hasMediaFolder(emulator)) {
+      return null;
+    }
+    return StringUtils.isNotBlank(emulator.getMediaDirectory()) ? new File(emulator.getMediaDirectory()) : emulator.getGamesFolder();
   }
 
   private boolean isUsingMediasFolder(@Nullable Game game) {

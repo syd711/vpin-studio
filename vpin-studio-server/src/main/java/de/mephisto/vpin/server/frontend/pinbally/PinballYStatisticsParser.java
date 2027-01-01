@@ -226,11 +226,13 @@ public class PinballYStatisticsParser {
     });
   }
 
-  public void writeStat(Game game, TableAlxEntry stat) {
-    writeGameData(game, (values, g) -> {
+  public boolean writeStat(Game game, TableAlxEntry stat) {
+    return writeGameData(game, (values, g) -> {
       values.put("Play Time", Long.toString(stat.getTimePlayedSecs()));
       values.put("Play Count", Long.toString(stat.getNumberOfPlays()));
-      values.put("Last Played", stat.getLastPlayed().format(statisticsFormatter));
+      if (stat.getLastPlayed() != null) {
+        values.put("Last Played", stat.getLastPlayed().atZoneSameInstant(ZoneId.systemDefault()).format(statisticsFormatter));
+      }
     });
   }
 

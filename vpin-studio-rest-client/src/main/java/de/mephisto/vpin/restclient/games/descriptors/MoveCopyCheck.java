@@ -55,6 +55,52 @@ public class MoveCopyCheck {
    * where the subfolder is optional.
    */
   private String targetFileWithoutSubfolder;
+  /**
+   * The names of the playlists with an SQL query that selects the tables of the source emulator, but not the ones of the
+   * target: moved tables would disappear from them.
+   */
+  private List<String> sqlPlaylists = new ArrayList<>();
+  /**
+   * The ids of the {@link #existingFolderGameIds} whose table is registered with the target emulator under the same file
+   * name: instead of overwriting everything, only the files changed since can be copied.
+   */
+  private List<Integer> updatableGameIds = new ArrayList<>();
+  /**
+   * The drives without enough free space, only set if requested, see {@link MoveCopyCheckDescriptor#isCheckSpace()}.
+   */
+  private List<MissingSpace> missingSpace = new ArrayList<>();
+
+  /**
+   * @param drive    the root of the drive, e.g. "C:\\"
+   * @param required the estimated size of the files in bytes
+   * @param free     the free space in bytes
+   */
+  public record MissingSpace(String drive, long required, long free) {
+  }
+
+  public List<String> getSqlPlaylists() {
+    return sqlPlaylists;
+  }
+
+  public void setSqlPlaylists(List<String> sqlPlaylists) {
+    this.sqlPlaylists = sqlPlaylists;
+  }
+
+  public List<Integer> getUpdatableGameIds() {
+    return updatableGameIds;
+  }
+
+  public void setUpdatableGameIds(List<Integer> updatableGameIds) {
+    this.updatableGameIds = updatableGameIds;
+  }
+
+  public List<MissingSpace> getMissingSpace() {
+    return missingSpace;
+  }
+
+  public void setMissingSpace(List<MissingSpace> missingSpace) {
+    this.missingSpace = missingSpace;
+  }
 
   public boolean isCoinDoorSettingsDiffer() {
     return coinDoorSettingsDiffer;

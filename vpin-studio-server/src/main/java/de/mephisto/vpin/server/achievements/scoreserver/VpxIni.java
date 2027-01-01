@@ -183,6 +183,7 @@ public class VpxIni {
   static boolean isPluginEnabled(@NonNull String text, @NonNull String pluginId) {
     String header = ("[plugin." + pluginId + "]").toLowerCase();
     boolean inSection = false;
+    boolean enabled = false;
     for (String line : text.split("\\r?\\n", -1)) {
       String s = line.strip();
       if (s.startsWith("[")) {
@@ -192,11 +193,12 @@ public class VpxIni {
       if (inSection) {
         Matcher m = ENABLE.matcher(s);
         if (m.matches()) {
-          return Boolean.TRUE.equals(parseBool(m.group(1)));
+          //VPX uses the last one of a repeated key
+          enabled = Boolean.TRUE.equals(parseBool(m.group(1)));
         }
       }
     }
-    return false;
+    return enabled;
   }
 
   /**
@@ -260,6 +262,10 @@ public class VpxIni {
     return true;
   }
 
+  /**
+   * All occurrences of a repeated key are changed: VPX uses the last one, also if the section is repeated or the spelling
+   * differs.
+   */
   @NonNull
   static String setValues(@NonNull String text, @NonNull String section, @NonNull Map<String, String> values) {
     String nl = text.contains("\r\n") ? "\r\n" : "\n";
@@ -308,9 +314,16 @@ public class VpxIni {
       }
       for (Map.Entry<String, String> value : values.entrySet()) {
         boolean found = false;
-        for (int j = start + 1; j < end; j++) {
+        boolean inSection = true;
+        for (int j = start + 1; j < lines.size(); j++) {
           String line = lines.get(j);
           String s = line.strip();
+          if (!noSections && s.startsWith("[")) {
+            inSection = s.toLowerCase(Locale.ROOT).equals(header);
+          }
+          if (!inSection) {
+            continue;
+          }
           int eq = s.indexOf('=');
           if (s.startsWith(";") || s.startsWith("#") || eq <= 0) {
             continue;
@@ -323,13 +336,11 @@ public class VpxIni {
               lines.set(j, key + separator + value.getValue());
               changed = true;
             }
-            break;
           }
         }
         if (!found) {
           lines.add(insertAt, value.getKey() + newSeparator + value.getValue());
           insertAt++;
-          end++;
           changed = true;
         }
       }
@@ -432,24 +443,24 @@ public class VpxIni {
       lines.add("Enable = " + value);
     }
     else {
-      int end = lines.size();
+      boolean found = false;
+      boolean changed = false;
+      boolean inSection = true;
       for (int j = start + 1; j < lines.size(); j++) {
         if (lines.get(j).strip().startsWith("[")) {
-          end = j;
-          break;
+          inSection = lines.get(j).strip().toLowerCase().equals(header);
+        }
+        Matcher m = ENABLE.matcher(lines.get(j));
+        if (inSection && m.matches()) {
+          found = true;
+          if (!m.group(1).strip().equals(value)) {
+            lines.set(j, "Enable = " + value);
+            changed = true;
+          }
         }
       }
-      boolean found = false;
-      for (int j = start + 1; j < end; j++) {
-        Matcher m = ENABLE.matcher(lines.get(j));
-        if (m.matches()) {
-          found = true;
-          if (m.group(1).strip().equals(value)) {
-            return text;
-          }
-          lines.set(j, "Enable = " + value);
-          break;
-        }
+      if (found && !changed) {
+        return text;
       }
       if (!found) {
         if (!enabled) {

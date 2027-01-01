@@ -1,5 +1,7 @@
 package de.mephisto.vpin.server.vpx;
 
+import de.mephisto.vpin.restclient.vpmu.VpmuRomSet;
+import de.mephisto.vpin.restclient.vpmu.VpmuRomSets;
 import de.mephisto.vpin.server.games.Game;
 import org.apache.commons.io.FilenameUtils;
 import org.jspecify.annotations.NonNull;
@@ -30,7 +32,7 @@ public final class VideoDisplays {
   public record VideoDisplay(int width, int height, boolean panel) {
   }
 
-  /** by the start of the ROM name, from the PinMAME sources (Dec 2026). SPIKE 2 games are not emulated. */
+  /** by the start of the ROM name, from the PinMAME sources (Dec 2026). The ones of VPMU are in LCD_BY_ROM. */
   private static final Map<String, VideoDisplay> BY_ROM = new LinkedHashMap<>();
 
   static {
@@ -52,6 +54,47 @@ public final class VideoDisplays {
     BY_ROM.put("caveman", new VideoDisplay(256, 240, false));
   }
 
+  /**
+   * The LCDs of the games VPMU plays, by the start of the ROM name (VPMU 1.4.8). Games with segment displays or several screens
+   * are missing, all SPIKE 2 games have the same one.
+   */
+  private static final Map<String, VideoDisplay> LCD_BY_ROM = new LinkedHashMap<>();
+  private static final String SPIKE_2 = "Stern SPIKE 2";
+  private static final VideoDisplay SPIKE_2_LCD = lcd(1360, 768);
+
+  static {
+    LCD_BY_ROM.put("jb60_", lcd(800, 480));
+    // Chicago Gaming, Pedretti Gaming
+    for (String rom : new String[]{"afmr_", "mmr_", "mbr_", "ccr_"}) {
+      LCD_BY_ROM.put(rom, lcd(1280, 320));
+    }
+    LCD_BY_ROM.put("fh2_", lcd(1280, 390));
+    LCD_BY_ROM.put("whirltc_", lcd(1280, 390));
+    LCD_BY_ROM.put("totanr_", lcd(1920, 445));
+    // Spooky Pinball, Barrels of Fun, HEXA Pinball
+    for (String rom : new String[]{"evildead_", "scooby_", "halloween_", "ultraman_", "beetlejuice_", "tcm_", "looney_", "rickmorty_", "labyrinth_", "dune_",
+        "spacehunt_", "t3m_"}) {
+      LCD_BY_ROM.put(rom, lcd(1280, 720));
+    }
+    LCD_BY_ROM.put("acnc_", lcd(1368, 768));
+    // American Pinball, Barrels of Fun, Pinball Brothers
+    for (String rom : new String[]{"houdini_", "okto_", "hotwheels_", "lov_", "winchester_", "alien_"}) {
+      LCD_BY_ROM.put(rom, lcd(1366, 768));
+    }
+    for (String rom : new String[]{"tank_", "bbq_", "predator_"}) {
+      LCD_BY_ROM.put(rom, lcd(1920, 1080));
+    }
+    LCD_BY_ROM.put("alienh_", lcd(1280, 800));
+    // Dutch Pinball
+    LCD_BY_ROM.put("tbl_", lcd(1366, 512));
+    LCD_BY_ROM.put("bop2_", lcd(1932, 588));
+  }
+
+  @NonNull
+  private static VideoDisplay lcd(int width, int height) {
+    return new VideoDisplay(width, height, false);
+  }
+
   private VideoDisplays() {
   }
 
@@ -71,12 +114,28 @@ public final class VideoDisplays {
     return BY_ROM.entrySet().stream().filter(e -> name.startsWith(e.getKey())).map(Map.Entry::getValue).findFirst().orElse(null);
   }
 
+  /** @return the LCD of a game the VPMU plugin plays, null for all others and if its size is not known */
+  @Nullable
+  public static VideoDisplay getVpmuDisplay(@NonNull Game game) {
+    return getVpmuDisplay(game.getRom());
+  }
+
+  @Nullable
+  static VideoDisplay getVpmuDisplay(@Nullable String rom) {
+    VpmuRomSet set = VpmuRomSets.find(rom);
+    if (set == null || !set.playedByVpmu()) {
+      return null;
+    }
+    return LCD_BY_ROM.entrySet().stream().filter(e -> set.name().startsWith(e.getKey())).map(Map.Entry::getValue).findFirst()
+        .orElse(SPIKE_2.equals(set.system()) ? SPIKE_2_LCD : null);
+  }
+
   /**
-   * @return true if the user marked the table, or if its own layout file only contains video screens and the ROM is not
+   * @return true if the user marked the table, if VPMU plays its ROM and the machine has an LCD, or if its own layout file only contains video screens and the ROM is not
    * one of the older games with a video display
    */
   public static boolean isLcdTable(@NonNull Game game) {
-    if (game.isLcdTable()) {
+    if (game.isLcdTable() || getVpmuDisplay(game) != null) {
       return true;
     }
     NixieLayoutFile.Summary summary = readTableLayout(game);
@@ -101,7 +160,7 @@ public final class VideoDisplays {
   /** @return width / height of the score display, 4:1 (the usual DMD) if it is not known */
   public static float getAspectRatio(@Nullable Game game) {
     if (game != null) {
-      VideoDisplay display = getRomDisplay(game);
+      VideoDisplay display = getVpmuDisplay(game) != null ? getVpmuDisplay(game) : getRomDisplay(game);
       if (display != null) {
         return (float) display.width() / display.height();
       }

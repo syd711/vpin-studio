@@ -15,6 +15,8 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import java.io.File;
 import java.net.URI;
+import java.util.List;
+import java.util.Map;
 
 /*********************************************************************************************************************
  * VPMU
@@ -27,6 +29,28 @@ public class VpmuServiceClient extends VPinStudioClientService {
 
   public VpmuRomInfo getRomInfo(int gameId) {
     return getRestClient().get(API + "vpmu/" + gameId, VpmuRomInfo.class);
+  }
+
+  /**
+   * Takes over the ROM sets the VPMU version of the server knows, see {@link VpmuRomSets#setInstalledSets}.
+   */
+  public void loadRomSets() {
+    VpmuRomSet[] sets = getRestClient().get(API + "vpmu/romsets", VpmuRomSet[].class);
+    VpmuRomSets.setInstalledSets(sets != null ? List.of(sets) : List.of());
+  }
+
+  /**
+   * Installs the VPMU plugin for the emulator of the table if it is missing, and enables it.
+   */
+  public void enablePlugin(int gameId) throws Exception {
+    getRestClient().post(API + "vpmu/" + gameId + "/plugin", Map.of(), Boolean.class);
+  }
+
+  /**
+   * Replaces the old start of the script (spike2.vbs, cgc.vbs) in the .vbs file of the table.
+   */
+  public VpmuScriptUpdate updateScript(int gameId) throws Exception {
+    return getRestClient().post(API + "vpmu/" + gameId + "/script", Map.of(), VpmuScriptUpdate.class);
   }
 
   public JobDescriptor createRom(int gameId, VpmuRomOptions options) throws Exception {

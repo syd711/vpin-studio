@@ -1,6 +1,7 @@
 package de.mephisto.vpin.server.dmd;
 
 import de.mephisto.vpin.restclient.dmd.*;
+import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
@@ -217,6 +218,34 @@ public class DMDDeviceIniService {
       // scaling options are not stored in registry, keep them in the section of the table
       saveScalingOptions(ini, section, info);
     }) && vPinMameService.saveDmdPosition(section, zone);
+  }
+
+  /**
+   * @return the position of the virtual DMD of the table on the desktop, its own one or the global one. Without a
+   * DmdDevice.ini the one of the VPinMAME window. Null if there is none or the virtual DMD is disabled for the table
+   */
+  @Nullable
+  public DMDInfoZone findVirtualDmdPosition(@NonNull Game game) {
+    DMDInfoZone zone = new DMDInfoZone();
+    String section = getStoreName(game);
+    DmdDeviceIni ini = load(game.getEmulator());
+    if (ini != null) {
+      Boolean enabled = section != null ? ini.getBoolean(section, "virtualdmd enabled") : null;
+      if (!(enabled != null ? enabled : ini.getBoolean(VIRTUAL_DMD, "enabled", true))) {
+        return null;
+      }
+      //the position of the table in the ini wins over the registry
+      if (hasPosition(ini, section) || !isUseRegistry(ini)) {
+        fillPosition(ini, section, zone);
+        return zone.getWidth() > 0 && zone.getHeight() > 0 ? zone : null;
+      }
+    }
+    String name = ini != null ? section : getRom(game);
+    if (name == null || !OSUtil.isWindows()) {
+      return null;
+    }
+    vPinMameService.fillDmdPosition(name, zone);
+    return zone.getWidth() > 0 && zone.getHeight() > 0 ? zone : null;
   }
 
   /**

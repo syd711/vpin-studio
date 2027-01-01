@@ -541,6 +541,11 @@ System1.RunAfter = cmd /c echo Example Run After command! Path=[TABLEPATH], file
   }
 
   @Override
+  protected boolean writeStats(@NonNull TableAlxEntry stat) {
+    return new PinballYStatisticsParser(this).writeStat(getGame(stat.getGameId()), stat);
+  }
+
+  @Override
   public boolean updateNumberOfPlaysForGame(int gameId, long value) {
     PinballYStatisticsParser parser = new PinballYStatisticsParser(this);
     return parser.writeNumberOfPlayed(getGame(gameId), value) && super.updateNumberOfPlaysForGame(gameId, value);

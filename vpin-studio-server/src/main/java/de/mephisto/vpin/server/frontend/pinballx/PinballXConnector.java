@@ -14,6 +14,7 @@ import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.frontend.BaseConnector;
 import de.mephisto.vpin.server.frontend.GameEntry;
 import de.mephisto.vpin.server.frontend.pinbally.PinballYTableParser;
+import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.playlists.Playlist;
 import de.mephisto.vpin.server.system.SystemService;
@@ -753,6 +754,14 @@ public class PinballXConnector extends BaseConnector {
     return result;
   }
 
+  /**
+   * The playlists are files in the database folder of their emulator.
+   */
+  @Override
+  protected boolean isPlaylistSupported(@NonNull Playlist playlist, @NonNull Game game) {
+    return playlist.getEmulatorId() == null || playlist.getEmulatorId() == game.getEmulatorId();
+  }
+
   @Override
   protected void savePlaylistGame(int gameId, Playlist pl) {
     if (pl.getEmulatorId() != null) {
@@ -830,6 +839,11 @@ public class PinballXConnector extends BaseConnector {
     List<TableAlxEntry> stats = new ArrayList<>();
     parser.getAlxData(emulators.values(), stats, null);
     return stats;
+  }
+
+  @Override
+  protected boolean writeStats(@NonNull TableAlxEntry stat) {
+    return new PinballXStatisticsParser(this).writeStat(getGame(stat.getGameId()), stat);
   }
 
   @Override

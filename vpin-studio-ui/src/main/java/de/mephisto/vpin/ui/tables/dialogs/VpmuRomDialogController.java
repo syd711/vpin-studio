@@ -21,6 +21,7 @@ import javafx.fxml.Initializable;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.RadioButton;
 import javafx.scene.control.TextArea;
@@ -79,6 +80,15 @@ public class VpmuRomDialogController implements Initializable, DialogController 
   private Label warningLabel;
 
   @FXML
+  private VBox requirementsBox;
+
+  @FXML
+  private Label requirementsLabel;
+
+  @FXML
+  private Hyperlink supportLink;
+
+  @FXML
   private TextArea filesText;
 
   @FXML
@@ -103,10 +113,16 @@ public class VpmuRomDialogController implements Initializable, DialogController 
   private TextArea keyText;
 
   @FXML
+  private Label keyLabel;
+
+  @FXML
   private VBox downloadBox;
 
   @FXML
   private CheckBox downloadCheckbox;
+
+  @FXML
+  private Label downloadSizeLabel;
 
   @FXML
   private Button createBtn;
@@ -115,10 +131,16 @@ public class VpmuRomDialogController implements Initializable, DialogController 
   private GameRepresentation game;
   private VpmuRomInfo info;
   private boolean remote;
+  @Nullable
+  private String supportPage;
 
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     warningBox.managedProperty().bind(warningBox.visibleProperty());
+    requirementsBox.managedProperty().bind(requirementsBox.visibleProperty());
+    requirementsLabel.managedProperty().bind(requirementsLabel.visibleProperty());
+    supportLink.managedProperty().bind(supportLink.visibleProperty());
+    downloadSizeLabel.managedProperty().bind(downloadSizeLabel.visibleProperty());
     sourceBox.managedProperty().bind(sourceBox.visibleProperty());
     remoteHint.managedProperty().bind(remoteHint.visibleProperty());
     chooseBtn.managedProperty().bind(chooseBtn.visibleProperty());
@@ -143,8 +165,12 @@ public class VpmuRomDialogController implements Initializable, DialogController 
     boolean playedByVpmu = set != null && set.playedByVpmu();
     machineLabel.setText(exact != null ? exact.title() + " (" + exact.system() + ")" : set != null ? set.system() : "-");
     playedByLabel.setText(Messages.get(playedByVpmu ? "tables.vpmu.played_by_vpmu" : "tables.vpmu.played_by_pinmame"));
-    keyBox.setVisible(set != null && set.keyNeeded());
+    keyBox.setVisible(set != null && set.needsKey());
+    keyLabel.setText(Messages.get(set != null && set.keys() > 1 ? "tables.vpmu.two_keys" : "tables.vpmu.key"));
     downloadBox.setVisible(set != null && set.downloadNeeded());
+    downloadSizeLabel.setVisible(set != null && set.downloadSize() > 0);
+    downloadSizeLabel.setText(set != null ? Messages.get("tables.vpmu.download_size", String.valueOf(set.downloadSize())) : null);
+    refreshRequirements(exact, set);
 
     List<String> warnings = new ArrayList<>();
     if (exact == null) {
@@ -169,6 +195,33 @@ public class VpmuRomDialogController implements Initializable, DialogController 
       refreshSource();
     });
     refreshSource();
+  }
+
+  /**
+   * @param exact the set of the ROM, null for another version: the names of its files are not known then
+   */
+  private void refreshRequirements(@Nullable VpmuRomSet exact, @Nullable VpmuRomSet set) {
+    List<String> texts = new ArrayList<>();
+    if (exact != null && !exact.files().isEmpty()) {
+      texts.add(Messages.get("tables.vpmu.required_files", String.join(", ", exact.files())));
+    }
+    if (set != null && set.gameFolder()) {
+      texts.add(Messages.get("tables.vpmu.required_game_folder"));
+    }
+    if (exact != null && exact.playsFrom() != null) {
+      texts.add(Messages.get("tables.vpmu.plays_from", exact.playsFrom()));
+    }
+    requirementsLabel.setText(String.join("\n", texts));
+    requirementsLabel.setVisible(!texts.isEmpty());
+    supportPage = set != null ? VpmuRomSets.getSupportPage(set) : null;
+    supportLink.setText(supportPage);
+    supportLink.setVisible(supportPage != null);
+    requirementsBox.setVisible(!texts.isEmpty() || supportPage != null);
+  }
+
+  @FXML
+  private void onSupportLink() {
+    Studio.browse(supportPage);
   }
 
   private void refreshSource() {

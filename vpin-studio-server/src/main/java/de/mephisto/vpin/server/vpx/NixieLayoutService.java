@@ -201,6 +201,40 @@ public class NixieLayoutService {
     return layout;
   }
 
+  /**
+   * The plugin only uses a video layout with exactly the aspect ratio of the screen, the 16:9 one of VPX does not match most machines
+   * with an LCD.
+   *
+   * @return the screen of the machine if the Nixie plugin draws the ScoreView of the table, but has no layout for it. Null if
+   * it has one, or if the size of the screen is not known.
+   */
+  public VideoDisplays.@Nullable VideoDisplay getDisplayWithoutLayout(@NonNull GameEmulator emulator, @NonNull Game game) {
+    VideoDisplays.VideoDisplay display = VideoDisplays.getVpmuDisplay(game);
+    if (display == null || VideoDisplays.hasScoreViewLayout(game)) {
+      return null;
+    }
+    Map<String, Map<String, String>> values = vpxSettingsService.getCachedIniValues(emulator);
+    DisplayCheck scoreView = VpxSettingsCheckService.checkScoreView(values, emulator, game);
+    if (!scoreView.isEnabled() || (scoreView.hasB2SBeforeNixie() && game.getDirectB2SFile() != null && game.getDirectB2SFile().isFile())) {
+      return null;
+    }
+    File folder = getLayoutFolder(emulator, values);
+    for (File file : folder != null ? listLayouts(folder) : List.<File>of()) {
+      try {
+        List<NixieLayoutFile.Display> template = readTemplate(folder, file);
+        NixieTableLayout layout = template != null ? NixieLayoutFile.toSuggestion(template) : null;
+        if (layout != null && isSameDisplay(layout, getSuggestedLayout(game))) {
+          return null;
+        }
+      }
+      catch (IOException e) {
+        LOG.warn("Failed to read {}: {}", file.getAbsolutePath(), e.getMessage());
+        return null;
+      }
+    }
+    return display;
+  }
+
   /** @return the best layout for the table, followed by all other ones */
   @NonNull
   private static List<NixieTableLayout> getSuggestedLayouts(@NonNull Game game, @Nullable NixieRomDisplays displays, @Nullable File folder) throws IOException {
@@ -285,6 +319,10 @@ public class NixieLayoutService {
 
   @NonNull
   private static NixieTableLayout getSuggestedLayout(@NonNull Game game) {
+    VideoDisplays.VideoDisplay lcd = VideoDisplays.getVpmuDisplay(game);
+    if (lcd != null) {
+      return NixieTableLayout.of(lcd.width(), lcd.height(), NixieTableLayout.STYLE_LCD);
+    }
     VideoDisplays.VideoDisplay display = VideoDisplays.getRomDisplay(game);
     if (display == null) {
       return NixieTableLayout.of(1920, 1080, NixieTableLayout.STYLE_LCD);

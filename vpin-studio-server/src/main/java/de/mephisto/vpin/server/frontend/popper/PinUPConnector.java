@@ -1102,6 +1102,109 @@ public class PinUPConnector implements FrontendConnector, InitializingBean {
     }
   }
 
+  @Override
+  public void transferGameData(int sourceGameId, int targetGameId) {
+    Connection connect = this.connect();
+    try {
+      Objects.requireNonNull(connect).setAutoCommit(false);
+      try {
+        createStats(connect, targetGameId);
+        //the sum: the target may be an existing entry that has been played already, a new one has no plays
+        int stats = executeUpdate(connect, "UPDATE GamesStats SET " +
+            "NumberPlays = COALESCE(NumberPlays, 0) + (SELECT COALESCE(SUM(NumberPlays), 0) FROM GamesStats WHERE GameID = ?1), " +
+            "TimePlayedSecs = COALESCE(TimePlayedSecs, 0) + (SELECT COALESCE(SUM(TimePlayedSecs), 0) FROM GamesStats WHERE GameID = ?1), " +
+            "LastPlayed = NULLIF(MAX(COALESCE(LastPlayed, ''), (SELECT COALESCE(MAX(LastPlayed), '') FROM GamesStats WHERE GameID = ?1)), '') " +
+            "WHERE UniqueID = (SELECT MIN(UniqueID) FROM GamesStats WHERE GameID = ?2)", sourceGameId, targetGameId);
+
+        //playlists that have both games already: only the favorite flag can get lost
+        executeUpdate(connect, "UPDATE PlayListDetails SET " + IS_FAV + " = MAX(COALESCE(" + IS_FAV + ", 0), " +
+            "(SELECT COALESCE(MAX(s." + IS_FAV + "), 0) FROM PlayListDetails s WHERE s.GameID = ?1 AND s.PlayListID = PlayListDetails.PlayListID)) " +
+            "WHERE GameID = ?2", sourceGameId, targetGameId);
+        int playlists = executeUpdate(connect, "UPDATE PlayListDetails SET GameID = ?2 WHERE GameID = ?1 AND PlayListID NOT IN " +
+            "(SELECT PlayListID FROM PlayListDetails WHERE GameID = ?2)", sourceGameId, targetGameId);
+
+        executeUpdate(connect, "UPDATE Games SET DateAdded = (SELECT DateAdded FROM Games WHERE GameID = ?1) " +
+            "WHERE GameID = ?2 AND EXISTS (SELECT 1 FROM Games WHERE GameID = ?1 AND COALESCE(DateAdded, '') <> '')", sourceGameId, targetGameId);
+        connect.commit();
+        LOG.info("Transferred the frontend data from game {} to game {} ({} stats, {} playlist entries)", sourceGameId, targetGameId, stats, playlists);
+      }
+      catch (SQLException e) {
+        connect.rollback();
+        throw e;
+      }
+    }
+    catch (Exception e) {
+      LOG.error("Failed to transfer the frontend data from game {} to game {}: {}", sourceGameId, targetGameId, e.getMessage(), e);
+    }
+    finally {
+      this.disconnect(connect);
+    }
+  }
+
+  /**
+   * Executes a statement with the source game id as first and the target game id as second parameter.
+   */
+  private static int executeUpdate(@NonNull Connection connect, @NonNull String sql, int sourceGameId, int targetGameId) throws SQLException {
+    try (PreparedStatement statement = connect.prepareStatement(sql)) {
+      statement.setInt(1, sourceGameId);
+      statement.setInt(2, targetGameId);
+      return statement.executeUpdate();
+    }
+  }
+
+  @Override
+  @NonNull
+  public List<Playlist> getSqlPlaylistsToExtend(int sourceEmulatorId, int targetEmulatorId) {
+    List<Playlist> result = new ArrayList<>();
+    Connection connect = this.connect();
+    try (Statement statement = Objects.requireNonNull(connect).createStatement();
+         ResultSet rs = statement.executeQuery("SELECT PlayListID, PlayName, PlayListSQL FROM PlayLists WHERE PlayListType = 1 ORDER BY PlayListID")) {
+      while (rs.next()) {
+        String sql = rs.getString("PlayListSQL");
+        if (!Objects.equals(sql, PlaylistSql.addEmulator(sql, sourceEmulatorId, targetEmulatorId))) {
+          Playlist playlist = new Playlist();
+          playlist.setId(rs.getInt("PlayListID"));
+          playlist.setName(rs.getString("PlayName"));
+          playlist.setSqlPlayList(true);
+          playlist.setPlayListSQL(sql);
+          result.add(playlist);
+        }
+      }
+    }
+    catch (Exception e) {
+      LOG.error("Failed to read the SQL playlists: {}", e.getMessage(), e);
+    }
+    finally {
+      this.disconnect(connect);
+    }
+    return result;
+  }
+
+  @Override
+  public void extendSqlPlaylists(int sourceEmulatorId, int targetEmulatorId) {
+    List<Playlist> playlists = getSqlPlaylistsToExtend(sourceEmulatorId, targetEmulatorId);
+    if (playlists.isEmpty()) {
+      return;
+    }
+    Connection connect = this.connect();
+    //only the query: savePlaylist(..) resets the columns Studio does not know
+    try (PreparedStatement statement = Objects.requireNonNull(connect).prepareStatement("UPDATE PlayLists SET PlayListSQL = ? WHERE PlayListID = ?")) {
+      for (Playlist playlist : playlists) {
+        String sql = PlaylistSql.addEmulator(playlist.getPlayListSQL(), sourceEmulatorId, targetEmulatorId);
+        statement.setString(1, sql);
+        statement.setInt(2, playlist.getId());
+        statement.executeUpdate();
+        LOG.info("Added emulator {} to the query of playlist \"{}\", old: [{}], new: [{}]", targetEmulatorId, playlist.getName(), playlist.getPlayListSQL(), sql);
+      }
+    }
+    catch (Exception e) {
+      LOG.error("Failed to extend the SQL playlists: {}", e.getMessage(), e);
+    }
+    finally {
+      this.disconnect(connect);
+    }
+  }
+
   private void deleteStats(int gameId) {
     Connection connect = this.connect();
     try {

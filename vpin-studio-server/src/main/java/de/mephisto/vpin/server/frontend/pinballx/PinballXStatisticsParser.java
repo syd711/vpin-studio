@@ -150,6 +150,18 @@ public class PinballXStatisticsParser {
       }
     });
   }
+
+  public boolean writeStat(Game game, TableAlxEntry stat) {
+    GameEmulator emu = connector.getEmulator(game.getEmulatorId());
+    return writeAlxData(emu, game.getGameName(), conf -> {
+      conf.setProperty("timesplayed", Integer.toString(stat.getNumberOfPlays()));
+      conf.setProperty("secondsplayed", Integer.toString(stat.getTimePlayedSecs()));
+      if (stat.getLastPlayed() != null) {
+        conf.setProperty("lastplayed", stat.getLastPlayed().atZoneSameInstant(ZoneId.systemDefault()).format(statisticsFormatter));
+      }
+    });
+  }
+
   public boolean writeNumberOfPlayed(Game game, long nbPlayed) {
     GameEmulator emu = connector.getEmulator(game.getEmulatorId());
     return writeAlxData(emu, game.getGameName(), conf -> {

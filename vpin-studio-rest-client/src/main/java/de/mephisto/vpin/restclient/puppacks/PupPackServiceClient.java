@@ -16,6 +16,7 @@ import org.springframework.web.client.RestTemplate;
 
 import java.io.File;
 import java.lang.invoke.MethodHandles;
+import java.util.HashMap;
 
 
 public class PupPackServiceClient extends VPinStudioClientService {
@@ -48,6 +49,13 @@ public class PupPackServiceClient extends VPinStudioClientService {
 
   public boolean isPupPackEnabled(int gameId) {
     return getRestClient().get(API + "puppacks/enabled/" + gameId, Boolean.class);
+  }
+
+  /**
+   * Takes over the position of the DMD in VPX 10.8 for the PUP plugin of VPX 10.9.
+   */
+  public boolean writeDmdPosition(int gameId) {
+    return Boolean.TRUE.equals(getRestClient().post(API + "puppacks/dmdposition/" + gameId, new HashMap<>(), Boolean.class));
   }
 
   public JobDescriptor option(int gameId, String option) throws Exception {

@@ -150,6 +150,24 @@ public class VpxSettingsCheckServiceTest {
     assertThat(check.getTables()).isNull();
   }
 
+  /** VPX has been started without the options of the launch script to set up the plunger */
+  @Test
+  void inputSettingsOfTheAppDataIni_areCopied() throws Exception {
+    File used = writeIni("vPinball/VisualPinball/Settings/VPinballX.ini", "[Version]\nVPinball = 10.9.0\n\n[Input]\nMapping.LeftFlipper = Key;225\n\n[Player]\nDayNight = 40\n");
+    File appData = writeIni("appdata/VPinballX/10.9/VPinballX.ini", "[Input]\nMapping.LeftFlipper = Key;100\n\n[Player]\nDayNight = 10\n");
+    assertThat(used.setLastModified(1_000_000_000L)).isTrue();
+    GameEmulator emulator = emulator("10.9.0", "VPinballX64.exe -PrefPath \"" + used.getParent() + "\" -play");
+
+    VpxSettingsCheck check = service.check(emulator);
+    assertThat(check.getFindings()).filteredOn(f -> f.getCode() == Code.INPUT_SETTINGS_IGNORED).singleElement()
+        .satisfies(f -> assertThat(f.getArgs()).containsExactly("1", appData.getAbsolutePath()));
+
+    assertThat(service.fix(emulator, Code.INPUT_SETTINGS_IGNORED)).isTrue();
+    assertThat(used).content().contains("Mapping.LeftFlipper = Key;100").contains("DayNight = 40");
+    assertThat(codes(service.check(emulator))).doesNotContain(Code.INPUT_SETTINGS_IGNORED);
+    assertThat(codes(service.check(emulator("10.9.0", "VPinballX64.exe -play")))).doesNotContain(Code.INPUT_SETTINGS_IGNORED);
+  }
+
   @Test
   void unresolvedLaunchOption_andIgnoredInis() throws Exception {
     writeIni("appdata/VPinballX/10.8/VPinballX.ini", "");

@@ -331,6 +331,32 @@ public class BackglassPluginInstallerTest {
     assertThat(ini).content().containsPattern("\\[Plugin.VPMU]\\s+Enable = 0");
   }
 
+  /** the setup of VPMU 1.4.8 only writes a plugin.cfg with the path of the library */
+  @Test
+  void vpmuOfAnotherInstallationIsNotReplaced() throws Exception {
+    when(vpmuComponent.getInstalledVersion()).thenReturn("1.5.0");
+    Path real = tempDir.resolve("VPMU/plugins/vpmu");
+    String library = BackglassPluginInstaller.ExternalPlugin.VPMU.library;
+    write("VPMU/plugins/vpmu/" + library, "dll");
+    write("VPMU/plugins/vpmu/plugin.cfg", "[configuration]\nid = \"VPMU\"\nversion = \"1.4.9\"\n[libraries]\nwindows.x64 = \"" + library + "\"\n");
+    String pointer = "[configuration]\nid = \"VPMU\"\nversion = \"1.4.8\"\n[libraries]\nwindows.x64 = \"" + real.resolve(library) + "\"\n";
+    write("appdata/VPinballX/10.9/plugins/vpmu/plugin.cfg", pointer);
+
+    BackglassPluginStatus status = installer.getStatus(emulator, "VPMU");
+    assertThat(status.isInstalled()).isTrue();
+    assertThat(status.getFolder()).isEqualTo(real.toFile().getAbsolutePath());
+    assertThat(status.getInstalledVersion()).isEqualTo("1.4.9");
+    assertThat(status.isUpdateAvailable()).isFalse();
+    assertThat(installer.getInstalledPluginFolder(emulator, "VPMU")).isEqualTo(real.toFile().getAbsoluteFile());
+    assertThatThrownBy(() -> installer.install(emulator, "VPMU")).isInstanceOf(IllegalStateException.class).hasMessageContaining("VPMU");
+    assertThat(installer.updateVpmuPlugins(true)).isEmpty();
+    assertThat(tempDir.resolve("appdata/VPinballX/10.9/plugins/vpmu/plugin.cfg")).hasContent(pointer);
+
+    installer.uninstall(emulator, "VPMU");
+    assertThat(tempDir.resolve("appdata/VPinballX/10.9/plugins/vpmu")).doesNotExist();
+    assertThat(real.resolve(library)).exists();
+  }
+
   @Test
   void installsAndRemovesPinVolLink() throws Exception {
     ByteArrayOutputStream out = new ByteArrayOutputStream();
