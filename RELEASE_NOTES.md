@@ -101,6 +101,8 @@ from the software of the manufacturer. ROMs are not included, you have to provid
 - **Copy and Move Tables**: The highscore type and scores were missing after a table was copied to another emulator, e.g. to
   VPX 10.9, until the scores were scanned again. Highscore text files named after the table, e.g. of "Apache (Playmatic
   1975)", and `_glf.ini` files were not copied at all.
+- **Highscores Section**: The scores are loaded in the background when a table is selected or changed. The progress dialog took
+  the focus from the external editor every time a table script was saved.
 - **PinMAME Section**: The ROM settings are no longer shown for tables that save their scores in the `VPReg.stg` and have no
   ROM file.
 - **Media Folder**: Media of emulators without a media folder was saved in the root folder of the drive.

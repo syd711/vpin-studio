@@ -36,6 +36,7 @@ import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -149,6 +150,19 @@ public class TablesSidebarHighscoresController implements Initializable {
   private TablesSidebarController tablesSidebarController;
   private List<HighscoreBackup> highscoreBackups;
 
+  /**
+   * Incremented with every refresh, the results of an older one are ignored. Only used on the JavaFX thread.
+   */
+  private int refreshId = 0;
+  /**
+   * The table whose scores are shown or loading, -1 for none
+   */
+  private int shownGameId = -1;
+
+  private record HighscoreData(@Nullable HighscoreMetadataRepresentation metadata, @Nullable ScoreSummaryRepresentation summary,
+                               @Nullable ScoreListRepresentation history) {
+  }
+
   // Add a public no-args constructor
   public TablesSidebarHighscoresController() {
   }
@@ -206,8 +220,10 @@ public class TablesSidebarHighscoresController implements Initializable {
 
   @FXML
   private void onScan() {
-    this.refreshView(game);
     if (game.isPresent()) {
+      ProgressResultModel progressDialog = ProgressDialog.createProgressDialog(new TableHighscoresScanProgressModel(List.of(game.get())));
+      List<Object> results = progressDialog.getResults();
+      this.refreshView(game, results.isEmpty() ? null : (HighscoreMetadataRepresentation) results.getFirst());
       client.getGameService().reload(this.game.get().getId());
     }
   }
@@ -298,33 +314,102 @@ public class TablesSidebarHighscoresController implements Initializable {
   }
 
   public void refreshView(Optional<GameRepresentation> g) {
-    HighscoreMetadataRepresentation metadata = null;
-    if (g.isPresent()) {
-      ProgressResultModel progressDialog = ProgressDialog.createProgressDialog(new TableHighscoresScanProgressModel(Arrays.asList(g.get())));
-      if (!progressDialog.getResults().isEmpty()) {
-        metadata = (HighscoreMetadataRepresentation) progressDialog.getResults().getFirst();
-      }
+    refreshView(g, null);
+  }
+
+  /**
+   * The scores are scanned in the background: a progress dialog would take the focus from other programs, e.g. the
+   * external editor of a table script, since the view is also refreshed when a table has been changed there.
+   *
+   * @param scanned the result if the scores have just been scanned, null to scan them
+   */
+  private void refreshView(Optional<GameRepresentation> g, @Nullable HighscoreMetadataRepresentation scanned) {
+    final int id = ++refreshId;
+    boolean single = g.isPresent() && this.games.size() == 1;
+    // the scores of the same table stay visible until the new ones are loaded
+    if (!single || shownGameId != g.get().getId()) {
+      resetView();
+    }
+    shownGameId = single ? g.get().getId() : -1;
+
+    maniaBtn.setDisable(game.isEmpty() || StringUtils.isEmpty(game.get().getExtTableId()));
+    maniaSyncBtn.setDisable(games.stream().allMatch(GameRepresentation::isDisabled));
+
+    if (!single) {
+      return;
     }
 
-    rawScoreLabel.setText("");
-    formattedScoreLabel.setText("");
+    GameRepresentation game = g.get();
+    GameEmulatorRepresentation gameEmulator = client.getEmulatorService().getGameEmulator(game.getEmulatorId());
+    boolean isVpx = gameEmulator.isVpxEmulator();
+    scanHighscoreBtn.setDisable(false);
+    resetBtn.setVisible(isVpx);
+    vpSaveEditBtn.setVisible(isVpx && client.getSystemService().isLocal());
 
-    this.hsFileLabel.setText("-");
-    this.hsTypeLabel.setText("-");
-    this.hsLastModifiedLabel.setText("-");
-    this.hsLastScannedLabel.setText("-");
-    this.hsRecordLabel.setText("-");
+    cardsEnabledCheckbox.setDisable(false);
+    cardsEnabledCheckbox.setSelected(!game.isCardDisabled());
+
+    JFXFuture.supplyAsync(() -> {
+      return Studio.client.getHigscoreBackupService().get(game.getId());
+    }).thenAcceptLater((backups) -> {
+      //the selection may have changed while loading
+      if (id != refreshId) {
+        return;
+      }
+      highscoreBackups = backups;
+      backupCountLabel.setText(String.valueOf(highscoreBackups.size()));
+      restoreBtn.setText(highscoreBackups.isEmpty() ? Messages.get("dialog.restore") : Messages.get("dialog.restore_named", highscoreBackups.size()));
+      if (!highscoreBackups.isEmpty()) {
+        //backups can be restored even if there is no highscore file (anymore)
+        restoreBtn.setDisable(false);
+      }
+    });
+
+    JFXFuture.supplyAsync(() -> {
+      HighscoreMetadataRepresentation metadata = scanned != null ? scanned : client.getGameService().scanGameScore(game.getId());
+      ScoreSummaryRepresentation summary = metadata != null ? client.getGameService().getGameScores(game.getId()) : null;
+      return new HighscoreData(metadata, summary, client.getGameService().getScoreHistory(game.getId()));
+    }).thenAcceptLater((data) -> {
+      if (id == refreshId) {
+        showScores(game, gameEmulator, data);
+        // the card shows the scores of the scan
+        refreshCard(game, id);
+      }
+    }).onErrorLater((ex) -> {
+      LOG.error("Failed to load highscores of \"{}\": {}", game.getGameDisplayName(), ex.getMessage(), ex);
+      if (id == refreshId) {
+        showScores(game, gameEmulator, new HighscoreData(null, null, null));
+      }
+    });
+  }
+
+  private void refreshCard(GameRepresentation game, int id) {
+    //TODO swith to new Image(URL) to avoid non closed InputStrem + async loading ?
+    JFXFuture.supplyAsync(() -> {
+      return client.getHighscoreCardsService().getHighscoreCardPreview(game, CardTemplateType.HIGSCORE_CARD);
+    }).thenAcceptLater((highscoreCard) -> {
+      if (id != refreshId) {
+        return;
+      }
+      if (highscoreCard != null) {
+        cardImage.setImage(new Image(highscoreCard));
+      }
+      else {
+        InputStream resourceAsStream = Studio.class.getResourceAsStream("empty-preview.png");
+        cardImage.setImage(new Image(resourceAsStream));
+      }
+    });
+  }
+
+  /**
+   * The state without a table, with several tables or while the scores of another table are loading.
+   */
+  private void resetView() {
+    resetScores();
+    cardImage.setImage(null);
     this.backupCountLabel.setText("-");
 
-    rawTitleLabel.setVisible(false);
-    formattedTitleLabel.setVisible(false);
-
-    rawScoreWrapper.setVisible(false);
-    formattedScoreWrapper.setVisible(false);
-    scoreGraphWrapper.setVisible(false);
-
     scanHighscoreBtn.setDisable(true);
-    cardBtn.setDisable(true);
     resetBtn.setDisable(games.size() != 1);
 
     backupBtn.setDisable(games.isEmpty());
@@ -335,146 +420,127 @@ public class TablesSidebarHighscoresController implements Initializable {
 
     this.multiSelectionPane.setVisible(games.size() > 1);
     this.statusPane.setVisible(games.size() == 1);
-    this.dataPane.setVisible(games.size() == 1);
-
-    maniaBtn.setDisable(game.isEmpty() || StringUtils.isEmpty(game.get().getExtTableId()));
-    maniaSyncBtn.setDisable(games.stream().allMatch(GameRepresentation::isDisabled));
+    this.infoContainer.setVisible(false);
+    this.dataPane.setVisible(false);
+    statusLabel.setText(Messages.get("common.loading"));
 
     resetBtn.setVisible(false);
-//    maniaBtn.setVisible(false);
-//    maniaSyncBtn.setVisible(false);
     vpSaveEditBtn.setVisible(false);
+  }
 
-    if (g.isPresent() && this.games.size() == 1) {
-      GameRepresentation game = g.get();
-      scanHighscoreBtn.setDisable(false);
-      restoreBtn.setDisable(false);
+  private void resetScores() {
+    rawScoreLabel.setText("");
+    formattedScoreLabel.setText("");
 
-      GameEmulatorRepresentation gameEmulator = client.getEmulatorService().getGameEmulator(game.getEmulatorId());
-      boolean isVpx = gameEmulator.isVpxEmulator();
-      resetBtn.setVisible(isVpx);
-//      maniaBtn.setVisible(isVpx && Features.MANIA_ENABLED);
-//      maniaSyncBtn.setVisible(isVpx && Features.MANIA_ENABLED);
-      vpSaveEditBtn.setVisible(isVpx && client.getSystemService().isLocal());
+    this.hsFileLabel.setText("-");
+    this.hsTypeLabel.setText("-");
+    this.hsLastModifiedLabel.setText("-");
+    this.hsLastScannedLabel.setText("-");
+    this.hsRecordLabel.setText("-");
 
-      cardsEnabledCheckbox.setDisable(false);
-      cardsEnabledCheckbox.setSelected(!game.isCardDisabled());
+    rawTitleLabel.setVisible(false);
+    formattedTitleLabel.setVisible(false);
 
-      //TODO swith to new Image(URL) to avoid non closed InputStrem + async loading ?
-      JFXFuture.supplyAsync(() -> {
-        return client.getHighscoreCardsService().getHighscoreCardPreview(game, CardTemplateType.HIGSCORE_CARD);
-      }).thenAcceptLater((highscoreCard) -> {
-        if (highscoreCard != null) {
-          cardImage.setImage(new Image(highscoreCard));
+    rawScoreWrapper.setVisible(false);
+    formattedScoreWrapper.setVisible(false);
+    scoreGraphWrapper.setVisible(false);
+    scoreGraph.setCenter(null);
+
+    cardBtn.setDisable(true);
+  }
+
+  private void showScores(GameRepresentation game, GameEmulatorRepresentation gameEmulator, HighscoreData data) {
+    resetScores();
+
+    HighscoreMetadataRepresentation metadata = data.metadata();
+    boolean hasHighscore = metadata != null && metadata.getStatus() == null && !StringUtils.isEmpty(metadata.getRaw());
+    dataPane.setVisible(hasHighscore);
+
+    statusPane.setVisible(!hasHighscore);
+    infoContainer.setVisible(!hasHighscore && gameEmulator.isVpxEmulator());
+
+    statusLabel.setText(Messages.get("tables.tables_sidebar_highscores.unknown_status"));
+    if (metadata != null) {
+      if (!hasHighscore) {
+        if (!StringUtils.isEmpty(metadata.getStatus())) {
+          statusLabel.setText(metadata.getStatus());
         }
         else {
-          InputStream resourceAsStream = Studio.class.getResourceAsStream("empty-preview.png");
-          cardImage.setImage(new Image(resourceAsStream));
-        }
-      });
-
-      JFXFuture.supplyAsync(() -> {
-        return Studio.client.getHigscoreBackupService().get(game.getId());
-      }).thenAcceptLater((backups) -> {
-        //the selection may have changed while loading
-        if (this.game.isEmpty() || this.game.get().getId() != game.getId()) {
-          return;
-        }
-        highscoreBackups = backups;
-        backupCountLabel.setText(String.valueOf(highscoreBackups.size()));
-        if (!highscoreBackups.isEmpty()) {
-          restoreBtn.setText(Messages.get("dialog.restore_named", highscoreBackups.size()));
-          //backups can be restored even if there is no highscore file (anymore)
-          restoreBtn.setDisable(false);
-        }
-      });
-
-      boolean hasHighscore = metadata != null && metadata.getStatus() == null && !StringUtils.isEmpty(metadata.getRaw());
-      dataPane.setVisible(hasHighscore);
-
-      statusPane.setVisible(!hasHighscore);
-      infoContainer.setVisible(!hasHighscore && gameEmulator.isVpxEmulator());
-
-      statusLabel.setText(Messages.get("tables.tables_sidebar_highscores.unknown_status"));
-      if (metadata != null) {
-        if (!hasHighscore) {
-          if (!StringUtils.isEmpty(metadata.getStatus())) {
-            statusLabel.setText(metadata.getStatus());
-          }
-          else {
-            statusLabel.setText(Messages.get("tables.tables_sidebar_highscores.unknown_status"));
-          }
-        }
-
-        backupBtn.setDisable(metadata.getType() == null);
-        restoreBtn.setDisable(metadata.getType() == null && (highscoreBackups == null || highscoreBackups.isEmpty()));
-
-        if (metadata.getFilename() != null) {
-          this.hsFileLabel.setText(metadata.getFilename());
-        }
-
-        if (metadata.getType() != null) {
-          this.hsTypeLabel.setText(metadata.getType());
-        }
-
-        if (metadata.getModified() != null) {
-          this.hsLastModifiedLabel.setText(SimpleDateFormat.getDateTimeInstance().format(Date.from(metadata.getModified())));
-        }
-
-        if (metadata.getScanned() != null) {
-          this.hsLastScannedLabel.setText(SimpleDateFormat.getDateTimeInstance().format(Date.from(metadata.getScanned())));
-        }
-
-        if (!StringUtils.isEmpty(metadata.getRaw())) {
-          rawTitleLabel.setVisible(true);
-          rawScoreWrapper.setVisible(true);
-          String raw = ScoreFormatUtil.formatRaw(metadata.getRaw());
-          rawScoreLabel.setText(raw);
-        }
-
-        ScoreSummaryRepresentation summary = Studio.client.getGameService().getGameScores(game.getId());
-
-        if (!summary.getScores().isEmpty()) {
-          cardBtn.setDisable(!MediaSupport.isSupported(game));
-          resetBtn.setDisable(!gameEmulator.isVpxEmulator());
-
-          scoreGraphWrapper.setVisible(true);
-
-          List<ScoreRepresentation> scores = summary.getScores();
-          StringBuilder builder = new StringBuilder();
-          for (ScoreRepresentation score : scores) {
-            builder.append("#");
-            builder.append(score.getPosition());
-            builder.append(" ");
-            builder.append(score.getPlayerInitials());
-            builder.append("   ");
-            builder.append(score.getFormattedScore());
-            builder.append("\n");
-          }
-
-          formattedTitleLabel.setVisible(true);
-          formattedScoreWrapper.setVisible(true);
-
-          formattedScoreLabel.setText(builder.toString());
+          statusLabel.setText(Messages.get("tables.tables_sidebar_highscores.unknown_status"));
         }
       }
 
-      ScoreListRepresentation scoreHistory = Studio.client.getGameService().getScoreHistory(game.getId());
-      hsRecordLabel.setText(String.valueOf(scoreHistory.getScores().size()));
-      if (!scoreHistory.getScores().isEmpty()) {
-        try {
-          Tile highscoresGraphTile = ScoreGraphUtil.createGraph(scoreHistory);
-          if (highscoresGraphTile != null) {
-            // the tile is the only wrapper: black background, no border
-            highscoresGraphTile.setBackgroundColor(Color.web(ThemeColors.BLACK));
-            highscoresGraphTile.setBorderColor(Color.TRANSPARENT);
-            highscoresGraphTile.setBorderWidth(0);
-          }
-          scoreGraph.setCenter(highscoresGraphTile);
+      backupBtn.setDisable(metadata.getType() == null);
+      restoreBtn.setDisable(metadata.getType() == null && (highscoreBackups == null || highscoreBackups.isEmpty()));
+
+      if (metadata.getFilename() != null) {
+        this.hsFileLabel.setText(metadata.getFilename());
+      }
+
+      if (metadata.getType() != null) {
+        this.hsTypeLabel.setText(metadata.getType());
+      }
+
+      if (metadata.getModified() != null) {
+        this.hsLastModifiedLabel.setText(SimpleDateFormat.getDateTimeInstance().format(Date.from(metadata.getModified())));
+      }
+
+      if (metadata.getScanned() != null) {
+        this.hsLastScannedLabel.setText(SimpleDateFormat.getDateTimeInstance().format(Date.from(metadata.getScanned())));
+      }
+
+      if (!StringUtils.isEmpty(metadata.getRaw())) {
+        rawTitleLabel.setVisible(true);
+        rawScoreWrapper.setVisible(true);
+        String raw = ScoreFormatUtil.formatRaw(metadata.getRaw());
+        rawScoreLabel.setText(raw);
+      }
+
+      ScoreSummaryRepresentation summary = data.summary();
+
+      if (summary != null && !summary.getScores().isEmpty()) {
+        cardBtn.setDisable(!MediaSupport.isSupported(game));
+        resetBtn.setDisable(!gameEmulator.isVpxEmulator());
+
+        scoreGraphWrapper.setVisible(true);
+
+        List<ScoreRepresentation> scores = summary.getScores();
+        StringBuilder builder = new StringBuilder();
+        for (ScoreRepresentation score : scores) {
+          builder.append("#");
+          builder.append(score.getPosition());
+          builder.append(" ");
+          builder.append(score.getPlayerInitials());
+          builder.append("   ");
+          builder.append(score.getFormattedScore());
+          builder.append("\n");
         }
-        catch (Exception e) {
-          //ignore
+
+        formattedTitleLabel.setVisible(true);
+        formattedScoreWrapper.setVisible(true);
+
+        formattedScoreLabel.setText(builder.toString());
+      }
+    }
+
+    ScoreListRepresentation scoreHistory = data.history();
+    if (scoreHistory == null) {
+      return;
+    }
+    hsRecordLabel.setText(String.valueOf(scoreHistory.getScores().size()));
+    if (!scoreHistory.getScores().isEmpty()) {
+      try {
+        Tile highscoresGraphTile = ScoreGraphUtil.createGraph(scoreHistory);
+        if (highscoresGraphTile != null) {
+          // the tile is the only wrapper: black background, no border
+          highscoresGraphTile.setBackgroundColor(Color.web(ThemeColors.BLACK));
+          highscoresGraphTile.setBorderColor(Color.TRANSPARENT);
+          highscoresGraphTile.setBorderWidth(0);
         }
+        scoreGraph.setCenter(highscoresGraphTile);
+      }
+      catch (Exception e) {
+        //ignore
       }
     }
   }
