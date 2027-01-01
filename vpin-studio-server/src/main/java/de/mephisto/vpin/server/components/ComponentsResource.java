@@ -105,8 +105,13 @@ public class ComponentsResource {
 
   @PostMapping("/install")
   public ComponentActionLogRepresentation install(@RequestBody ComponentInstallation installation) {
+    boolean installed = componentService.getComponentFacade(installation.getComponent()).isInstalled();
     ReleaseArtifactActionLog log = componentService.install(installation.getComponent(), installation.getReleaseTag(), 
         installation.getArtifactName(), installation.getTargetFolder(), false);
+    if (installation.getComponent() == ComponentType.vpmu && log.getStatus() == null) {
+      // the emulators have their own copy of the plugin
+      backglassPluginInstaller.updateVpmuPlugins(!installed).forEach(log::log);
+    }
     return toActionLog(log);
   }
 
@@ -220,6 +225,7 @@ public class ComponentsResource {
     if (componentType == ComponentType.vpinball) {
       try {
         representation.setPluginUpdates(backglassPluginInstaller.getUpdates());
+        representation.setPluginUpdateErrors(backglassPluginInstaller.getUpdateErrors());
       }
       catch (Exception e) {
         LOG.error("Failed to check the VPX plugins for updates: {}", e.getMessage(), e);

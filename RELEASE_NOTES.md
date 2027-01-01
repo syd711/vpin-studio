@@ -33,8 +33,9 @@ from the software of the manufacturer. ROMs are not included, you have to provid
   folder of the table.
 - **Remote Clients**: The files can be uploaded to the cabinet when the ROM is created from another computer. The progress is
   shown, and the files are deleted there afterwards.
-- **VPX Plugin**: The VPMU plugin of VPX 10.9 plays the ROMs PinMAME does not support. It is installed and enabled for each
-  emulator in "System Manager → Visual Pinball → Plugins".
+- **VPX Plugin**: The VPMU plugin of VPX 10.9 plays the ROMs PinMAME does not support. It is installed and enabled for
+  all VPX 10.9 emulators together with VPMU, and updated with it. It can be removed for single emulators in "System Manager →
+  Visual Pinball → Plugins".
 - **SPIKE-2 Highscores**: Ranked highscores of 14 supported ROM versions are read from NVRAM. "Reset scores only" clears the
   ranked scores while keeping ROM settings, audits and specialist champions. Thanks to
   [buffdriver](https://github.com/buffdriver) for the contribution!
@@ -84,6 +85,7 @@ from the software of the manufacturer. ROMs are not included, you have to provid
 - **VPX Plugin Updates**: Plugins with an update are highlighted in "System Manager → Visual Pinball → Plugins", with the
   installed and the latest version. A filter shows only these plugins, and the tab has a warning icon.
   They also count for the number of updates in the navigation, and Visual Pinball is shown with "Update available".
+  The overview and the "Visual Pinball" tab also show if the latest version of a plugin could not be loaded, and why.
 
 ### Fixes
 

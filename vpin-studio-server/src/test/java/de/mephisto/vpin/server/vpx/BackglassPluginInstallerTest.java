@@ -255,6 +255,17 @@ public class BackglassPluginInstallerTest {
       assertThat(update.getPluginId()).isEqualTo("B2SPro");
       assertThat(update.getEmulatorIds()).containsExactly(7);
     });
+    assertThat(installer.getUpdateErrors()).isEmpty();
+
+    // only installed plugins are checked
+    downloads.clear();
+    installer.clearReleaseCache();
+    assertThat(installer.getUpdates()).isEmpty();
+    assertThat(installer.getUpdateErrors()).singleElement().satisfies(error -> {
+      assertThat(error.getPluginId()).isEqualTo("B2SPro");
+      assertThat(error.getError()).contains("404");
+      assertThat(error.getEmulatorIds()).containsExactly(7);
+    });
   }
 
   @Test
@@ -283,7 +294,10 @@ public class BackglassPluginInstallerTest {
     write("vpx/scripts/cgc.vbs", "script of the user");
     write("appdata/VPinballX/10.9/VPinballX.ini", "[Plugin.PinMAME]\nPinMAMEPath = C:/pinmame\n");
 
-    installer.install(emulator, "VPMU");
+    // an update of the component does not install it, its first installation does
+    assertThat(installer.updateVpmuPlugins(false)).isEmpty();
+    assertThat(tempDir.resolve("vpx/plugins/vpmu")).doesNotExist();
+    assertThat(installer.updateVpmuPlugins(true)).singleElement().asString().startsWith("Installed");
     BackglassPluginStatus status = installer.getStatus(emulator, "VPMU");
     assertThat(status.getInstalledVersion()).isEqualTo("1.4.6");
     assertThat(status.isUpdateAvailable()).isFalse();
@@ -291,12 +305,24 @@ public class BackglassPluginInstallerTest {
     assertThat(tempDir.resolve("vpx/scripts/cgc.vbs")).hasContent("script of the user");
 
     VpxPluginsService plugins = (VpxPluginsService) ReflectionTestUtils.getField(installer, "vpxPluginsService");
-    plugins.setPluginEnabled(emulator, "VPMU", true);
     Path ini = tempDir.resolve("appdata/VPinballX/10.9/VPinballX.ini");
+    // enabled by the installation
     assertThat(ini).content().containsPattern("\\[Plugin.VPMU]\\s+Enable = 1\\s+PinMAMEPath = C:/pinmame");
 
     when(vpmuComponent.getInstalledVersion()).thenReturn("1.4.7");
     assertThat(installer.getStatus(emulator, "VPMU").isUpdateAvailable()).isTrue();
+
+    // updated with the component, a disabled plugin stays disabled
+    write("vpmu/plugins/vpmu/plugin.cfg", "[configuration]\nid = \"VPMU\"\nversion = \"1.4.7\"\n");
+    plugins.setPluginEnabled(emulator, "VPMU", false);
+    vpxRunning = true;
+    assertThat(installer.updateVpmuPlugins(false)).singleElement().asString().contains("was not installed or updated");
+    assertThat(installer.getStatus(emulator, "VPMU").getInstalledVersion()).isEqualTo("1.4.6");
+    vpxRunning = false;
+    assertThat(installer.updateVpmuPlugins(false)).singleElement().asString().contains("1.4.7");
+    assertThat(installer.getStatus(emulator, "VPMU").getInstalledVersion()).isEqualTo("1.4.7");
+    assertThat(ini).content().containsPattern("\\[Plugin.VPMU]\\s+Enable = 0");
+    assertThat(installer.updateVpmuPlugins(false)).isEmpty();
 
     installer.uninstall(emulator, "VPMU");
     assertThat(tempDir.resolve("vpx/plugins/vpmu")).doesNotExist();

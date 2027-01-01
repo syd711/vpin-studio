@@ -152,6 +152,8 @@ public class TabOverviewController implements Initializable, PreferenceChangeLis
     long upToDate = visible.stream().filter(c -> c.getStatus() == ComponentShortSummaryController.Status.UP_TO_DATE).count();
     long unknown = visible.stream().filter(c -> c.getStatus() == ComponentShortSummaryController.Status.UNKNOWN).count();
 
+    boolean pluginCheckFailed = visible.stream().anyMatch(c -> c.getStatus() == ComponentShortSummaryController.Status.PLUGIN_CHECK_FAILED);
+
     statusLabel.getStyleClass().removeAll(STATUS_STYLES);
     if (visible.isEmpty()) {
       statusLabel.setText(Messages.get("components.components.loading_component_information"));
@@ -163,6 +165,12 @@ public class TabOverviewController implements Initializable, PreferenceChangeLis
       statusLabel.setText(updates == 1 ? Messages.get("components.overview.update_available") : Messages.get("components.overview.updates_available", updates));
       statusLabel.getStyleClass().add("sm-pill-warn");
       statusIcon.setIconLiteral("mdi2a-arrow-up-bold-circle-outline");
+      ThemeColors.setIconColor(statusIcon, ThemeColors.WARN);
+    }
+    else if (pluginCheckFailed) {
+      statusLabel.setText(Messages.get("components.overview.plugin_check_failed"));
+      statusLabel.getStyleClass().add("sm-pill-warn");
+      statusIcon.setIconLiteral("mdi2a-alert-circle-outline");
       ThemeColors.setIconColor(statusIcon, ThemeColors.WARN);
     }
     else if (unknown > 0) {

@@ -455,6 +455,10 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
             componentSummaryController.refreshComponent(updated);
           });
     }
+    if (type == ComponentType.vpmu) {
+      // an update of VPMU also updates the plugins of the emulators
+      Platform.runLater(settingsCheckController::reload);
+    }
   }
 
   @Override

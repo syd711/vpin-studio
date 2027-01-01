@@ -5,6 +5,7 @@ import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.components.ComponentRepresentation;
 import de.mephisto.vpin.restclient.components.GithubReleaseRepresentation;
 import de.mephisto.vpin.restclient.vpx.VpxPluginUpdate;
+import de.mephisto.vpin.restclient.vpx.VpxPluginUpdateError;
 import de.mephisto.vpin.restclient.vpx.VpxVersions;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.events.EventManager;
@@ -74,6 +75,9 @@ public class ComponentSummaryController implements Initializable {
 
   @FXML
   private Label version32BitLabel;
+
+  @FXML
+  private Label pluginErrorsLabel;
 
   @FXML
   private Label folderLabel;
@@ -237,6 +241,7 @@ public class ComponentSummaryController implements Initializable {
     folderResetBtn.setVisible(false);
     statusRow.setVisible(false);
     version32BitLabel.setVisible(false);
+    pluginErrorsLabel.setVisible(false);
     resetIgnoredBtn.setVisible(false);
 
     if (component == null) {
@@ -303,6 +308,19 @@ public class ComponentSummaryController implements Initializable {
     if (!pluginUpdates.isEmpty()) {
       ComponentShortSummaryController.applyUpdateStatus(statusLabel, ComponentShortSummaryController.toPluginUpdatesText(pluginUpdates));
     }
+
+    List<VpxPluginUpdateError> pluginErrors = component.getPluginUpdateErrors().stream()
+        .filter(e -> pluginEmulatorId == null || e.getEmulatorIds().contains(pluginEmulatorId)).toList();
+    if (!pluginErrors.isEmpty()) {
+      String errors = ComponentShortSummaryController.toPluginErrorsText(pluginErrors);
+      pluginErrorsLabel.setText(Messages.get("components.overview.plugin_check_failed") + "\n" + errors);
+      pluginErrorsLabel.setVisible(true);
+      // an available update or an unknown version is more important, same as in the overview
+      if (statusLabel.getStyleClass().contains("sm-pill-ok")) {
+        ComponentShortSummaryController.applyStatus(ComponentShortSummaryController.Status.PLUGIN_CHECK_FAILED, statusLabel, latestVersionLabel);
+        statusLabel.setTooltip(new Tooltip(errors));
+      }
+    }
   }
 
   /**
@@ -338,6 +356,7 @@ public class ComponentSummaryController implements Initializable {
   @Override
   public void initialize(URL location, ResourceBundle resources) {
     ignoreBtn.setVisible(false);
+    pluginErrorsLabel.managedProperty().bind(pluginErrorsLabel.visibleProperty());
     version32BitLabel.managedProperty().bind(version32BitLabel.visibleProperty());
     statusRow.managedProperty().bind(statusRow.visibleProperty());
     setVersionBtn.managedProperty().bind(setVersionBtn.visibleProperty());

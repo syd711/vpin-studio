@@ -471,7 +471,8 @@ Never bundle ROMs, images or keys, also not for tests.
   by ordinal, append new types only; `ComponentTableMigration` removes the check of the ordinals Hibernate creates in new databases.
 - **Linux:** the archive is a `.tar.gz` (`ArchiveReader` of the GitHub connector), the program is `vpmu`.
 - **VPX plugin:** `BackglassPluginInstaller` copies it from the component into the plugins folder of each emulator, there is no
-  download. The `spike2.vbs` / `cgc.vbs` of the user are never replaced. Enabling it copies the `PinMAMEPath` of the PinMAME plugin.
+  download. The first installation of the component installs and enables it for all supported emulators, an update only updates the
+  installed ones (`updateVpmuPlugins`, updates are repeated on server start if VPX was running). The `spike2.vbs` / `cgc.vbs` of the user are never replaced. Enabling it copies the `PinMAMEPath` of the PinMAME plugin.
 - **ROM creation:** `server/vpmu/VpmuRomJob` runs `VPMU.exe` / `vpmu --build <files> --out <staging>`; keys are only passed on stdin and
   never logged. UI entry points: `VpmuSupport`. Remote clients upload the files as request body
   (`VpmuUploads`, `resources/vpmu-uploads/<id>/`, no multipart: the server would save them twice) or enter paths of the cabinet.

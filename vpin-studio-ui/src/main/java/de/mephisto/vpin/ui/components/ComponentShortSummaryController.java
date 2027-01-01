@@ -8,6 +8,7 @@ import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.restclient.components.GithubReleaseRepresentation;
 import de.mephisto.vpin.restclient.emulators.GameEmulatorRepresentation;
 import de.mephisto.vpin.restclient.vpx.VpxPluginUpdate;
+import de.mephisto.vpin.restclient.vpx.VpxPluginUpdateError;
 import de.mephisto.vpin.restclient.vpx.VpxVersions;
 import de.mephisto.vpin.restclient.preferences.PreferenceChangeListener;
 import de.mephisto.vpin.ui.NavigationController;
@@ -53,7 +54,9 @@ public class ComponentShortSummaryController implements Initializable, StudioEve
   private static final String[] VERSION_STYLES = {"sm-version-ok", "sm-version-warn"};
 
   public enum Status {
-    UP_TO_DATE, UPDATE_AVAILABLE, UNKNOWN, NOT_INSTALLED, NOT_NEEDED;
+    UP_TO_DATE, UPDATE_AVAILABLE, UNKNOWN, NOT_INSTALLED, NOT_NEEDED,
+    /** the latest version of a VPX plugin could not be loaded, never returned by {@link #of} */
+    PLUGIN_CHECK_FAILED;
 
     static Status of(@NonNull ComponentRepresentation component) {
       if (component.isNotNeeded()) {
@@ -158,7 +161,13 @@ public class ComponentShortSummaryController implements Initializable, StudioEve
     latestVersionLabel.setText(component.getLatestReleaseVersion() != null ? component.getLatestReleaseVersion() : "?");
 
     status = Status.of(component);
+    if (status == Status.UP_TO_DATE && !component.getPluginUpdateErrors().isEmpty()) {
+      status = Status.PLUGIN_CHECK_FAILED;
+    }
     applyStatus(status, statusLabel, latestVersionLabel);
+    if (status == Status.PLUGIN_CHECK_FAILED) {
+      statusLabel.setTooltip(new Tooltip(toPluginErrorsText(component.getPluginUpdateErrors())));
+    }
     String additionalUpdates = toAdditionalUpdatesText(component);
     if (additionalUpdates != null) {
       status = Status.UPDATE_AVAILABLE;
@@ -208,6 +217,12 @@ public class ComponentShortSummaryController implements Initializable, StudioEve
         statusLabel.getStyleClass().add("sm-pill-warn");
         latestVersionLabel.getStyleClass().add("sm-version-warn");
       }
+      case PLUGIN_CHECK_FAILED -> {
+        statusLabel.setText(Messages.get("components.overview.plugin_check_failed"));
+        statusLabel.getStyleClass().add("sm-pill-warn");
+        // the one of the component itself is known
+        latestVersionLabel.getStyleClass().add("sm-version-ok");
+      }
       case NOT_INSTALLED -> {
         statusLabel.setText(Messages.get("components.overview.status_not_installed"));
         statusLabel.getStyleClass().add("sm-pill-unknown");
@@ -254,6 +269,14 @@ public class ComponentShortSummaryController implements Initializable, StudioEve
   }
 
   /**
+   * @return one line with the reason for each plugin
+   */
+  static String toPluginErrorsText(@NonNull List<VpxPluginUpdateError> errors) {
+    return errors.stream()
+        .map(e -> VpxPluginsSection.getBackglassPluginName(e.getPluginId()) + ": " + e.getError()).collect(Collectors.joining("\n"));
+  }
+
+  /**
    * @return true if the event may change the available plugin updates: changed plugins are reported as B2S server, the
    * VPMU plugin is updated from the VPMU component
    */
@@ -291,6 +314,17 @@ public class ComponentShortSummaryController implements Initializable, StudioEve
       versionGrid.add(nameLabel, 0, row);
       versionGrid.add(versionLabel, 1, row);
       row++;
+    }
+
+    // also visible if the status shows an available update
+    if (!component.getPluginUpdateErrors().isEmpty()) {
+      Label nameLabel = new Label(Messages.get("components.overview.plugins"));
+      nameLabel.getStyleClass().add("sm-hint");
+      Label errorLabel = new Label(Messages.get("components.overview.check_failed"));
+      errorLabel.getStyleClass().addAll("sm-text", "sm-version-warn");
+      errorLabel.setTooltip(new Tooltip(toPluginErrorsText(component.getPluginUpdateErrors())));
+      versionGrid.add(nameLabel, 0, row);
+      versionGrid.add(errorLabel, 1, row);
     }
   }
 

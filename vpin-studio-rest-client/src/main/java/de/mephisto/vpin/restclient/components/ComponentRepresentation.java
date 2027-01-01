@@ -2,6 +2,7 @@ package de.mephisto.vpin.restclient.components;
 
 import de.mephisto.vpin.restclient.vpx.VpxEmulatorUpdate;
 import de.mephisto.vpin.restclient.vpx.VpxPluginUpdate;
+import de.mephisto.vpin.restclient.vpx.VpxPluginUpdateError;
 import de.mephisto.vpin.restclient.vpx.VpxVersions;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
@@ -57,6 +58,17 @@ public class ComponentRepresentation {
 
   public void setPluginUpdates(List<VpxPluginUpdate> pluginUpdates) {
     this.pluginUpdates = pluginUpdates;
+  }
+
+  /** the installed VPX plugins whose latest release could not be loaded, only set for VPX */
+  private List<VpxPluginUpdateError> pluginUpdateErrors = new ArrayList<>();
+
+  public List<VpxPluginUpdateError> getPluginUpdateErrors() {
+    return pluginUpdateErrors;
+  }
+
+  public void setPluginUpdateErrors(List<VpxPluginUpdateError> pluginUpdateErrors) {
+    this.pluginUpdateErrors = pluginUpdateErrors;
   }
 
   /** the available updates of the VPX emulators in other folders than the one of the component, only set for VPX */

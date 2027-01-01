@@ -3,6 +3,7 @@ package de.mephisto.vpin.server.vpx;
 import de.mephisto.vpin.restclient.util.OSUtil;
 import de.mephisto.vpin.restclient.vpx.BackglassPluginStatus;
 import de.mephisto.vpin.restclient.vpx.VpxPluginUpdate;
+import de.mephisto.vpin.restclient.vpx.VpxPluginUpdateError;
 import de.mephisto.vpin.restclient.vpx.VpxPlugins;
 import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
 import de.mephisto.vpin.server.components.facades.VpmuComponent;
@@ -16,6 +17,8 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -166,6 +169,31 @@ public class BackglassPluginInstaller {
   }
 
   /**
+   * The VPMU plugin is not included, its version is checked with the VPMU component.
+   *
+   * @return the installed plugins whose latest release could not be loaded
+   */
+  @NonNull
+  public List<VpxPluginUpdateError> getUpdateErrors() {
+    Map<ExternalPlugin, VpxPluginUpdateError> errors = new LinkedHashMap<>();
+    for (GameEmulator emulator : emulatorService.getVpxGameEmulators()) {
+      for (ExternalPlugin plugin : ExternalPlugin.values()) {
+        if (plugin == ExternalPlugin.VPMU || findPluginFolder(emulator, plugin) == null) {
+          continue;
+        }
+        String error = getStatus(emulator, plugin.id).getLatestVersionError();
+        if (error != null) {
+          VpxPluginUpdateError updateError = errors.computeIfAbsent(plugin, p -> new VpxPluginUpdateError());
+          updateError.setPluginId(plugin.id);
+          updateError.setError(error);
+          updateError.getEmulatorIds().add(emulator.getId());
+        }
+      }
+    }
+    return new ArrayList<>(errors.values());
+  }
+
+  /**
    * The latest releases are loaded again with the next status.
    */
   public synchronized void clearReleaseCache() {
@@ -203,8 +231,9 @@ public class BackglassPluginInstaller {
   }
 
   /**
-   * Installs the latest release or replaces the installed one. The state of the plugin in the VPinballX.ini is not
-   * changed, see {@link VpxPluginsService#setPluginEnabled(GameEmulator, String, boolean)}.
+   * Installs the latest release or replaces the installed one. The VPMU plugin is enabled if it has not been installed
+   * before, it does not replace another plugin. The state of all others in the VPinballX.ini is not changed, see
+   * {@link VpxPluginsService#setPluginEnabled(GameEmulator, String, boolean)}.
    *
    * @throws IllegalStateException if the emulator is not supported or VPX is running
    * @throws IOException           if the release can not be downloaded or its files can not be written, the installed
@@ -271,6 +300,72 @@ public class BackglassPluginInstaller {
       FileUtils.deleteQuietly(staging);
     }
     LOG.info("Installed the {} plugin {} into {}", plugin.title, release.version(), target.getAbsolutePath());
+    if (plugin == ExternalPlugin.VPMU && installed == null) {
+      enableVpmu(emulator);
+    }
+  }
+
+  /**
+   * The installation does not fail if this is not possible, the plugin can still be enabled by the user.
+   */
+  private void enableVpmu(@NonNull GameEmulator emulator) {
+    if (!vpxSettingsService.isIniCreated(emulator)) {
+      LOG.info("The VPMU plugin of \"{}\" is not enabled, VPX has not created its VPinballX.ini yet.", emulator.getName());
+      return;
+    }
+    try {
+      vpxPluginsService.setPluginEnabled(emulator, VpxPlugins.VPMU, true);
+      LOG.info("Enabled the VPMU plugin of \"{}\"", emulator.getName());
+    }
+    catch (IOException | RuntimeException e) {
+      LOG.warn("Failed to enable the VPMU plugin of \"{}\": {}", emulator.getName(), e.getMessage(), e);
+    }
+  }
+
+  /**
+   * Updates the installed VPMU plugins of all emulators to the version of the VPMU component, disabled ones stay disabled.
+   *
+   * @param installMissing true to install and enable the plugin for the supported emulators that do not have it. Only
+   *                       for the first installation of the component: the user may have removed a plugin afterwards
+   * @return a message for each installed or updated plugin and each failure, e.g. because VPX is running
+   */
+  @NonNull
+  public synchronized List<String> updateVpmuPlugins(boolean installMissing) {
+    List<String> messages = new ArrayList<>();
+    if (!Features.VPMU_ENABLED) {
+      return messages;
+    }
+    for (GameEmulator emulator : emulatorService.getVpxGameEmulators()) {
+      try {
+        BackglassPluginStatus status = getStatus(emulator, VpxPlugins.VPMU);
+        if (!status.isInstalled()) {
+          if (installMissing && status.isSupported()) {
+            install(emulator, VpxPlugins.VPMU);
+            messages.add("Installed the VPMU plugin for \"" + emulator.getName() + "\""
+                + (vpxSettingsService.isIniCreated(emulator) ? "" : ", it has to be enabled after the first start of VPX"));
+          }
+        }
+        else if (status.isUpdateAvailable()) {
+          install(emulator, VpxPlugins.VPMU);
+          messages.add("Updated the VPMU plugin of \"" + emulator.getName() + "\" to version " + status.getLatestVersion());
+        }
+      }
+      catch (IOException | RuntimeException e) {
+        LOG.warn("Failed to install the VPMU plugin of \"{}\": {}", emulator.getName(), e.getMessage(), e);
+        messages.add("The VPMU plugin of \"" + emulator.getName() + "\" was not installed or updated: " + e.getMessage());
+      }
+    }
+    return messages;
+  }
+
+  /**
+   * Catches up on updates that were not possible when VPMU was updated, e.g. because VPX was running.
+   */
+  @EventListener(ApplicationReadyEvent.class)
+  public void onApplicationReady() {
+    Thread thread = new Thread(() -> updateVpmuPlugins(false), "VPMU Plugin Update");
+    thread.setDaemon(true);
+    thread.start();
   }
 
   /**
