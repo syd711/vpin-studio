@@ -12,7 +12,6 @@ VPin Studio version **6.5.1** has been released. Please read the summary of the 
 - **Remote updates**: B2S Server, DOFLinx and other components can be updated remotely.
 - **VPX settings**: Takes over your keys, tilt and DOF config from VPX 10.8, and finds misplaced input settings.
 - **VPMU**: New machines are supported as soon as VPMU is updated. Problems can be fixed from the status icon.
-- **SPIKE 2 highscores**: Scores of 14 ROM versions are read and can be reset. Thanks to **buffdriver**!
 
 **Fixes**
 - The server starts again if its database has too many columns.
