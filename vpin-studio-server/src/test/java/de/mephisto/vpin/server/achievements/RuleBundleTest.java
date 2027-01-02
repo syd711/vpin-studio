@@ -74,7 +74,7 @@ public class RuleBundleTest {
     index.keySet().removeIf(k -> k.startsWith("_"));
     assertThat(index).hasSizeGreaterThan(1500);
     for (String rom : index.keySet()) {
-      List<AchievementRule> generated = RomRuleGenerator.generate(rom, reader.getSyntheticAudits(rom), reader.getFields(rom));
+      List<AchievementRule> generated = RomRuleGenerator.generateForRom(rom, rom, reader);
       assertThat(MAPPER.writeValueAsString(generated)).as(rom).isEqualTo(MAPPER.writeValueAsString(bundle.getRules(rom)));
     }
   }

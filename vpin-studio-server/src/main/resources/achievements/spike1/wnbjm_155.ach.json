@@ -1,0 +1,92 @@
+{
+  "rules": [
+    {
+      "title": "wnbjm_155 – Staying Alive",
+      "condition": {
+        "type": "session_time",
+        "min_seconds": 300
+      },
+      "scope": "session"
+    },
+    {
+      "title": "wnbjm_155 – Marathon Player",
+      "condition": {
+        "type": "session_time",
+        "min_seconds": 600
+      },
+      "scope": "session"
+    },
+    {
+      "title": "wnbjm_155 – Endurance Master",
+      "condition": {
+        "type": "session_time",
+        "min_seconds": 900
+      },
+      "scope": "session"
+    },
+    {
+      "title": "wnbjm_155 – Second Chance",
+      "condition": {
+        "type": "nvram_delta",
+        "field": "Total Extra Balls",
+        "min": 1
+      },
+      "scope": "session"
+    },
+    {
+      "title": "wnbjm_155 – Bonus Life",
+      "condition": {
+        "type": "nvram_delta",
+        "field": "Total Extra Balls",
+        "min": 2
+      },
+      "scope": "session"
+    },
+    {
+      "title": "wnbjm_155 – Play It Again",
+      "condition": {
+        "type": "nvram_delta_any",
+        "fields": [
+          "Replay 1 Awards",
+          "Replay 2 Awards",
+          "Replay 3 Awards",
+          "Replay 4 Awards"
+        ],
+        "min": 1
+      },
+      "scope": "session"
+    },
+    {
+      "title": "wnbjm_155 – Score Bronze",
+      "condition": {
+        "type": "score_at_least",
+        "min": 500
+      },
+      "scope": "session"
+    },
+    {
+      "title": "wnbjm_155 – Score Silver",
+      "condition": {
+        "type": "score_at_least",
+        "min": 1000
+      },
+      "scope": "session"
+    },
+    {
+      "title": "wnbjm_155 – Score Gold",
+      "condition": {
+        "type": "score_at_least",
+        "min": 2000
+      },
+      "scope": "session"
+    },
+    {
+      "title": "wnbjm_155 – Score Platinum",
+      "condition": {
+        "type": "score_at_least",
+        "min": 3000
+      },
+      "scope": "session"
+    }
+  ]
+}

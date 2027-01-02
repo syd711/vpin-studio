@@ -1,8 +1,10 @@
 package de.mephisto.vpin.server.achievements.rules;
 
 import de.mephisto.vpin.server.achievements.nvram.MapField;
+import de.mephisto.vpin.server.achievements.nvram.NvramAuditReader;
 import org.jspecify.annotations.NonNull;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -27,6 +29,24 @@ public class RomRuleGenerator {
   private static final String DASH = " – ";
 
   private RomRuleGenerator() {
+  }
+
+  /**
+   * SPIKE-1 uses reviewed exact-ROM rules, rather than generating milestones
+   * for adjustments, score/champion addresses or unverified audit profiles.
+   * All other platforms retain the Watcher-compatible generator.
+   */
+  @NonNull
+  public static List<AchievementRule> generateForRom(@NonNull String rom, @NonNull String titleRom,
+                                                     @NonNull NvramAuditReader reader) throws IOException {
+    Map<String, Object> audits = reader.getSyntheticAudits(rom);
+    if (audits.isEmpty()) {
+      return List.of();
+    }
+    if (reader.isSpikeRom(rom)) {
+      return SpikeRuleCatalog.load(rom, titleRom, audits);
+    }
+    return generate(titleRom, audits, reader.getFields(rom));
   }
 
   @NonNull

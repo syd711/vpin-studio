@@ -100,7 +100,7 @@ public class RuleBundleBuilder {
         map = freeze(sourceMaps, sourcePath);
         frozen.put(sourcePath, map);
       }
-      List<AchievementRule> rules = RomRuleGenerator.generate(RuleBundle.ROM_PLACEHOLDER, source.getSyntheticAudits(rom), source.getFields(rom));
+      List<AchievementRule> rules = RomRuleGenerator.generateForRom(rom, RuleBundle.ROM_PLACEHOLDER, source);
       if (index.containsKey(rom)) {
         String bundledPath = index.get(rom);
         if (!bundledPath.equals(map.mapPath())) {
@@ -160,7 +160,7 @@ public class RuleBundleBuilder {
     for (Map.Entry<String, String> e : addedRules.entrySet()) {
       String rom = e.getKey();
       String json = COMPACT.writeValueAsString(new AchievementRuleSet(
-          RomRuleGenerator.generate(RuleBundle.ROM_PLACEHOLDER, bundled.getSyntheticAudits(rom), bundled.getFields(rom))));
+          RomRuleGenerator.generateForRom(rom, RuleBundle.ROM_PLACEHOLDER, bundled)));
       String mapPath = bundled.getMapPath(rom);
       String stored = mapPath != null ? Files.readString(new File(bundleFolder, RuleBundle.rulesPath(mapPath)).toPath()) : null;
       if (!e.getValue().equals(json) || !e.getValue().equals(stored)) {

@@ -14,6 +14,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -208,7 +209,14 @@ public class AchievementRuleStore {
       if (existing != null) {
         return existing;
       }
-      List<AchievementRule> rules = RomRuleGenerator.generate(key, live.getSyntheticAudits(key), live.getFields(key));
+      List<AchievementRule> rules;
+      try {
+        rules = RomRuleGenerator.generateForRom(key, key, live);
+      }
+      catch (IOException e) {
+        LOG.warn("Cannot generate achievement rules for {}: {}", key, e.getMessage());
+        return Collections.emptyList();
+      }
       if (rules.isEmpty()) {
         // remembered until the next restart, the map may be usable after a map update
         romRules.put(key, Collections.emptyList());
