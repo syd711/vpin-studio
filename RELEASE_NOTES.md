@@ -1,4 +1,4 @@
-## Release Notes 6.6.0
+## Release Notes 6.5.1
 
 ### Moving Tables to VPX 10.9
 
@@ -85,7 +85,8 @@
 - **Table Upload**: The dialog ignored the emulator selected in the table overview if no table was selected, so a new table could
   end up in the folder of another emulator, e.g. VPX 10.8 instead of 10.9. It also remembers the emulator of the last upload now.
 - **VPMU Uploads**: The `override.cfg` of a table upload, e.g. of Winchester Mystery House, was installed into the `cfg` folder
-  instead of next to the ROM, so the hidden window of the game could take the keyboard focus from VPX.
+  instead of next to the ROM, so the hidden window of the game could take the keyboard focus from VPX. The file is also kept if
+  the table is copied, moved or cloned.
 - **Drop-Ins**: No error is shown anymore after an installation if installed files should be moved to a folder, but no folder is
   selected in the client settings. The file stays in the drop-in folder.
 - **Table Filter**: The table list could show all tables after a table upload, although a playlist was still selected.

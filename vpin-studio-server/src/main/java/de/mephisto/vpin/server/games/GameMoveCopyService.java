@@ -876,6 +876,10 @@ public class GameMoveCopyService {
           for (File parentRom : vPinMameService.getParentRomFiles(sourceRom)) {
             copyAssetFile(parentRom, new File(targetRomFolder, parentRom.getName()), "parent ROM", false);
           }
+          File godotOverride = RomFileCopy.findGodotOverride(sourceRom);
+          if (godotOverride != null) {
+            copyAssetFile(godotOverride, new File(targetRomFolder, godotOverride.getName()), "VPMU settings", false);
+          }
         }
       }
 

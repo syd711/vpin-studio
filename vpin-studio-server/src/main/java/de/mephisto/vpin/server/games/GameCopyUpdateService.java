@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.games;
 
+import de.mephisto.vpin.server.vpmu.RomFileCopy;
 import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.restclient.games.descriptors.MoveCopyDescriptor;
@@ -236,6 +237,10 @@ public class GameCopyUpdateService {
     }
     List<File> files = new ArrayList<>(vPinMameService.getParentRomFiles(source));
     files.add(source);
+    File godotOverride = RomFileCopy.findGodotOverride(source);
+    if (godotOverride != null) {
+      files.add(godotOverride);
+    }
     for (File file : files) {
       updater.file(file, new File(targetFolder, file.getName()));
     }

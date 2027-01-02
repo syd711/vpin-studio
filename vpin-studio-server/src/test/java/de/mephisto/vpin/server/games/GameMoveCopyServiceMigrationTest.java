@@ -220,6 +220,25 @@ public class GameMoveCopyServiceMigrationTest {
     assertThat(check.getTargetFileWithoutSubfolder()).isEqualTo(new File(games, "Folder/Twilight Zone.vpx").getAbsolutePath());
   }
 
+  /** The source folder is deleted after a move, so the file would be lost */
+  @Test
+  void copyRom_withTheGodotOverrideOfVpmu() throws IOException {
+    File rom = write(new File(root, "source/pinmame/roms/winchester_261112.zip"), "rom");
+    File override = write(new File(rom.getParentFile(), "override.cfg"), "source");
+    File targetRoms = new File(imported.getGameFolder(), "pinmame/roms");
+    doReturn(rom).when(folderLookupService).getRomFile(original);
+    doReturn(targetRoms).when(folderLookupService).getRomFolder(imported);
+
+    org.springframework.test.util.ReflectionTestUtils.invokeMethod(service, "copyRomAndNvRam", original, imported);
+    assertThat(new File(targetRoms, "winchester_261112.zip")).hasContent("rom");
+    assertThat(new File(targetRoms, "override.cfg")).hasContent("source");
+
+    //an existing one is kept
+    write(override, "changed");
+    org.springframework.test.util.ReflectionTestUtils.invokeMethod(service, "copyRomAndNvRam", original, imported);
+    assertThat(new File(targetRoms, "override.cfg")).hasContent("source");
+  }
+
   @Test
   void copySamples_romParentAndSystem80Speech() throws IOException {
     File sharedSamples = new File(root, "VPinMAME/samples");

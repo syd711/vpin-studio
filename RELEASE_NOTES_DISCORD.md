@@ -4,14 +4,15 @@ VPin Studio version **6.5.1** has been released. Please read the summary of the 
 
 - **Moving tables to VPX 10.9**: Plays, playlists and favorites are kept, and you are warned if the disk gets full.
 - **Copied tables**: Changes of the original can be copied again with "Update Changed Files".
-- **PUP packs**: The DMD is no longer covered in VPX 10.9. It is placed when you copy or move a table, or from the status icon for existing tables.
+- **PUP packs**: The DMD is no longer covered in VPX 10.9. For existing tables, use the status icon.
 - **Backglasses**: You are asked to check the DMD position if it is uncertain.
 - **Table updates**: Your own table settings are no longer overwritten by an update.
 - **Table uploads**: New versions can be added to existing table folders.
 - **Screens**: Resize or center screens with one click.
 - **Remote updates**: B2S Server, DOFLinx and other components can be updated remotely.
-- **VPX settings**: Takes over your keys, tilt and DOF config from VPX 10.8, and finds input settings saved in the wrong place.
-- **VPMU**: New machines are supported as soon as VPMU is updated. Missing plugins, old scripts and missing layouts can be fixed from the status icon.
+- **VPX settings**: Takes over your keys, tilt and DOF config from VPX 10.8, and finds misplaced input settings.
+- **VPMU**: New machines are supported as soon as VPMU is updated. Problems can be fixed from the status icon.
+- **SPIKE 2 highscores**: Scores of 14 ROM versions are read and can be reset. Thanks to **buffdriver**!
 
 **Fixes**
 - The server starts again if its database has too many columns.

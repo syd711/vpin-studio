@@ -1127,6 +1127,21 @@ public class FolderLookupServiceTest {
     assertThat(new File(existing.getParentFile(), "twst_404.zip")).exists();
   }
 
+  @Test
+  void copySharedRomToTableFolder_copiesTheGodotOverrideOfVpmuOnly() throws Exception {
+    createSharedRom("winchester_261112.zip");
+    createSharedRom("twst_405.zip");
+    createSharedRom("override.cfg");
+
+    File copied = folderLookupService.copySharedRomToTableFolder(perTableGame("winchester_261112"));
+    File override = new File(copied.getParentFile(), "override.cfg");
+    assertThat(override).exists();
+
+    assertThat(override.delete()).isTrue();
+    assertThat(folderLookupService.copySharedRomToTableFolder(perTableGame("twst_405"))).exists();
+    assertThat(override).doesNotExist();
+  }
+
   // ---- getTablePupPackFolder ----
 
   @Test

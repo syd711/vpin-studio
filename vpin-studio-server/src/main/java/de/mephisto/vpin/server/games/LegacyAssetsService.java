@@ -1,5 +1,6 @@
 package de.mephisto.vpin.server.games;
 
+import de.mephisto.vpin.server.vpmu.RomFileCopy;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.assets.AssetType;
 import de.mephisto.vpin.restclient.frontend.FrontendMedia;
@@ -254,6 +255,10 @@ public class LegacyAssetsService {
         // a split clone ROM does not start without its parent
         for (File parent : vPinMameService.getParentRomFiles(source)) {
           copies.put(parent, new File(romFolder, parent.getName()));
+        }
+        File godotOverride = RomFileCopy.findGodotOverride(source);
+        if (godotOverride != null) {
+          copies.put(godotOverride, new File(romFolder, godotOverride.getName()));
         }
         addFiles(LegacyAssetType.ROM, null, copies, result);
       }

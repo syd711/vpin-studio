@@ -1066,10 +1066,16 @@ public class FolderLookupService {
   }
 
   /**
-   * A split clone ROM does not start without its parent, which must be next to it.
+   * A split clone ROM does not start without its parent, which must be next to it. The same applies to the settings of a Godot
+   * game of VPMU.
    */
   private void copySharedParentRom(@NonNull Game game, @NonNull File sharedRom, @NonNull File romFolder) {
-    for (File parentRom : vPinMameService.getParentRomFiles(sharedRom)) {
+    List<File> files = new ArrayList<>(vPinMameService.getParentRomFiles(sharedRom));
+    File godotOverride = RomFileCopy.findGodotOverride(sharedRom);
+    if (godotOverride != null) {
+      files.add(godotOverride);
+    }
+    for (File parentRom : files) {
       File parentTarget = new File(romFolder, parentRom.getName());
       if (parentTarget.exists()) {
         continue;

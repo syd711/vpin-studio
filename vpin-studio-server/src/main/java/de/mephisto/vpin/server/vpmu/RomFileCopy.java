@@ -1,10 +1,12 @@
 package de.mephisto.vpin.server.vpmu;
 
+import de.mephisto.vpin.restclient.util.UploaderAnalysis;
 import de.mephisto.vpin.restclient.vpmu.VpmuRomSet;
 import de.mephisto.vpin.restclient.vpmu.VpmuRomSets;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -50,6 +52,15 @@ public final class RomFileCopy {
       }
     }
     FileUtils.copyFile(source, target);
+  }
+
+  /**
+   * @return the settings of a Godot game (override.cfg) next to its VPMU ROM, they have to be copied with it. Null if there are none.
+   */
+  @Nullable
+  public static File findGodotOverride(@NonNull File rom) {
+    File file = new File(rom.getAbsoluteFile().getParentFile(), UploaderAnalysis.GODOT_OVERRIDE_CFG);
+    return VpmuRomSets.isSupported(FilenameUtils.getBaseName(rom.getName())) && file.isFile() ? file : null;
   }
 
   /**
