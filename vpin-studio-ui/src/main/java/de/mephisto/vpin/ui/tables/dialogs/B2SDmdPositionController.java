@@ -449,15 +449,16 @@ public class B2SDmdPositionController extends BasePrevNextController {
     }
     boolean estimated = relevant && !hiddenForTable && !disabled && !hidden && isEstimated();
     if (estimated) {
-      warningTitle.setText(Messages.get("tables.b2s_dmd.estimated"));
-      warningText.setText(Messages.get("tables.b2s_dmd.estimated_text"));
+      boolean uncertain = layout.getDisplays().stream().filter(B2SDmdDisplay::isEstimated).allMatch(B2SDmdDisplay::isUncertain);
+      warningTitle.setText(Messages.get(uncertain ? "tables.b2s_dmd.uncertain" : "tables.b2s_dmd.estimated"));
+      warningText.setText(Messages.get(uncertain ? "tables.b2s_dmd.uncertain_text" : "tables.b2s_dmd.estimated_text"));
     }
     setVisible(priorityBtn, hidden);
     setVisible(warningBox, hiddenForTable || noDmd || disabled || hidden || estimated);
   }
 
   /**
-   * The position of a DMD was not detected and has not been saved by the user yet
+   * The position of a DMD was not clearly detected and has not been saved by the user yet
    */
   private boolean isEstimated() {
     return layout != null && layout.getDisplays().stream().anyMatch(B2SDmdDisplay::isEstimated);

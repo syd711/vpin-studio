@@ -52,10 +52,18 @@ public class PupPackServiceClient extends VPinStudioClientService {
   }
 
   /**
-   * Takes over the position of the DMD in VPX 10.8 for the PUP plugin of VPX 10.9.
+   * Places the DMD on the PUP pack for the PUP plugin of VPX 10.9: where its media has a clear cutout, otherwise at the
+   * position of VPX 10.8.
    */
   public boolean writeDmdPosition(int gameId) {
     return Boolean.TRUE.equals(getRestClient().post(API + "puppacks/dmdposition/" + gameId, new HashMap<>(), Boolean.class));
+  }
+
+  /**
+   * The user has checked an uncertain position of the DMD.
+   */
+  public boolean confirmDmdPosition(int gameId) {
+    return Boolean.TRUE.equals(getRestClient().post(API + "puppacks/dmdposition/" + gameId + "/confirm", new HashMap<>(), Boolean.class));
   }
 
   public JobDescriptor option(int gameId, String option) throws Exception {

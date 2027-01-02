@@ -40,6 +40,8 @@ public class PupDmdServiceTest {
   private VPinScreenService vPinScreenService;
   @Mock
   private VpxSettingsService vpxSettingsService;
+  @Mock
+  private de.mephisto.vpin.server.games.GameLifecycleService gameLifecycleService;
   @InjectMocks
   private PupDmdService service;
 
@@ -114,6 +116,77 @@ public class PupDmdServiceTest {
     when(dmdDeviceIniService.findVirtualDmdPosition(any())).thenReturn(null);
     assertThat(service.isDmdPositionMissing(game)).isFalse();
     assertThat(new File(folder, "displays.pup")).doesNotExist();
+  }
+
+  /**
+   * A background image for the window of 1000x600 pixels
+   */
+  private void image(String name, boolean cutout) throws IOException {
+    java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(1000, 600, java.awt.image.BufferedImage.TYPE_INT_RGB);
+    java.awt.Graphics2D g = image.createGraphics();
+    g.setColor(java.awt.Color.GRAY);
+    g.fillRect(0, 0, 1000, 600);
+    g.setColor(java.awt.Color.BLACK);
+    if (cutout) {
+      g.fillRect(200, 400, 600, 150);
+    }
+    else {
+      g.fillRect(0, 300, 1000, 300);
+    }
+    g.dispose();
+    File file = new File(folder, "bg/" + name);
+    file.getParentFile().mkdirs();
+    javax.imageio.ImageIO.write(image, "png", file);
+  }
+
+  @Test
+  void aClearCutoutWinsOverThePositionOfVpx108() throws IOException {
+    image("bg.png", true);
+    pack("5,FullDMD,bg,bg.png,1,ForceBack,1,\n");
+    assertThat(service.writeDmdPosition(game, game)).isTrue();
+    tools.jackson.databind.JsonNode dmd = new tools.jackson.databind.ObjectMapper().readTree(new File(folder, "displays.pup")).path("Displays").path(0);
+    assertThat(dmd.path("X").asInt()).isBetween(195, 210);
+    assertThat(dmd.path("Y").asInt()).isBetween(395, 410);
+    assertThat(dmd.path("W").asInt()).isBetween(580, 605);
+    assertThat(dmd.path("H").asInt()).isBetween(140, 155);
+    assertThat(service.isDmdPositionUncertain(game)).isFalse();
+  }
+
+  @Test
+  void anUnclearAreaIsOnlyUsedWithoutThePositionOfVpx108() throws IOException {
+    image("bg.png", false);
+    pack("5,FullDMD,bg,bg.png,1,ForceBack,1,\n");
+    assertThat(service.writeDmdPosition(game, game)).isTrue();
+    File file = new File(folder, "displays.pup");
+    assertThat(Files.readString(file.toPath())).contains("\"X\": 100,").contains("\"Y\": 200,").doesNotContain("StudioUncertain");
+
+    // not without being asked for, e.g. if the table is copied
+    Files.delete(file.toPath());
+    when(dmdDeviceIniService.findVirtualDmdPosition(any())).thenReturn(null);
+    assertThat(service.writeDmdPosition(game, game)).isFalse();
+    assertThat(file).doesNotExist();
+
+    assertThat(service.writeDmdPosition(game)).isTrue();
+    assertThat(service.isDmdPositionUncertain(game)).isTrue();
+    String position = Files.readString(file.toPath()).replaceAll("\\s", "").replaceAll(",\"StudioUncertain\":true", "");
+    assertThat(service.confirmDmdPosition(game)).isTrue();
+    assertThat(service.isDmdPositionUncertain(game)).isFalse();
+    assertThat(Files.readString(file.toPath()).replaceAll("\\s", "")).isEqualTo(position);
+    assertThat(service.confirmDmdPosition(game)).isFalse();
+  }
+
+  @Test
+  void mediaIsMeasuredInTheBackground() throws IOException {
+    game.setId(7);
+    image("bg.png", true);
+    Files.writeString(new File(folder, "triggers.pup").toPath(), "ID,Active,Descript,Trigger,ScreenNum,PlayList,PlayFile,Volume,Priority,Length,Counter,RestSeconds,Loop,Defaults\n"
+        + "1,1,Startup,D0,5,bg,,,1,,,,SetBG,0\n");
+    pack("5,FullDMD,,,1,ForceBack,1,\n");
+    when(dmdDeviceIniService.findVirtualDmdPosition(any())).thenReturn(null);
+    assertThat(service.isDmdPositionMissing(game)).isFalse();
+    org.mockito.Mockito.verify(gameLifecycleService, org.mockito.Mockito.timeout(10000))
+        .notifyGameAssetsChanged(7, de.mephisto.vpin.restclient.assets.AssetType.PUP_PACK, null);
+    assertThat(service.isDmdPositionMissing(game)).isTrue();
   }
 
   @Test

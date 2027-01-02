@@ -123,6 +123,10 @@ public class DirectB2SModel extends BaseLoadingModel<DirectB2S, DirectB2SModel> 
     return backglassDetail != null && backglassDetail.isB2sScoreView() && (backglassDetail.isNixieLayout() || backglassDetail.isLcdTable());
   }
 
+  public boolean isDmdPositionUncertain() {
+    return backglassDetail != null && backglassDetail.isDmdPositionUncertain();
+  }
+
   public boolean isNixieLayout() {
     return backglassDetail != null && backglassDetail.isNixieLayout();
   }

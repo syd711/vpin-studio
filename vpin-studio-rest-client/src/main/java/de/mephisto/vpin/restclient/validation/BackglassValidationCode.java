@@ -11,6 +11,6 @@ public interface BackglassValidationCode {
   int CODE_NO_SCOREVIEW_DMD = 1012;
   /** VPX 10.9: the score view is hidden for the table and no DMD has been placed on the backglass image */
   int CODE_NO_VISIBLE_DMD = 1013;
-  /** VPX 10.9: the DMD area was not detected on the DMD image, the DMD has only been centered on it */
+  /** VPX 10.9: the DMD area was not or not clearly detected on the DMD image, its position should be checked */
   int CODE_DMD_POSITION_ESTIMATED = 1014;
 }

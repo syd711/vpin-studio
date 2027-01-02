@@ -49,8 +49,8 @@ public class BackglassValidationTexts {
       }
       case CODE_DMD_POSITION_ESTIMATED: {
         // same texts as in the DMD position dialog
-        label = Messages.get("tables.b2s_dmd.estimated");
-        text = Messages.get("tables.b2s_dmd.estimated_text");
+        label = Messages.get(model.isDmdPositionUncertain() ? "tables.b2s_dmd.uncertain" : "tables.b2s_dmd.estimated");
+        text = Messages.get(model.isDmdPositionUncertain() ? "tables.b2s_dmd.uncertain_text" : "tables.b2s_dmd.estimated_text");
         break;
       }
       case CODE_NO_FULLDMD: {

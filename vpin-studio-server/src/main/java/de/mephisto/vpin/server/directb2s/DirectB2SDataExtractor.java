@@ -157,6 +157,7 @@ public class DirectB2SDataExtractor extends DefaultHandler {
           B2SDmdDisplay display = new B2SDmdDisplay(data.getDmdDisplays(), "ScoreView".equalsIgnoreCase(attr.getValue("Target")),
               safeGetInt(attr, "X", 0), safeGetInt(attr, "Y", 0), safeGetInt(attr, "W", 0), safeGetInt(attr, "H", 0));
           display.setEstimated(attr.getValue(DirectB2SDataUpdater.ATTRIBUTE_ESTIMATED) != null);
+          display.setUncertain(DirectB2SDataUpdater.ESTIMATED_UNCERTAIN.equals(attr.getValue(DirectB2SDataUpdater.ATTRIBUTE_ESTIMATED)));
           data.getDmdDisplayList().add(display);
           data.setDmdDisplays(data.getDmdDisplays() + 1);
         }

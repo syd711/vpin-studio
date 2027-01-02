@@ -16,6 +16,7 @@ public class B2SDmdDisplay {
   private int width;
   private int height;
   private boolean estimated;
+  private boolean uncertain;
 
   public B2SDmdDisplay() {
   }
@@ -84,8 +85,8 @@ public class B2SDmdDisplay {
   }
 
   /**
-   * @return true if the DMD area was not detected and the DMD has only been centered on the image, until the position is
-   * saved by the user
+   * @return true if the position should be checked, until it is saved by the user: the DMD area was not detected and the
+   * DMD has only been centered on the image, or the detected area is {@link #isUncertain()}
    */
   public boolean isEstimated() {
     return estimated;
@@ -93,6 +94,17 @@ public class B2SDmdDisplay {
 
   public void setEstimated(boolean estimated) {
     this.estimated = estimated;
+  }
+
+  /**
+   * @return true for an estimated position on a dark area without clear edges, it may be a part of the artwork
+   */
+  public boolean isUncertain() {
+    return uncertain;
+  }
+
+  public void setUncertain(boolean uncertain) {
+    this.uncertain = uncertain;
   }
 
   @Override

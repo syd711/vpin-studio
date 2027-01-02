@@ -470,7 +470,9 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   The list uses the free screen height in the opening direction (`TableValidationPopover#fitToAvailableHeight`),
   scrolling only when the issues do not fit.
 - A dismissed entry fades out and collapses, the popover stays open and shrinks with it (bottom edge fixed if it opens
-  upwards); it closes with the last entry. Turn `autoHide` off while a dialog is open on top of a popover that should stay.
+  upwards); it closes with the last entry. Its owner is the scene root, not the clicked node: JavaFX hides a popup if its
+  owner node is removed or hidden, e.g. by a table reload. The auto-hide
+  ignores clicks into the owner, so a scene filter has to close it (`hideOnOutsideClick`). Turn `autoHide` off while a dialog is open on top of a popover that should stay.
 - A summary box whose issues have a popover offers only that one entry point (no dismiss / settings buttons of its
   own: they are per issue in the popover). The table overview footer shows "Show Issues" for a single table and
   only "Dismiss All …" (bulk dismissal) for a multi selection.

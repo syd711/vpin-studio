@@ -5,24 +5,35 @@
 - **Popper Data**: Moved tables keep their number of plays, time played, playlists, favorites and the date they have been
   added. SQL playlists that only select the old emulator can include the new one. Except for the date and the SQL
   playlists, this also works for PinballX, PinballY and Standalone.
+  (inspired by [Ltek/vpx-migration-wizard](https://github.com/Ltek/vpx-migration-wizard))
 - **Update Changed Files**: If you changed a table after copying it, copy it again and choose "Update Changed Files". Only
   the newer files are copied, settings and highscores of the copy are kept.
+  (inspired by [Ltek/vpx-migration-wizard](https://github.com/Ltek/vpx-migration-wizard))
 - **Disk Space**: The dialog warns you before the files are copied if there is probably not enough free disk space.
-- **DMD on PUP Packs**: The DMD position of VPX 10.8 is written into the `displays.pup` of PUP packs that are shown on the
-  ScoreView, so the DMD is not covered anymore. For existing tables, use "Use DMD Position" in the popover of the status
-  icon.
+  (inspired by [Ltek/vpx-migration-wizard](https://github.com/Ltek/vpx-migration-wizard))
+- **DMD on PUP Packs**: The DMD position is written into the `displays.pup` of PUP packs that are shown on the ScoreView, so the
+  DMD is not covered anymore. The cutout for the DMD is searched in the video or image of the pack; if it is not clear, the
+  position of VPX 10.8 is used. For existing tables, use "Use DMD Position" in the popover of the status icon. It asks you to
+  check the position if it is uncertain.
+  (inspired by [Ltek/vpx-migration-wizard](https://github.com/Ltek/vpx-migration-wizard), [Ltek/vpx-screen-manager](https://github.com/Ltek/vpx-screen-manager))
 - **Input Settings**: The VPX settings in the System Manager detect plunger, nudge and button settings that have been saved
   into a `VPinballX.ini` your frontend does not use, and copy them to the right one.
+  (inspired by [Ltek/vpx-migration-wizard](https://github.com/Ltek/vpx-migration-wizard))
 - **Score Displays**: Invalid `.nix` files are reported with the line number.
+  (inspired by [Ltek/vpx-migration-wizard](https://github.com/Ltek/vpx-migration-wizard))
 
 ### VPMU
 
 - **New Machines**: The ROMs of new machines are known as soon as VPMU is updated, you do not need a new VPin Studio version for them.
+  (inspired by [Ltek/vpmu-manager](https://github.com/Ltek/vpmu-manager))
 - **Create ROM**: The dialog shows which files and how many keys a machine needs, the size of the download, and a link to the
   page of the manufacturer. The zip files of Barrels of Fun (Dune, Winchester Mystery House) can be selected directly.
+  (inspired by [Ltek/vpmu-manager](https://github.com/Ltek/vpmu-manager))
 - **Validations**: The status icon shows if a table needs the VPMU plugin and it is missing or disabled, if the screen of the
   machine has no layout for the ScoreView, and if the script still uses the old start of VPMU. All of them can be fixed from there.
+  (inspired by [Ltek/vpmu-manager](https://github.com/Ltek/vpmu-manager))
 - **Disk Space**: The large ROMs of VPMU do not need additional space if a table is copied or moved on the same drive.
+  (inspired by [Ltek/vpmu-manager](https://github.com/Ltek/vpmu-manager))
 
 ### Improvements
 
@@ -31,7 +42,9 @@
 - **Portable VPX Folders**: Folders selected in the VPX settings of the System Manager stay relative to the VPX folder, so the
   installation can be moved to another drive. This needs VPX 10.9 build 7565 or newer.
 - **DMD Position**: If the DMD area can't be detected on the DMD image of a VPX 10.9 backglass, e.g. after an upload, the DMD is
-  centered on the image and the backglass manager asks you to check the position.
+  centered on the image and the backglass manager asks you to check the position. It also asks you if the detected area has no
+  clear edges and may be a part of the artwork.
+  (inspired by [Ltek/vpx-screen-manager](https://github.com/Ltek/vpx-screen-manager))
 - **Component Updates**: "Simulate" and "Install" list the new, overwritten and kept files in groups that can be filtered, like the
   comparison.
 - **Table Issues**: The popover of the status icon stays open if an issue is dismissed. The issue fades out and the popover gets
@@ -41,8 +54,11 @@
 
 - **VPMU**: The Super Limited Edition of Batman 66 is played from the ROM of the Limited Edition and is no longer reported as
   missing.
+  (inspired by [Ltek/vpmu-manager](https://github.com/Ltek/vpmu-manager))
 - **VPMU Highscores**: Creating the first ROM of a table could hide its existing highscores and PinMAME settings.
+  (inspired by [Ltek/vpmu-manager](https://github.com/Ltek/vpmu-manager))
 - **VPMU Plugin**: The plugin of an own VPMU 1.4.8 installation is recognized and no longer replaced.
+  (inspired by [Ltek/vpmu-manager](https://github.com/Ltek/vpmu-manager))
 
 - **Table Upload**: The dialog ignored the emulator selected in the table overview if no table was selected, so a new table could
   end up in the folder of another emulator, e.g. VPX 10.8 instead of 10.9. It also remembers the emulator of the last upload now.
@@ -54,6 +70,7 @@
 - **Frozen UI**: If VPin Studio does not respond for more than 10 seconds, the reason is written into the log file, so that it is part
   of a problem report.
 - **VPX Settings**: Changes had no effect if the `VPinballX.ini` contained a setting more than once.
+  (inspired by [Ltek/vpx-migration-wizard](https://github.com/Ltek/vpx-migration-wizard))
 - **VPX Folders**: Folders with special characters, e.g. umlauts, could be reported as missing if the `VPinballX.ini` has been
   written by different builds of VPX 10.9.
 - **Portable VPX**: A new `VPinballX.ini` next to the executable is used right away for VPX 10.9 build 7565 and newer, VPX does

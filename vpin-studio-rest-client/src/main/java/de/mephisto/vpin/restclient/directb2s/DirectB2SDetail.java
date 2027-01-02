@@ -57,8 +57,11 @@ public class DirectB2SDetail {
   /** the plugins of VPX 10.9 draw the DMD, but the table hides the score view and has no DMD on the backglass image */
   private boolean noVisibleDmd;
 
-  /** the DMD is shown on the DMD image, but its position was not detected and has not been checked by the user yet */
+  /** the DMD is shown on the DMD image, but its position was not clearly detected and has not been checked by the user yet */
   private boolean dmdPositionEstimated;
+
+  /** the estimated position is a dark area without clear edges, otherwise the DMD is only centered */
+  private boolean dmdPositionUncertain;
 
   private List<ValidationState> validations;
 
@@ -102,6 +105,14 @@ public class DirectB2SDetail {
 
   public void setDmdPositionEstimated(boolean dmdPositionEstimated) {
     this.dmdPositionEstimated = dmdPositionEstimated;
+  }
+
+  public boolean isDmdPositionUncertain() {
+    return dmdPositionUncertain;
+  }
+
+  public void setDmdPositionUncertain(boolean dmdPositionUncertain) {
+    this.dmdPositionUncertain = dmdPositionUncertain;
   }
 
   public boolean isLcdTable() {

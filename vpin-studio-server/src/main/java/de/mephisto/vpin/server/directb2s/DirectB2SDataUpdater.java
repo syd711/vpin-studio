@@ -39,10 +39,12 @@ import org.xml.sax.helpers.XMLFilterImpl;
 public class DirectB2SDataUpdater extends DefaultHandler {
 
   /**
-   * Marks a DMD whose position was not detected, see {@link B2SDmdDisplay#isEstimated()}. VPX ignores the attribute, its
+   * Marks a DMD whose position was not or not clearly detected, see {@link B2SDmdDisplay#isEstimated()}. VPX ignores the attribute, its
    * editor removes it when the DMDs are saved there.
    */
   static final String ATTRIBUTE_ESTIMATED = "StudioEstimated";
+  static final String ESTIMATED_CENTERED = "centered";
+  static final String ESTIMATED_UNCERTAIN = "uncertain";
 
   public void updateDmdImage(File directB2SFile, String filename, String dmdBase64, boolean backupOrigin) throws Exception {
     updateDmdImage(directB2SFile, filename, dmdBase64, null, backupOrigin);
@@ -130,7 +132,7 @@ public class DirectB2SDataUpdater extends DefaultHandler {
    *
    * @param area the DMD area on the DMD image, in image pixels from the top left
    */
-  public void addScoreViewDmdDisplay(File directB2SFile, Rectangle area, boolean estimated, boolean backupOrigin) throws Exception {
+  public void addScoreViewDmdDisplay(File directB2SFile, Rectangle area, @Nullable String estimated, boolean backupOrigin) throws Exception {
     XMLFilterImpl filter = new XMLFilterImpl() {
       private int depth = 0;
       private boolean displaysFound = false;
@@ -167,8 +169,8 @@ public class DirectB2SDataUpdater extends DefaultHandler {
         setAttribute(atts, "H", String.valueOf(area.height));
         // the default of a DMD added in the plugin editor
         setAttribute(atts, "GlassRoughness", "0.1");
-        if (estimated) {
-          setAttribute(atts, ATTRIBUTE_ESTIMATED, "1");
+        if (estimated != null) {
+          setAttribute(atts, ATTRIBUTE_ESTIMATED, estimated);
         }
         super.startElement("", "DMD", "DMD", atts);
         super.endElement("", "DMD", "DMD");
@@ -281,7 +283,7 @@ public class DirectB2SDataUpdater extends DefaultHandler {
         setAttribute(atts, "W", String.valueOf(display.getWidth()));
         setAttribute(atts, "H", String.valueOf(display.getHeight()));
         if (display.isEstimated()) {
-          setAttribute(atts, ATTRIBUTE_ESTIMATED, "1");
+          setAttribute(atts, ATTRIBUTE_ESTIMATED, display.isUncertain() ? ESTIMATED_UNCERTAIN : ESTIMATED_CENTERED);
         }
         else if (atts.getIndex(ATTRIBUTE_ESTIMATED) >= 0) {
           atts.removeAttribute(atts.getIndex(ATTRIBUTE_ESTIMATED));

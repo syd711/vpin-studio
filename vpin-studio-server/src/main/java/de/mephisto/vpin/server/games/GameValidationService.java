@@ -894,6 +894,9 @@ public class GameValidationService implements InitializingBean, PreferenceChange
         if (pupDmdService.isDmdPositionMissing(game) && isPluginEnabled(game, emulator, "PUP")) {
             issues.add(Vpx109Issue.PUP_DMD.name());
         }
+        else if (pupDmdService.isDmdPositionUncertain(game) && isPluginEnabled(game, emulator, "PUP")) {
+            issues.add(Vpx109Issue.PUP_DMD_UNCERTAIN.name());
+        }
         int invalidLine = NixieUploadCheck.getInvalidLine(game);
         if (invalidLine >= 0 && isPluginEnabled(game, emulator, "Nixie")) {
             issues.add(Vpx109Issue.NIX_INVALID.withDetail(String.valueOf(invalidLine)));

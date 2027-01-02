@@ -36,4 +36,18 @@ public class TriggerEntry {
   public String getPlayFile() {
     return record.get(6);
   }
+
+  /**
+   * @return true if the trigger is only fired when the table starts
+   */
+  public boolean isTableStart() {
+    return record.size() > 3 && "D0".equalsIgnoreCase(StringUtils.trim(record.get(3)));
+  }
+
+  /**
+   * @return true if the trigger replaces the background of the screen
+   */
+  public boolean isBackground() {
+    return record.size() > 12 && "SetBG".equalsIgnoreCase(StringUtils.trim(record.get(12)));
+  }
 }

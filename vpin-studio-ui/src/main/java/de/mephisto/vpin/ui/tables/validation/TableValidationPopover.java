@@ -28,17 +28,20 @@ import de.mephisto.vpin.ui.util.LocalizedValidation;
 import javafx.animation.FadeTransition;
 import javafx.animation.Interpolator;
 import javafx.animation.Transition;
+import javafx.event.EventHandler;
 import javafx.scene.Cursor;
 import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
+import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -47,6 +50,7 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Rectangle;
 import javafx.stage.Screen;
+import javafx.stage.WindowEvent;
 import javafx.util.Duration;
 import org.controlsfx.control.PopOver;
 import org.apache.commons.lang3.StringUtils;
@@ -86,6 +90,10 @@ public class TableValidationPopover {
   private static final double CHROME_HEIGHT = 130;
   private static final double SCREEN_MARGIN = 24;
   private static final double ENTRY_SPACING = 8;
+  /**
+   * How far the arrow reaches into the owner, the default of PopOver#show(Node)
+   */
+  private static final double OWNER_OVERLAP = 4;
   private static final Duration FADE_DURATION = Duration.millis(150);
   private static final Duration COLLAPSE_DURATION = Duration.millis(200);
 
@@ -251,7 +259,50 @@ public class TableValidationPopover {
       default -> false;
     };
     popOver.setArrowLocation(location);
-    popOver.show(owner);
+    if (bounds != null) {
+      showAt(owner, bounds, location);
+    }
+    else {
+      popOver.show(owner);
+    }
+  }
+
+  /**
+   * Same position as PopOver#show(Node), but owned by the scene root: JavaFX hides a popup as soon as its owner node is
+   * hidden or removed from the scene, and every dismissal reloads the table, which replaces the status cell and hides
+   * the footer error box for a moment.
+   */
+  private void showAt(Node owner, Bounds bounds, PopOver.ArrowLocation location) {
+    double x = switch (location) {
+      case LEFT_TOP, LEFT_CENTER, LEFT_BOTTOM -> bounds.getMaxX() - OWNER_OVERLAP;
+      case RIGHT_TOP, RIGHT_CENTER, RIGHT_BOTTOM -> bounds.getMinX() + OWNER_OVERLAP;
+      default -> bounds.getCenterX();
+    };
+    double y = switch (location) {
+      case TOP_LEFT, TOP_CENTER, TOP_RIGHT -> bounds.getMaxY() - OWNER_OVERLAP;
+      case BOTTOM_LEFT, BOTTOM_CENTER, BOTTOM_RIGHT -> bounds.getMinY() + OWNER_OVERLAP;
+      default -> bounds.getCenterY();
+    };
+    Scene scene = owner.getScene();
+    popOver.show(scene.getRoot(), x, y);
+    hideOnOutsideClick(scene);
+  }
+
+  /**
+   * The auto-hide of JavaFX ignores clicks into the owner node, i.e. the whole window if the scene root is the owner.
+   */
+  private void hideOnOutsideClick(Scene scene) {
+    EventHandler<MouseEvent> filter = e -> {
+      if (popOver.isAutoHide() && popOver.isShowing()) {
+        hide();
+        // like the auto-hide: the click only closes the popover
+        if (popOver.getConsumeAutoHidingEvents()) {
+          e.consume();
+        }
+      }
+    };
+    scene.addEventFilter(MouseEvent.MOUSE_PRESSED, filter);
+    popOver.addEventHandler(WindowEvent.WINDOW_HIDDEN, e -> scene.removeEventFilter(MouseEvent.MOUSE_PRESSED, filter));
   }
 
   /**
@@ -717,7 +768,7 @@ public class TableValidationPopover {
           case B2SPRO, BACKGLASS_PLUGIN_CONFLICT, BACKGLASS_PLUGIN_MISSING, RES_FILE -> Section.Backglass;
           case PINSOUND, NIX_INVALID, VPMU_PLUGIN_MISSING, VPMU_PLUGIN_DISABLED, VPMU_NO_LAYOUT -> null;
           case NVOFFSET -> Section.Mame;
-          case PUP_CUSTOMPOS_LOOP, PUP_DMD -> Section.PupPack;
+          case PUP_CUSTOMPOS_LOOP, PUP_DMD, PUP_DMD_UNCERTAIN -> Section.PupPack;
           case VPINSPA, VPMU_OLD_SCRIPT -> Section.ScriptDetails;
         })
         .filter(Objects::nonNull)
@@ -736,6 +787,11 @@ public class TableValidationPopover {
     if (issues.contains(Vpx109Issue.PUP_DMD)) {
       Button button = createButton(Messages.get("validation.action.place_pup_dmd"), "mdi2d-dots-grid", this::placePupDmd);
       button.setTooltip(new Tooltip(Messages.get("validation.action.place_pup_dmd_tooltip")));
+      actions.addFirst(button);
+    }
+    if (issues.contains(Vpx109Issue.PUP_DMD_UNCERTAIN)) {
+      Button button = createButton(Messages.get("validation.action.confirm_pup_dmd"), "mdi2c-check", this::confirmPupDmd);
+      button.setTooltip(new Tooltip(Messages.get("validation.action.confirm_pup_dmd_tooltip")));
       actions.addFirst(button);
     }
     if (issues.contains(Vpx109Issue.VPMU_NO_LAYOUT)) {
@@ -794,6 +850,16 @@ public class TableValidationPopover {
         })
         .onErrorLater(e -> {
           LOG.error("Failed to place the DMD on the PUP pack of {}: {}", game.getGameDisplayName(), e.getMessage(), e);
+          WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), e.getMessage());
+        });
+  }
+
+  private void confirmPupDmd() {
+    hide();
+    JFXFuture.supplyAsync(() -> client.getPupPackService().confirmDmdPosition(game.getId()))
+        .thenAcceptLater(confirmed -> EventManager.getInstance().notifyTableChange(game.getId(), game.getRom()))
+        .onErrorLater(e -> {
+          LOG.error("Failed to confirm the DMD position on the PUP pack of {}: {}", game.getGameDisplayName(), e.getMessage(), e);
           WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), e.getMessage());
         });
   }

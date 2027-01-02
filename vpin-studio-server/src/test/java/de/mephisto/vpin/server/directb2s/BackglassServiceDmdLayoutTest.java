@@ -343,7 +343,7 @@ class BackglassServiceDmdLayoutTest {
     // drawn by B2S
     lcd = nixieTable(false, "30", "20");
     lcd.setLcdTable(true);
-    assertThat(service.placeScoreViewDmd(1, NAME, lcd)).isEqualTo(ScoreViewDmdResult.PLACED);
+    assertThat(service.placeScoreViewDmd(1, NAME, lcd).isPlaced()).isTrue();
   }
 
   @Test
@@ -364,7 +364,7 @@ class BackglassServiceDmdLayoutTest {
     assertThat(detail.isNixieLayout()).isFalse();
     assertThat(service.isNixieLayoutHidden(game)).isFalse();
     writeDmdImage(400, 200);
-    assertThat(service.placeScoreViewDmd(1, NAME, game)).isEqualTo(ScoreViewDmdResult.PLACED);
+    assertThat(service.placeScoreViewDmd(1, NAME, game).isPlaced()).isTrue();
   }
 
   @Test
@@ -395,11 +395,46 @@ class BackglassServiceDmdLayoutTest {
   }
 
   @Test
+  void theEdgesOfTheDetectedAreaAreChecked() {
+    // a cutout with a bright frame
+    BufferedImage image = new BufferedImage(640, 360, BufferedImage.TYPE_INT_RGB);
+    java.awt.Graphics2D g = image.createGraphics();
+    g.setColor(java.awt.Color.GRAY);
+    g.fillRect(0, 0, 640, 360);
+    g.setColor(java.awt.Color.BLACK);
+    g.fillRect(100, 200, 440, 110);
+    B2SDmdAreaDetector.Detection detection = B2SDmdAreaDetector.detectArea(image, 4f);
+    assertThat(detection.closedSides()).isEqualTo(4);
+    assertThat(detection.isReliable()).isTrue();
+    assertThat(detection.area().getCenterX()).isCloseTo(320, org.assertj.core.api.Assertions.within(3d));
+    assertThat(detection.area().getCenterY()).isCloseTo(255, org.assertj.core.api.Assertions.within(3d));
+
+    // the lower edge of the image is not an edge of the cutout
+    g.fillRect(100, 200, 440, 160);
+    assertThat(B2SDmdAreaDetector.detectArea(image, 4f).closedSides()).isEqualTo(3);
+
+    // dark artwork: the lower half of the image
+    g.fillRect(0, 200, 640, 160);
+    assertThat(B2SDmdAreaDetector.detectArea(image, 4f).isReliable()).isFalse();
+    g.dispose();
+  }
+
+  @Test
+  void anUncertainPositionIsMarked() throws Exception {
+    // only black, there is no cutout
+    writeDmdImage(400, 200);
+    assertThat(service.placeScoreViewDmd(1, NAME, null)).isEqualTo(ScoreViewDmdResult.PLACED_UNCERTAIN);
+    B2SDmdDisplay display = service.getDirectB2SData(1, NAME).getDmdDisplayList().getFirst();
+    assertThat(display.isEstimated()).isTrue();
+    assertThat(display.isUncertain()).isTrue();
+  }
+
+  @Test
   void theDmdIsPlacedWithTheShapeOfTheDisplay() throws Exception {
     writeDmdImage(400, 400);
     Game game = nixieTable(false, "30", "20");
     game.setRom("jetsons_004");
-    assertThat(service.placeScoreViewDmd(1, NAME, game)).isEqualTo(ScoreViewDmdResult.PLACED);
+    assertThat(service.placeScoreViewDmd(1, NAME, game).isPlaced()).isTrue();
     B2SDmdDisplay display = service.getDirectB2SData(1, NAME).getDmdDisplayList().getFirst();
     assertThat((double) display.getWidth() / display.getHeight()).isCloseTo(2d, org.assertj.core.api.Assertions.within(0.05));
   }

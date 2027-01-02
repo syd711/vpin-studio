@@ -24,8 +24,10 @@ public enum Vpx109Issue {
   BACKGLASS_PLUGIN_MISSING,
   /** the B2S plugin does not read the screen res file of the table */
   RES_FILE,
-  /** the PUP pack hides the DMD, its position in VPX 10.8 is known and can be taken over */
+  /** the PUP pack hides the DMD, its position is known from VPX 10.8 or has been detected on the media of the pack */
   PUP_DMD,
+  /** the DMD has been placed on a dark area of the PUP pack without clear edges, its position should be checked */
+  PUP_DMD_UNCERTAIN,
   /** the Nixie plugin ignores the layout file of the table, detail: the number of the invalid line, 0 if it has no layout */
   NIX_INVALID,
   /** the ROM is only played by the VPMU plugin, which is not installed for the emulator */

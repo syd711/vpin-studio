@@ -649,19 +649,19 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
             BackglassManagerControllerUtils.notifyChange(emulatorId, selectedVersion, targetGame);
           }
 
-          if (placeResult == ScoreViewDmdResult.PLACED_CENTERED) {
-            showDmdNotDetected(targetGame);
+          if (placed && placeResult.isEstimated()) {
+            showDmdEstimated(targetGame, placeResult == ScoreViewDmdResult.PLACED_UNCERTAIN);
           }
         })
         .onErrorLater(ex -> WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), ex.getMessage()));
   }
 
   /**
-   * The DMD is only centered on the image: offers to correct its position. The dialog edits the backglass of a table.
+   * The DMD is only centered on the image or on an uncertain area: offers to correct its position. The dialog edits the backglass of a table.
    */
-  private void showDmdNotDetected(@Nullable GameRepresentation targetGame) {
-    String title = Messages.get("tables.b2s_dmd.estimated");
-    String text = Messages.get("tables.b2s_dmd.estimated_text");
+  private void showDmdEstimated(@Nullable GameRepresentation targetGame, boolean uncertain) {
+    String title = Messages.get(uncertain ? "tables.b2s_dmd.uncertain" : "tables.b2s_dmd.estimated");
+    String text = Messages.get(uncertain ? "tables.b2s_dmd.uncertain_text" : "tables.b2s_dmd.estimated_text");
     if (targetGame == null) {
       WidgetFactory.showInformation(Studio.stage, title, text);
       return;
@@ -692,7 +692,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
           if (model.getPlaced() > 0) {
             summary.append("\n").append(Messages.get("backglass.place_dmd.backup"));
           }
-          String details = formatFiles("backglass.place_dmd.centered_files", model.getCentered())
+          String details = formatFiles("backglass.place_dmd.estimated_files", model.getEstimated())
               + formatFiles("backglass.place_dmd.failed_files", model.getFailed());
           WidgetFactory.showInformation(Studio.stage, Messages.get("backglass.sidebar.place_dmd"), summary.toString(), details.isEmpty() ? null : details);
           getBackglassManagerController().doReload();

@@ -481,6 +481,7 @@ public class BackglassService implements InitializingBean, EmulatorChangeListene
       B2SDmdDisplay moved = new B2SDmdDisplay(display.getIndex(), true, (int) Math.round(centerX - width / 2), (int) Math.round(centerY - height / 2),
           Math.max(1, (int) Math.round(width)), Math.max(1, (int) Math.round(height)));
       moved.setEstimated(display.isEstimated());
+      moved.setUncertain(display.isUncertain());
       displays.add(moved);
     }
     LOG.info("Moved the DMDs of {} for the new DMD image: {}", data.getFilename(), displays);
@@ -506,8 +507,9 @@ public class BackglassService implements InitializingBean, EmulatorChangeListene
     if (tableOutput != null ? !SCORE_VIEW_DISABLED.equals(tableOutput) : scoreView.isEnabled()) {
       detail.setB2sScoreView(scoreView.hasB2SBeforeNixie());
       detail.setB2sScoreViewHidden(!scoreView.hasB2SBeforeNixie());
-      detail.setDmdPositionEstimated(detail.isB2sScoreView()
-          && data.getDmdDisplayList().stream().anyMatch(display -> display.isScoreView() && display.isEstimated()));
+      List<B2SDmdDisplay> estimated = data.getDmdDisplayList().stream().filter(display -> display.isScoreView() && display.isEstimated()).toList();
+      detail.setDmdPositionEstimated(detail.isB2sScoreView() && !estimated.isEmpty());
+      detail.setDmdPositionUncertain(detail.isDmdPositionEstimated() && estimated.stream().allMatch(B2SDmdDisplay::isUncertain));
     }
     else {
       boolean hiddenForTable = tableOutput != null;
@@ -528,7 +530,8 @@ public class BackglassService implements InitializingBean, EmulatorChangeListene
   /**
    * Places a DMD on the DMD image of the backglass for the B2S plugin of VPX 10.9, like "Detect position" of the
    * in-game editor of the plugin does. If no DMD area is found, an area with the aspect
-   * ratio of the score display (usually 4:1) is centered on the image and marked, so that the user is asked to check it.
+   * ratio of the score display (usually 4:1) is centered on the image. It is marked then, like an area without clear
+   * edges, so that the user is asked to check it.
    * Nothing is changed if a DMD has been placed already, for .B2SPro files, for backglasses without DMD image and for
    * backglasses with score displays (games without DMD). The original file is kept as ".backup".
    * Tables whose ScoreView is or should be drawn by the Nixie plugin are skipped too: tables with their own layout, and
@@ -565,16 +568,26 @@ public class BackglassService implements InitializingBean, EmulatorChangeListene
         LOG.warn("Cannot place a DMD on {}, the DMD image cannot be read", b2sFile.getAbsolutePath());
         return ScoreViewDmdResult.FAILED;
       }
-      Rectangle area = B2SDmdAreaDetector.detect(image, aspectRatio);
-      boolean estimated = area == null;
-      if (estimated) {
+      B2SDmdAreaDetector.Detection detection = B2SDmdAreaDetector.detectArea(image, aspectRatio);
+      ScoreViewDmdResult result = detection == null ? ScoreViewDmdResult.PLACED_CENTERED
+          : detection.isReliable() ? ScoreViewDmdResult.PLACED : ScoreViewDmdResult.PLACED_UNCERTAIN;
+      Rectangle area;
+      if (detection != null) {
+        area = detection.area();
+      }
+      else {
         area = B2SDmdAreaDetector.centered(image.getWidth(), image.getHeight(), aspectRatio);
         LOG.info("No DMD area found on the DMD image of {}, centered on the image", b2sFile.getAbsolutePath());
       }
-      new DirectB2SDataUpdater().addScoreViewDmdDisplay(b2sFile, area, estimated, true);
+      new DirectB2SDataUpdater().addScoreViewDmdDisplay(b2sFile, area, switch (result) {
+        case PLACED_CENTERED -> DirectB2SDataUpdater.ESTIMATED_CENTERED;
+        case PLACED_UNCERTAIN -> DirectB2SDataUpdater.ESTIMATED_UNCERTAIN;
+        default -> null;
+      }, true);
       cacheRemove(emuId, b2sFile);
-      LOG.info("Placed the score view DMD of {} at {},{} {}x{}", b2sFile.getAbsolutePath(), area.x, area.y, area.width, area.height);
-      return estimated ? ScoreViewDmdResult.PLACED_CENTERED : ScoreViewDmdResult.PLACED;
+      LOG.info("Placed the score view DMD of {} at {},{} {}x{}, closed sides: {}", b2sFile.getAbsolutePath(), area.x, area.y, area.width, area.height,
+          detection != null ? detection.closedSides() : "-");
+      return result;
     }
     catch (Exception e) {
       LOG.error("Failed to place the score view DMD of {}: {}", b2sFile.getAbsolutePath(), e.getMessage(), e);
