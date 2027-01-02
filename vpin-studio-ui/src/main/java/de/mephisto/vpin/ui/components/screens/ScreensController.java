@@ -98,6 +98,10 @@ public class ScreensController implements Initializable, StudioFXController {
   private static final long FRONTEND_EXIT_TIMEOUT_MS = 15000;
   private static final String KEEP_RATIO_KEY = "screensKeepRatio";
 
+  /** the aspect ratios of the size buttons */
+  private static final List<ScreenRatio> RATIO_PRESETS = List.of(new ScreenRatio(16, 9), new ScreenRatio(16, 10),
+      new ScreenRatio(4, 3), new ScreenRatio(4, 1));
+
   private static final String COLOR_MONITOR_BORDER = ThemeColors.MONITOR_BORDER;
   private static final String COLOR_MONITOR_WARN = ThemeColors.ERROR_DIM;
   private static final String COLOR_MAP_BACKGROUND = ThemeColors.INSET;
@@ -130,6 +134,12 @@ public class ScreensController implements Initializable, StudioFXController {
     String positionKey() {
       return display.getX() + "," + display.getY();
     }
+  }
+
+  /**
+   * The size set by a ratio button and the width the screen had before.
+   */
+  private record RatioPreset(int previousWidth, int width, int height) {
   }
 
   @FXML
@@ -192,6 +202,8 @@ public class ScreensController implements Initializable, StudioFXController {
   private boolean keepRatio = !"false".equals(LocalUISettings.getString(KEEP_RATIO_KEY));
   /** the ratios to keep by the id of their entry */
   private final Map<String, ScreenRatio> ratios = new HashMap<>();
+  /** the last ratio buttons used by the id of their entry */
+  private final Map<String, RatioPreset> ratioPresets = new HashMap<>();
 
   @FXML
   private void onReload() {
@@ -1548,12 +1560,92 @@ public class ScreensController implements Initializable, StudioFXController {
       ratio[0] = getRatioToKeep(id, numbers[2], numbers[3]);
     });
 
+    FlowPane sizeButtons = createSizeButtons(entry);
+    sizeButtons.setDisable(disabled);
+
     HBox buttons = new HBox(8, resetButton, saveButton);
     HBox.setHgrow(resetButton, Priority.ALWAYS);
     HBox.setHgrow(saveButton, Priority.ALWAYS);
-    form.getChildren().addAll(grid, keepRatioCheckbox, error, buttons);
+    form.getChildren().addAll(sizeButtons, grid, keepRatioCheckbox, error, buttons);
     updateState.run();
     return form;
+  }
+
+  /**
+   * Buttons for common sizes, they are relative to the monitor or to the playfield window for embedded windows.
+   */
+  private FlowPane createSizeButtons(ScreenEntry entry) {
+    FlowPane pane = new FlowPane(6, 6);
+    pane.getChildren().add(createSizeButton(Messages.get("components.screens.full_size"),
+        Messages.get("components.screens.full_size_tooltip"), () -> applyFullSize(entry)));
+    for (ScreenRatio ratio : RATIO_PRESETS) {
+      String text = ratio.width() + ":" + ratio.height();
+      pane.getChildren().add(createSizeButton(text, Messages.get("components.screens.ratio_tooltip", text), () -> applyRatio(entry, ratio)));
+    }
+    if (!entry.display().getEditing().isSizeOnly()) {
+      pane.getChildren().add(createSizeButton(Messages.get("components.screens.center"),
+          Messages.get("components.screens.center_tooltip"), () -> applyCenter(entry)));
+    }
+    return pane;
+  }
+
+  private static Button createSizeButton(String text, String tooltip, Runnable action) {
+    Button button = new Button(text);
+    button.setMnemonicParsing(false);
+    button.getStyleClass().add("sm-chip");
+    button.setTooltip(new Tooltip(tooltip));
+    button.setOnAction(e -> action.run());
+    return button;
+  }
+
+  private void applyFullSize(ScreenEntry entry) {
+    DisplayArea area = entry.display().getEditing().getArea(getUpdate(entry).getAreaId());
+    ratioPresets.remove(entry.id());
+    applyBounds(entry, area, 0, 0, area.getWidth(), area.getHeight());
+  }
+
+  /**
+   * Keeps the width of the screen, unless the screen would be larger than its area.
+   */
+  private void applyRatio(ScreenEntry entry, ScreenRatio ratio) {
+    String id = entry.id();
+    DisplayUpdate current = getUpdate(entry);
+    DisplayArea area = entry.display().getEditing().getArea(current.getAreaId());
+
+    // the screen must not get smaller and smaller when trying several ratios
+    RatioPreset last = ratioPresets.get(id);
+    boolean unchanged = last != null && last.width() == current.getWidth() && last.height() == current.getHeight();
+    int width = unchanged ? last.previousWidth() : current.getWidth();
+
+    int[] size = ratio.fit(width, area.getWidth(), area.getHeight());
+    ratioPresets.put(id, new RatioPreset(width, size[0], size[1]));
+    // the exact ratio instead of the rounded size
+    ratios.put(id, ratio);
+    applyBounds(entry, area, current.getX(), current.getY(), size[0], size[1]);
+  }
+
+  private void applyCenter(ScreenEntry entry) {
+    DisplayUpdate current = getUpdate(entry);
+    DisplayArea area = entry.display().getEditing().getArea(current.getAreaId());
+    applyBounds(entry, area, (area.getWidth() - current.getWidth()) / 2, (area.getHeight() - current.getHeight()) / 2,
+        current.getWidth(), current.getHeight());
+  }
+
+  /**
+   * Moves the screen into its area if it is not larger, the position of screens without one is not changed.
+   */
+  private void applyBounds(ScreenEntry entry, DisplayArea area, int x, int y, int width, int height) {
+    if (entry.display().getEditing().isSizeOnly()) {
+      DisplayUpdate current = getUpdate(entry);
+      x = current.getX();
+      y = current.getY();
+    }
+    else if (width <= area.getWidth() && height <= area.getHeight()) {
+      x = Math.clamp(x, 0, area.getWidth() - width);
+      y = Math.clamp(y, 0, area.getHeight() - height);
+    }
+    setEdit(entry.id(), createUpdate(entry.display(), area, x, y, width, height, false));
+    select(entry.id());
   }
 
   private static Label createHint(String text) {

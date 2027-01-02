@@ -9,6 +9,8 @@ import de.mephisto.vpin.restclient.util.OSUtil;
 import org.apache.commons.lang3.Strings;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.awt.Rectangle;
 import java.util.concurrent.atomic.AtomicReference;
@@ -24,6 +26,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * into it. It is configured as the playfield window and always has the same title.
  */
 public class VpxPlayerWindow {
+  private final static Logger LOG = LoggerFactory.getLogger(VpxPlayerWindow.class);
+
   private final static long ACTIVATION_TIMEOUT_MS = 500;
 
   private final static String PLAYER_TITLE = "Visual Pinball Player";
@@ -126,6 +130,9 @@ public class VpxPlayerWindow {
   /**
    * Brings the player window to the front and waits until it is there. The window handle is used, because the editor
    * has the same title for the same table.
+   * <p>
+   * Another window of the VPX process, e.g. a virtual DMD, is not enough: VPX 10.8.1 stays paused until the playfield
+   * window itself has the focus.
    *
    * @return true if VPX gets the keyboard inputs now, false if no table is running or if Windows refused it
    */
@@ -165,7 +172,14 @@ public class VpxPlayerWindow {
     }
 
     NirCmd.focusWindow(getTitle(hwnd, new char[512]));
-    return waitForForeground(hwnd);
+    if (waitForForeground(hwnd)) {
+      return true;
+    }
+
+    foreground = User32.INSTANCE.GetForegroundWindow();
+    LOG.warn("The VPX window could not be activated, the foreground window is \"{}\".",
+        foreground != null ? getTitle(foreground, new char[512]) : "-");
+    return isSameProcess(foreground, hwnd);
   }
 
   private static boolean waitForForeground(WinDef.HWND hwnd) {
@@ -185,11 +199,14 @@ public class VpxPlayerWindow {
     return true;
   }
 
+  private static boolean isForeground(WinDef.HWND hwnd) {
+    return hwnd.equals(User32.INSTANCE.GetForegroundWindow());
+  }
+
   /**
    * The backglass, ScoreView and topper windows of VPX pass the keyboard inputs to the table too.
    */
-  private static boolean isForeground(WinDef.HWND hwnd) {
-    WinDef.HWND foreground = User32.INSTANCE.GetForegroundWindow();
+  private static boolean isSameProcess(WinDef.@Nullable HWND foreground, WinDef.HWND hwnd) {
     return foreground != null && getProcessId(foreground) == getProcessId(hwnd);
   }
 

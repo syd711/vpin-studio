@@ -26,6 +26,16 @@ class ScreenRatioTest {
   }
 
   @Test
+  void fitsIntoMaximumSize() {
+    assertArrayEquals(new int[]{1000, 250}, new ScreenRatio(4, 1).fit(1000, 1920, 1080));
+    assertArrayEquals(new int[]{1440, 1080}, new ScreenRatio(4, 3).fit(1920, 1920, 1080));
+    assertArrayEquals(new int[]{1920, 1080}, new ScreenRatio(16, 9).fit(2500, 1920, 1080));
+    // monitor in portrait mode
+    assertArrayEquals(new int[]{1080, 608}, new ScreenRatio(16, 9).fit(1920, 1080, 1920));
+    assertArrayEquals(new int[]{1, 1}, new ScreenRatio(4, 1).fit(1, 1920, 1080));
+  }
+
+  @Test
   void resizeKeepsRatio() {
     assertArrayEquals(new int[]{960, 540}, RATIO.resize(960, 540, 5000, 5000, 10, 16, 32767, 32767));
     // the mouse is not on the diagonal

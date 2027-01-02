@@ -45,6 +45,8 @@
   centered on the image and the backglass manager asks you to check the position. It also asks you if the detected area has no
   clear edges and may be a part of the artwork.
   (inspired by [Ltek/vpx-screen-manager](https://github.com/Ltek/vpx-screen-manager))
+- **Screen Sizes**: Screens can be resized with one click in the "Screens" view of the System Manager: "Full Size", 16:9, 16:10,
+  4:3 or 4:1. "Center" centers them on the monitor.
 - **Component Updates**: "Simulate" and "Install" list the new, overwritten and kept files in groups that can be filtered, like the
   comparison.
 - **Table Issues**: The popover of the status icon stays open if an issue is dismissed. The issue fades out and the popover gets
@@ -75,6 +77,8 @@
   written by different builds of VPX 10.9.
 - **Portable VPX**: A new `VPinballX.ini` next to the executable is used right away for VPX 10.9 build 7565 and newer, VPX does
   not have to be started first.
+- **Pause Menu**: Tables of VPX 10.8.1 could stay paused after the pause menu or the overlay was closed, if another window of VPX
+  had the focus, e.g. a virtual DMD.
 
 ---
 

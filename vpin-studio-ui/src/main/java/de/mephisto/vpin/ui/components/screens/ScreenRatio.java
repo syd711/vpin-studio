@@ -26,6 +26,19 @@ record ScreenRatio(int width, int height) {
   }
 
   /**
+   * @return the width and height with this ratio: as wide as requested, but smaller if it exceeds the maximum size
+   */
+  int[] fit(int requestedWidth, int maxWidth, int maxHeight) {
+    int newWidth = Math.min(requestedWidth, maxWidth);
+    int newHeight = heightFor(newWidth);
+    if (newHeight > maxHeight) {
+      newHeight = maxHeight;
+      newWidth = Math.min(widthFor(newHeight), maxWidth);
+    }
+    return new int[]{Math.max(1, newWidth), Math.max(1, newHeight)};
+  }
+
+  /**
    * Resizes a screen by dragging its bottom right corner, the corner stays on the diagonal of the screen.
    *
    * @param cornerX    the horizontal distance of the mouse to the left border of the screen
