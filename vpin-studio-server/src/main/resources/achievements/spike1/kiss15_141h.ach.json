@@ -1,0 +1,236 @@
+{
+  "rules": [
+    {
+      "title": "kiss15_141h – Staying Alive",
+      "condition": {
+        "type": "session_time",
+        "min_seconds": 300
+      },
+      "scope": "session"
+    },
+    {
+      "title": "kiss15_141h – Marathon Player",
+      "condition": {
+        "type": "session_time",
+        "min_seconds": 600
+      },
+      "scope": "session"
+    },
+    {
+      "title": "kiss15_141h – Endurance Master",
+      "condition": {
+        "type": "session_time",
+        "min_seconds": 900
+      },
+      "scope": "session"
+    },
+    {
+      "title": "kiss15_141h – Second Chance",
+      "condition": {
+        "type": "nvram_delta",
+        "field": "Total Extra Balls",
+        "min": 1
+      },
+      "scope": "session"
+    },
+    {
+      "title": "kiss15_141h – Bonus Life",
+      "condition": {
+        "type": "nvram_delta",
+        "field": "Total Extra Balls",
+        "min": 2
+      },
+      "scope": "session"
+    },
+    {
+      "title": "kiss15_141h – Play It Again",
+      "condition": {
+        "type": "nvram_delta_any",
+        "fields": [
+          "Replay 1 Awards",
+          "Replay 2 Awards",
+          "Replay 3 Awards",
+          "Replay 4 Awards"
+        ],
+        "min": 1
+      },
+      "scope": "session"
+    },
+    {
+      "title": "kiss15_141h – Score Bronze",
+      "condition": {
+        "type": "score_at_least",
+        "min": 25000000
+      },
+      "scope": "session"
+    },
+    {
+      "title": "kiss15_141h – Score Silver",
+      "condition": {
+        "type": "score_at_least",
+        "min": 50000000
+      },
+      "scope": "session"
+    },
+    {
+      "title": "kiss15_141h – Score Gold",
+      "condition": {
+        "type": "score_at_least",
+        "min": 100000000
+      },
+      "scope": "session"
+    },
+    {
+      "title": "kiss15_141h – Score Platinum",
+      "condition": {
+        "type": "score_at_least",
+        "min": 150000000
+      },
+      "scope": "session"
+    },
+    {
+      "title": "kiss15_141h – Demon Rising",
+      "condition": {
+        "type": "nvram_delta",
+        "field": "Demon Multiball Started",
+        "min": 1
+      },
+      "scope": "session"
+    },
+    {
+      "title": "kiss15_141h – Love Gun",
+      "condition": {
+        "type": "nvram_delta",
+        "field": "Love Gun M.B Started",
+        "min": 1
+      },
+      "scope": "session"
+    },
+    {
+      "title": "kiss15_141h – KISS Army",
+      "condition": {
+        "type": "nvram_delta",
+        "field": "KISS Army Mball Started",
+        "min": 1
+      },
+      "scope": "session"
+    },
+    {
+      "title": "kiss15_141h – Grid Lock",
+      "condition": {
+        "type": "nvram_delta",
+        "field": "Grid M.B. Started",
+        "min": 1
+      },
+      "scope": "session"
+    },
+    {
+      "title": "kiss15_141h – Demon Super",
+      "condition": {
+        "type": "nvram_delta",
+        "field": "Demon M.B. Super Jackpots",
+        "min": 1
+      },
+      "scope": "session"
+    },
+    {
+      "title": "kiss15_141h – Double Demon",
+      "condition": {
+        "type": "nvram_delta",
+        "field": "Demon M.B. Double S. Jackpots",
+        "min": 1
+      },
+      "scope": "session"
+    },
+    {
+      "title": "kiss15_141h – Love Gun Super",
+      "condition": {
+        "type": "nvram_delta",
+        "field": "Love Gun M.B. Super Jackpots",
+        "min": 1
+      },
+      "scope": "session"
+    },
+    {
+      "title": "kiss15_141h – Army Super",
+      "condition": {
+        "type": "nvram_delta",
+        "field": "KISS Army Mball Sjp.",
+        "min": 1
+      },
+      "scope": "session"
+    },
+    {
+      "title": "kiss15_141h – Grid Super",
+      "condition": {
+        "type": "nvram_delta",
+        "field": "Grid M.B. Super JP.",
+        "min": 1
+      },
+      "scope": "session"
+    },
+    {
+      "title": "kiss15_141h – Backstage Access",
+      "condition": {
+        "type": "nvram_delta",
+        "field": "Backstage Passes Awarded",
+        "min": 1
+      },
+      "scope": "session"
+    },
+    {
+      "title": "kiss15_141h – Front Row",
+      "condition": {
+        "type": "nvram_delta",
+        "field": "Front Row Awards",
+        "min": 1
+      },
+      "scope": "session"
+    },
+    {
+      "title": "kiss15_141h – Super Ramps",
+      "condition": {
+        "type": "nvram_delta",
+        "field": "Super Ramps Completed",
+        "min": 1
+      },
+      "scope": "session"
+    },
+    {
+      "title": "kiss15_141h – Super Scoring",
+      "condition": {
+        "type": "nvram_delta",
+        "field": "Super Scoring Started",
+        "min": 1
+      },
+      "scope": "session"
+    },
+    {
+      "title": "kiss15_141h – Rock City",
+      "condition": {
+        "type": "nvram_delta",
+        "field": "Rock City World Completed",
+        "min": 1
+      },
+      "scope": "session"
+    },
+    {
+      "title": "kiss15_141h – World Tour",
+      "condition": {
+        "type": "nvram_delta",
+        "field": "Rock City Continents Completed",
+        "min": 1
+      },
+      "scope": "session"
+    },
+    {
+      "title": "kiss15_141h – Wizard on Stage",
+      "condition": {
+        "type": "nvram_delta",
+        "field": "Wizard Mode Multiball Started",
+        "min": 1
+      },
+      "scope": "session"
+    }
+  ]
+}

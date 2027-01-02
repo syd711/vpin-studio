@@ -1,0 +1,92 @@
+{
+  "rules": [
+    {
+      "title": "pabst_101 – Staying Alive",
+      "condition": {
+        "type": "session_time",
+        "min_seconds": 300
+      },
+      "scope": "session"
+    },
+    {
+      "title": "pabst_101 – Marathon Player",
+      "condition": {
+        "type": "session_time",
+        "min_seconds": 600
+      },
+      "scope": "session"
+    },
+    {
+      "title": "pabst_101 – Endurance Master",
+      "condition": {
+        "type": "session_time",
+        "min_seconds": 900
+      },
+      "scope": "session"
+    },
+    {
+      "title": "pabst_101 – Second Chance",
+      "condition": {
+        "type": "nvram_delta",
+        "field": "Total Extra Balls",
+        "min": 1
+      },
+      "scope": "session"
+    },
+    {
+      "title": "pabst_101 – Bonus Life",
+      "condition": {
+        "type": "nvram_delta",
+        "field": "Total Extra Balls",
+        "min": 2
+      },
+      "scope": "session"
+    },
+    {
+      "title": "pabst_101 – Play It Again",
+      "condition": {
+        "type": "nvram_delta_any",
+        "fields": [
+          "Replay 1 Awards",
+          "Replay 2 Awards",
+          "Replay 3 Awards",
+          "Replay 4 Awards"
+        ],
+        "min": 1
+      },
+      "scope": "session"
+    },
+    {
+      "title": "pabst_101 – Score Bronze",
+      "condition": {
+        "type": "score_at_least",
+        "min": 1000
+      },
+      "scope": "session"
+    },
+    {
+      "title": "pabst_101 – Score Silver",
+      "condition": {
+        "type": "score_at_least",
+        "min": 3000
+      },
+      "scope": "session"
+    },
+    {
+      "title": "pabst_101 – Score Gold",
+      "condition": {
+        "type": "score_at_least",
+        "min": 5000
+      },
+      "scope": "session"
+    },
+    {
+      "title": "pabst_101 – Score Platinum",
+      "condition": {
+        "type": "score_at_least",
+        "min": 10000
+      },
+      "scope": "session"
+    }
+  ]
+}
