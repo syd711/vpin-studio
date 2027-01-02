@@ -267,6 +267,17 @@ public class VpxPluginsSection {
       addDetails(details, fallback ? "fallback_folder" : "folder", folderDetails(folder, check), 5);
       addDetails(details, "search_order", searchOrder(folder, pluginFolder), 0);
     }
+    boolean pluginMissing = folder != null && !folderUsed && folder.getCode() != null;
+    if (pluginMissing) {
+      // e.g. the DOF plugin is off although DOF is installed
+      VBox finding = new VBox(6, VpxSettingsCheckController.findingRow(folder.getCode().getSeverity(),
+          VpxSettingsCheckController.findingText(folder.getCode(), folder.getArgs())));
+      Button fix = actions.createFixButton(folder, check);
+      if (fix != null) {
+        finding.getChildren().add(fix);
+      }
+      details.add(finding, 0, details.getRowCount(), 2, 1);
+    }
     if (!settings.isEmpty()) {
       addDetails(details, "settings", settingsGrid(settings), 4);
     }
@@ -277,14 +288,14 @@ public class VpxPluginsSection {
     if (isUpdateAvailable(plugin)) {
       tile.getStyleClass().add("sm-plugin-tile-update");
     }
-    tile.getChildren().add(header(plugin, renamed, folderUsed ? folder : null, changed, details, check.getIni().isCreated()));
+    tile.getChildren().add(header(plugin, renamed, folderUsed ? folder : null, pluginMissing || changed > 0, changed, details, check.getIni().isCreated()));
     if (!details.getChildren().isEmpty()) {
       tile.getChildren().add(details);
     }
     return tile;
   }
 
-  private Node header(Plugin plugin, @Nullable Plugin renamed, @Nullable FolderCheck folder, long changed, GridPane details, boolean editable) {
+  private Node header(Plugin plugin, @Nullable Plugin renamed, @Nullable FolderCheck folder, boolean open, long changed, GridPane details, boolean editable) {
     FontIcon chevron = new FontIcon("mdi2c-chevron-right");
     chevron.setIconSize(18);
     chevron.getStyleClass().add("c-icon-muted");
@@ -334,7 +345,7 @@ public class VpxPluginsSection {
     details.visibleProperty().addListener((obs, o, visible) ->
         chevron.setIconLiteral(visible ? "mdi2c-chevron-down" : "mdi2c-chevron-right"));
     details.setVisible(false);
-    details.setVisible(expanded.getOrDefault(plugin.getId(), folder != null || changed > 0));
+    details.setVisible(expanded.getOrDefault(plugin.getId(), folder != null || open));
     Runnable toggleDetails = () -> {
       details.setVisible(!details.isVisible());
       expanded.put(plugin.getId(), details.isVisible());

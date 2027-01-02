@@ -408,14 +408,23 @@ public class DropInManager implements LocalSettingsChangeListener, StudioEventLi
 
   private void executePostAction(File file, PostAction action) {
     UISettings uiSettings = action.settings();
+    File postTargetFolder = getPostTargetFolder(uiSettings);
     switch (uiSettings.getDropinPostAction()) {
       case UISettings.DROP_IN_POSTACTION_MOVETOFOLDER: {
-        moveFile(file, getPostTargetFolder(uiSettings), null);
+        if (postTargetFolder == null) {
+          logMissingTargetFolder(file);
+          break;
+        }
+        moveFile(file, postTargetFolder, null);
         break;
       }
       case UISettings.DROP_IN_POSTACTION_MOVETOTABLEFOLDER: {
+        if (postTargetFolder == null) {
+          logMissingTargetFolder(file);
+          break;
+        }
         if (action.game() != null) {
-          moveFile(file, getPostTargetFolder(uiSettings), BulkImportProgressModel.folderName(action.game()));
+          moveFile(file, postTargetFolder, BulkImportProgressModel.folderName(action.game()));
         }
         else {
           WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.no_game_selected"), Messages.get("dialog.no_game_selected_so_cannot_determine_target"));
@@ -456,6 +465,13 @@ public class DropInManager implements LocalSettingsChangeListener, StudioEventLi
     }
   }
 
+  /**
+   * The action is a setting of the server, but the folder is one of this client: without a folder the file is kept.
+   */
+  private void logMissingTargetFolder(File file) {
+    LOG.info("Installed drop-in file \"{}\" is kept, no target folder is set in the client settings.", file.getAbsolutePath());
+  }
+
   private void deleteFile(File file) {
     Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, Messages.get("dialog.delete_file_2"), Messages.get("msg.delete_file", file.getAbsolutePath()), Messages.get("dialog.the_file_cannot_be_recovered"));
     boolean confirmed = result.isPresent() && result.get().equals(ButtonType.OK);
@@ -476,11 +492,7 @@ public class DropInManager implements LocalSettingsChangeListener, StudioEventLi
     return StringUtils.isBlank(path) ? null : new File(path);
   }
 
-  private void moveFile(File file, @Nullable File target, @Nullable String subfolder) {
-    if (target == null) {
-      WidgetFactory.showAlert(Studio.stage, Messages.get("dropins.drop_in_manager.no_target_folder"), Messages.get("dropins.drop_in_manager.no_target_folder_info"));
-      return;
-    }
+  private void moveFile(File file, @NonNull File target, @Nullable String subfolder) {
     if (!target.exists()) {
       WidgetFactory.showAlert(Studio.stage, Messages.get("dialog.target_folder_doesn_t_exist"), Messages.get("msg.the_target_folder_doesn_t_exist", target.getAbsolutePath()));
       return;

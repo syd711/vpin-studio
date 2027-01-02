@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
@@ -39,6 +40,10 @@ public class VpmuRomJob implements Job {
   private static final String STAGING_PREFIX = "vpmu-rom-";
   private static final String NOT_BUILT = "Not built:";
   private static final int ERROR_LINES = 3;
+  /** the reasons of VPMU if a key or passphrase is missing, has the wrong format or does not fit */
+  private static final Pattern KEY_ERROR = Pattern.compile("no (passphrase|key) was given|(passphrase|key)\\b.* does not open|looks like (the|a) game's key"
+      + "|is (encrypted|locked) with a (passphrase|key)|the key is \\d+ ", Pattern.CASE_INSENSITIVE);
+  private static final Pattern WRONG_KEY = Pattern.compile("(passphrase|key)\\b.* does not open", Pattern.CASE_INSENSITIVE);
   private static final String FUN_SUFFIX = ".fun";
 
   private final VpmuService service;
@@ -78,6 +83,7 @@ public class VpmuRomJob implements Job {
       return;
     }
     File staging = null;
+    boolean keepUploads = false;
     long start = System.currentTimeMillis();
     service.jobStarted();
     try {
@@ -92,6 +98,11 @@ public class VpmuRomJob implements Job {
         return;
       }
       if (error != null) {
+        if (isKeyError(error)) {
+          keepUploads = options.isKeepUploadsOnKeyError();
+          // before the error: clients read the job as soon as it is finished
+          result.setUserData(VpmuRomOptions.KEY_ERROR);
+        }
         result.setError(ServerMessages.get("vpmu.error.failed", locale, error));
         return;
       }
@@ -118,7 +129,9 @@ public class VpmuRomJob implements Job {
     }
     finally {
       service.jobFinished();
-      service.deleteUploads(options);
+      if (!keepUploads) {
+        service.deleteUploads(options);
+      }
       if (staging != null && !FileUtils.deleteQuietly(staging) && staging.exists()) {
         LOG.warn("Failed to delete the VPMU staging folder {}", staging.getAbsolutePath());
       }
@@ -220,6 +233,12 @@ public class VpmuRomJob implements Job {
    */
   @NonNull
   static String getError(@NonNull List<String> lines, int exitCode) {
+    // VPMU tries the next line as passphrase if the first one is wrong, and only reports that one as reason
+    for (String line : lines) {
+      if (!line.startsWith(NOT_BUILT) && WRONG_KEY.matcher(line).find()) {
+        return line;
+      }
+    }
     for (int i = 0; i < lines.size(); i++) {
       if (lines.get(i).startsWith(NOT_BUILT)) {
         String reason = String.join(" ", lines.subList(i, lines.size())).substring(NOT_BUILT.length()).strip();
@@ -229,6 +248,10 @@ public class VpmuRomJob implements Job {
       }
     }
     return lines.isEmpty() ? "exit code " + exitCode : String.join(" ", lines.subList(Math.max(0, lines.size() - ERROR_LINES), lines.size()));
+  }
+
+  static boolean isKeyError(@NonNull String error) {
+    return KEY_ERROR.matcher(error).find();
   }
 
   private boolean hasKey() {

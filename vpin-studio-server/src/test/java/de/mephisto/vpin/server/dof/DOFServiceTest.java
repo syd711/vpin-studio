@@ -142,6 +142,29 @@ public class DOFServiceTest {
   }
 
   @Test
+  void copiesTheConfigForVpx() throws Exception {
+    Path config = Files.createDirectories(folder.resolve("DirectOutput/Config"));
+    File target = folder.resolve("VPinballX/10.9/directoutputconfig").toFile();
+    Files.writeString(config.resolve("directoutputconfig51.ini"), "pinscape");
+    Files.writeString(config.resolve("tablemappings.xml"), "new");
+    Files.writeString(config.resolve("Cabinet.xml"), "cabinet");
+    Files.writeString(config.resolve("DirectOutput.log"), "log");
+    Files.writeString(config.resolve("GlobalConfig_B2SServer.xml"), "<IniFilesPath>" + config + "</IniFilesPath>"
+        + "<CabinetConfigFilePattern>{InstallDir}\\config\\Cabinet.xml</CabinetConfigFilePattern>"
+        + "<LogFilePattern>" + folder.resolve("DirectOutput") + "\\ConfigOld\\DirectOutput.log</LogFilePattern>");
+    Files.createDirectories(target.toPath());
+    Files.writeString(new File(target, "tablemappings.xml").toPath(), "existing");
+
+    assertEquals(java.util.List.of("Cabinet.xml", "GlobalConfig_B2SServer.xml", "directoutputconfig51.ini"),
+        DOFService.copyConfig(config.toFile(), target).stream().sorted().toList());
+    assertEquals("existing", Files.readString(new File(target, "tablemappings.xml").toPath()));
+    assertEquals("<IniFilesPath>" + target + "</IniFilesPath>"
+            + "<CabinetConfigFilePattern>" + target + "\\Cabinet.xml</CabinetConfigFilePattern>"
+            + "<LogFilePattern>" + folder.resolve("DirectOutput") + "\\ConfigOld\\DirectOutput.log</LogFilePattern>",
+        Files.readString(new File(target, "GlobalConfig_B2SServer.xml").toPath()));
+  }
+
+  @Test
   void vpxTargetUsesDofPathOrPreferenceFolder() {
     GameEmulator emulator = mock(GameEmulator.class);
     when(emulator.isVpxEmulator()).thenReturn(true);

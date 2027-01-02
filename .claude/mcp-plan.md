@@ -9,6 +9,9 @@ Status as of 2026-11-27. The code lives in `vpin-studio-server/.../server/mcp/`.
   `McpBackglassTools` (`get/update_backglass_settings`, `get/update_backglass_server_settings`, `install_backglass` (background job
   `McpBackglassInstallJob`, type DIRECTB2S_INSTALL) via `DirectB2SResource#importDirectB2s` and `McpDownloads`, tests `McpBackglassToolsTest`, `McpDownloadsTest`).
 
+2027-01-02: `McpVpxTools` (`check_vpx_settings`, `list_vpx_plugins`, `fix_vpx_setting`, `set_vpx_plugin_enabled`) on top of
+  `VpxSettingsCheckService` / `VpxPluginsService`, no tool writes free values into the VPinballX.ini. Test `McpVpxToolsTest`.
+
 - Permission groups: `McpToolGroup` (TABLES, COMPETITIONS, PLAYLISTS, MEDIA, SETTINGS, SYSTEM) with `McpSettings.allow*`;
   SETTINGS and SYSTEM default off, the others default on (keeps the behaviour of existing installations).
 - Secrets: `@Secret` annotation (rest-client) on ManiaSettings.apiKey, WOVPSettings.apiKey1-5, AuthenticationSettings.token,

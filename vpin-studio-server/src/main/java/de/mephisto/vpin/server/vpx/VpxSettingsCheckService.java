@@ -14,6 +14,7 @@ import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.SetBy;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.Severity;
 import de.mephisto.vpin.restclient.vpx.VpxVersions;
 import de.mephisto.vpin.server.achievements.scoreserver.VpxIni;
+import de.mephisto.vpin.server.dof.DOFService;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.directb2s.B2SPluginSettings;
 import de.mephisto.vpin.server.emulators.EmulatorVersion;
@@ -73,6 +74,10 @@ public class VpxSettingsCheckService {
   @Lazy
   @Autowired
   private EmulatorService emulatorService;
+
+  @Lazy
+  @Autowired
+  private DOFService dofService;
 
   /**
    * The settings file and folder sections, without the tables.
@@ -196,7 +201,75 @@ public class VpxSettingsCheckService {
       check.getFindings().add(new VpxSettingsCheck.Finding(Code.INPUT_SETTINGS_IGNORED,
           List.of(String.valueOf(inputSettings.count()), inputSettings.source().getAbsolutePath())));
     }
+    checkLegacySettings(emulator, check);
     return location != null ? location.file() : null;
+  }
+
+  /**
+   * The settings of VPX 10.8 that VPX 10.9 ignores.
+   */
+  private void checkLegacySettings(@NonNull GameEmulator emulator, @NonNull VpxSettingsCheck check) {
+    if (!EmulatorVersion.isVpx109CommandLine(emulator.getEmulatorVersion()) || !vpxSettingsService.isIniCreated(emulator)) {
+      return;
+    }
+    Map<String, Map<String, String>> values = vpxSettingsService.getCachedIniValues(emulator);
+    LegacyInput legacy = findLegacyInput(emulator, values);
+    if (legacy != null) {
+      if (legacy.conversion() != null) {
+        check.getFindings().add(new VpxSettingsCheck.Finding(Code.INPUT_SETTINGS_LEGACY,
+            List.of(String.valueOf(legacy.conversion().count()), legacy.source().getAbsolutePath(), legacy.conversion().preview())));
+      }
+      if (legacy.sensorMissing()) {
+        check.getFindings().add(new VpxSettingsCheck.Finding(Code.INPUT_SENSORS_UNSET, List.of()));
+      }
+    }
+    Map<String, String> soundDevices = getInvalidSoundDevices(values);
+    if (!soundDevices.isEmpty()) {
+      check.getFindings().add(new VpxSettingsCheck.Finding(Code.SOUND_DEVICE_INVALID,
+          List.of(soundDevices.entrySet().stream().map(e -> e.getKey() + " = " + e.getValue()).collect(Collectors.joining(", ")))));
+    }
+  }
+
+  private record LegacyInput(@NonNull File source, VpxLegacyInput.@Nullable Conversion conversion, boolean sensorMissing) {
+  }
+
+  /**
+   * VPX 10.9 copies the ini of the older version, so the old keys are usually in its own ini, otherwise in one it ignores.
+   */
+  @Nullable
+  private LegacyInput findLegacyInput(@NonNull GameEmulator emulator, @NonNull Map<String, Map<String, String>> values) {
+    File ini = vpxSettingsService.findIniFile(emulator);
+    if (ini != null && VpxLegacyInput.hasKeys(values)) {
+      return new LegacyInput(ini, VpxLegacyInput.convert(values, values), VpxLegacyInput.isSensorMissing(values, values));
+    }
+    for (File ignored : vpxSettingsService.getIgnoredIniFiles(emulator)) {
+      try {
+        Map<String, Map<String, String>> legacy = VpxIni.readValues(ignored);
+        if (VpxLegacyInput.hasKeys(legacy)) {
+          return new LegacyInput(ignored, VpxLegacyInput.convert(legacy, values), VpxLegacyInput.isSensorMissing(legacy, values));
+        }
+      }
+      catch (Exception e) {
+        LOG.warn("Failed to read {}: {}", ignored.getAbsolutePath(), e.getMessage());
+      }
+    }
+    return null;
+  }
+
+  /**
+   * VPX 10.9 searches the sound devices by name and uses the default device of the system if there is none.
+   */
+  @NonNull
+  private static Map<String, String> getInvalidSoundDevices(@NonNull Map<String, Map<String, String>> values) {
+    Map<String, String> player = values.getOrDefault("player", Map.of());
+    Map<String, String> result = new LinkedHashMap<>();
+    for (String key : List.of("SoundDevice", "SoundDeviceBG")) {
+      String value = player.get(key.toLowerCase(Locale.ROOT));
+      if (value != null && value.matches("-?\\d+")) {
+        result.put(key, value);
+      }
+    }
+    return result;
   }
 
   private VpxInputSettings.@Nullable Difference findIgnoredInputSettings(@NonNull GameEmulator emulator) {
@@ -417,6 +490,16 @@ public class VpxSettingsCheckService {
     FolderCheck row = row(FolderKind.DOF, c.enabled("DOF"));
     if (!row.isPluginEnabled()) {
       row.setStatus(Severity.INFO);
+      if (dofService.isVpxPluginNeeded(c.emulator, c.values)) {
+        File source = dofService.getCopyableConfigFolder();
+        File target = getDofTarget(c);
+        if (source != null && target != null) {
+          warn(row, Code.DOF_PLUGIN_OFF, source.getAbsolutePath(), target.getAbsolutePath());
+        }
+        else if (source != null) {
+          warn(row, Code.DOF_PLUGIN_OFF, source.getAbsolutePath());
+        }
+      }
       return row;
     }
     File folder = c.folder("DOF", "DOFPath");
@@ -430,9 +513,28 @@ public class VpxSettingsCheckService {
     }
     File checked = row.getFolder() != null ? new File(row.getFolder()) : null;
     if (checked == null || !new File(checked, "directoutputconfig").isDirectory()) {
-      warn(row, Code.DOF_PATH_MISSING, checked != null ? checked.getAbsolutePath() : "");
+      File source = dofService.getCopyableConfigFolder();
+      File target = getDofTarget(c);
+      if (checked != null && source != null && target != null) {
+        warn(row, Code.DOF_PATH_MISSING, checked.getAbsolutePath(), source.getAbsolutePath(), target.getAbsolutePath());
+      }
+      else {
+        warn(row, Code.DOF_PATH_MISSING, checked != null ? checked.getAbsolutePath() : "");
+      }
     }
     return row;
+  }
+
+  /**
+   * @return the config folder of the DOF plugin, null if the folder it has to be in does not exist
+   */
+  @Nullable
+  private File getDofTarget(@NonNull Context c) {
+    File folder = c.folder("DOF", "DOFPath");
+    if (folder == null) {
+      folder = vpxSettingsService.getPrefFolder(c.emulator);
+    }
+    return folder != null && folder.isDirectory() ? new File(folder, DOFService.VPX_CONFIG_FOLDER) : null;
   }
 
   @NonNull
@@ -777,12 +879,17 @@ public class VpxSettingsCheckService {
 
   /**
    * Writes the recommended folder of a finding into the VPinballX.ini of the emulator: the PinUP folder as PUPFolder,
-   * the VPinMAME folder as PinMAMEPath. VPX writes the ini when it exits, so it must not run.
+   * the VPinMAME folder as PinMAMEPath. The keys of VPX 10.8 are converted, invalid sound devices are reset and the DOF plugin is
+   * enabled with a copy of the existing config. VPX writes the ini when it exits, so it must not run.
    *
    * @return false if the emulator does not have the finding (anymore)
    * @throws IllegalStateException if there is no automatic fix or no ini yet
    */
   public boolean fix(@NonNull GameEmulator emulator, @NonNull Code code) throws Exception {
+    checkVpxNotRunning();
+    if (code == Code.INPUT_SETTINGS_LEGACY || code == Code.SOUND_DEVICE_INVALID) {
+      return fixLegacySettings(emulator, code);
+    }
     if (code == Code.INPUT_SETTINGS_IGNORED) {
       VpxInputSettings.Difference inputSettings = findIgnoredInputSettings(emulator);
       if (inputSettings == null) {
@@ -800,6 +907,14 @@ public class VpxSettingsCheckService {
       return false;
     }
     List<String> args = folder.getArgs();
+    if (folder.getKind() == FolderKind.DOF && VpxSettingsCheck.getFixDescription(code, args) != null) {
+      vpxSettingsService.checkIniCreated(emulator);
+      dofService.copyConfig(new File(args.getLast()));
+      if (code == Code.DOF_PLUGIN_OFF) {
+        vpxSettingsService.setIniValue(emulator, "Plugin.DOF", "Enable", "1");
+      }
+      return true;
+    }
     String key = switch (code) {
       case PUP_FOLDER_UNSET, PUP_FOLDER_MISMATCH -> "PUPFolder";
       case PINMAME_PATH_MISSING -> args.size() > 1 ? "PinMAMEPath" : null;
@@ -817,6 +932,34 @@ public class VpxSettingsCheckService {
     Map<String, String> values = Map.of(key, vpxSettingsService.toFolderValue(emulator, ini, section, key, new File(args.getLast())));
     VpxIni.setValues(ini, section, values);
     LOG.info("Fixed {}: set [{}] {} in {}", code, section, values, ini.getAbsolutePath());
+    return true;
+  }
+
+  private boolean fixLegacySettings(@NonNull GameEmulator emulator, @NonNull Code code) throws Exception {
+    vpxSettingsService.checkIniCreated(emulator);
+    File ini = vpxSettingsService.findIniFile(emulator);
+    Map<String, Map<String, String>> values = vpxSettingsService.getIniValues(emulator);
+    Map<String, Map<String, String>> changes = Map.of();
+    if (code == Code.INPUT_SETTINGS_LEGACY) {
+      LegacyInput legacy = findLegacyInput(emulator, values);
+      if (legacy != null && legacy.conversion() != null) {
+        changes = legacy.conversion().values();
+      }
+    }
+    else {
+      Map<String, String> soundDevices = getInvalidSoundDevices(values);
+      if (!soundDevices.isEmpty()) {
+        soundDevices.replaceAll((key, value) -> "");
+        changes = Map.of("Player", soundDevices);
+      }
+    }
+    if (ini == null || changes.isEmpty()) {
+      return false;
+    }
+    for (Map.Entry<String, Map<String, String>> section : changes.entrySet()) {
+      VpxIni.setValues(ini, section.getKey(), section.getValue());
+    }
+    LOG.info("Fixed {} in {}: {}", code, ini.getAbsolutePath(), changes);
     return true;
   }
 

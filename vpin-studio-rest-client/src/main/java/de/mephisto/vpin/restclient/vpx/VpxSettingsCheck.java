@@ -59,6 +59,15 @@ public class VpxSettingsCheck {
      * are in the VPinballX.ini of the AppData folder. Arguments: the number of settings and the path of this file
      */
     INPUT_SETTINGS_IGNORED(Severity.WARN, false),
+    /**
+     * VPX 10.9 ignores the keys and the tilt setting of VPX 10.8. Arguments: the number of settings to convert, the path of the
+     * file with the old ones and the preview of the new values
+     */
+    INPUT_SETTINGS_LEGACY(Severity.WARN, false),
+    /** VPX 10.8 had an analog plunger or nudge, VPX 10.9 has none. They can only be set up in VPX */
+    INPUT_SENSORS_UNSET(Severity.INFO, false),
+    /** VPX 10.8 stored the number of the sound device, VPX 10.9 needs its name. Arguments: the keys with their values */
+    SOUND_DEVICE_INVALID(Severity.WARN, false),
     PINMAME_PATH_MISSING(Severity.WARN, true),
     PINMAME_PLUGIN_OFF(Severity.INFO, false),
     PLUGIN_FOLDER_MISSING(Severity.WARN, false),
@@ -70,7 +79,16 @@ public class VpxSettingsCheck {
     SHARED_ALTCOLOR_UNUSED(Severity.WARN, false),
     SHARED_PUP_UNUSED(Severity.WARN, false),
     TABLE_FOLDERS_MISMATCH(Severity.INFO, false),
+    /**
+     * The config folder of the DOF plugin is missing. Arguments: the folder it should be in, and if the DOF installation has a
+     * config to copy, its folder and the new folder
+     */
     DOF_PATH_MISSING(Severity.WARN, false),
+    /**
+     * There is a DOF installation with a config, but the DOF plugin is off. Arguments: the config folder of the DOF
+     * installation and the one of the plugin, which is left out if it can not be created
+     */
+    DOF_PLUGIN_OFF(Severity.WARN, false),
     /** two renderers of a display window have the same priority, the plugin load order decides then */
     RENDERER_PRIORITY_TIE(Severity.WARN, false),
     /** the ScoreView window is borderless fullscreen */
@@ -113,6 +131,10 @@ public class VpxSettingsCheck {
       // without a VPinMAME folder with ROMs, the only argument is the invalid path
       case PINMAME_PATH_MISSING -> args.size() < 2 ? null : "[Plugin.PinMAME] PinMAMEPath = " + args.getLast();
       case INPUT_SETTINGS_IGNORED -> args.size() < 2 ? null : "[Input], [Player]: " + args.getLast();
+      case INPUT_SETTINGS_LEGACY -> args.size() < 3 ? null : args.getLast();
+      case SOUND_DEVICE_INVALID -> args.isEmpty() ? null : "[Player] SoundDevice, SoundDeviceBG =";
+      case DOF_PATH_MISSING -> args.size() < 3 ? null : args.get(1) + " \u2192 " + args.getLast();
+      case DOF_PLUGIN_OFF -> args.size() < 2 ? null : "[Plugin.DOF] Enable = 1\n" + args.getFirst() + " \u2192 " + args.getLast();
       default -> null;
     };
   }

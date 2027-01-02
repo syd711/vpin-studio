@@ -386,6 +386,7 @@ public class ClientSettingsPreferencesController implements Initializable {
 
     // a folder of this client, not shared with other clients
     File postTargetFolder = DropInManager.getPostTargetFolder(uiSettings);
+    dropInMoveTargetTextField.setPromptText(Messages.get("dropins.drop_in_manager.no_target_folder"));
     dropInMoveTargetTextField.setText(postTargetFolder != null ? postTargetFolder.getPath() : "");
     dropInMoveTargetTextField.textProperty().addListener((observableValue, old, newFolder) ->
         LocalUISettings.saveProperty(LocalUISettings.DROP_IN_POST_TARGET_FOLDER, newFolder));

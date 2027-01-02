@@ -58,6 +58,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import de.mephisto.vpin.server.vpx.NixieUploadCheck;
+import de.mephisto.vpin.server.vpx.VideoDisplays;
 import org.springframework.context.annotation.Lazy;
 import de.mephisto.vpin.server.vr.VRService;
 import org.springframework.stereotype.Service;
@@ -352,6 +353,10 @@ public class UniversalUploadService {
           return;
         }
         for (String fileNameForAssetType : fileNameForAssetTypes) {
+          if (isExistingSettingKept(uploadDescriptor, game, assetType, fileNameForAssetType)) {
+            LOG.info("Skipped \"{}\" of the upload, the existing file of the table is kept", fileNameForAssetType);
+            continue;
+          }
           File temporaryAssetArchiveFile = writeTableFilenameBasedEntry(uploadDescriptor, fileNameForAssetType);
           uploadDescriptor.getTempFiles().add(temporaryAssetArchiveFile);
           File installedFile = copyGameFileAsset(temporaryAssetArchiveFile, game, assetType, uploadDescriptor.getUploadType(), fileNameForAssetType, uploadDescriptor.isBackupRestoreMode());
@@ -388,6 +393,27 @@ public class UniversalUploadService {
         && (analysis == null || !analysis.getFileNamesForAssetType(assetType).isEmpty())) {
       gameService.scanGame(game.getId(), true);
     }
+  }
+
+  /**
+   * @return true if the table has the .ini, VR .ini or .nix file already and keeps it, see {@link UploadDescriptor#isKeepTableSettings()}.
+   * A file named after the folder counts too, an uploaded one named after the table would hide it.
+   */
+  private boolean isExistingSettingKept(@NonNull UploadDescriptor uploadDescriptor, @NonNull Game game, @NonNull AssetType assetType, @NonNull String fileName) {
+    if (!uploadDescriptor.isKeepTableSettings() || uploadDescriptor.isBackupRestoreMode()
+        || !UploadType.uploadAndReplace.equals(uploadDescriptor.getUploadType())) {
+      return false;
+    }
+    if (AssetType.NIX.equals(assetType)) {
+      return VideoDisplays.findLayoutFile(game) != null;
+    }
+    if (!AssetType.INI.equals(assetType)) {
+      return false;
+    }
+    // the VR ini has another name while it is swapped in
+    vrService.restoreTableIni(game);
+    String vrSuffix = VRTableIniSwapper.findSuffix(fileName);
+    return vrSuffix != null ? VRTableIniSwapper.getVRIniFile(game.getIniFile(), vrSuffix).isFile() : game.getEffectiveIniFile().isFile();
   }
 
   /**

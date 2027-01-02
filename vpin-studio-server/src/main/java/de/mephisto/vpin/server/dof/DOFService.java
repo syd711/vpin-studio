@@ -32,8 +32,12 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.time.*;
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
@@ -297,6 +301,11 @@ public class DOFService implements InitializingBean {
     if (!status.getFolders().isEmpty()) {
       status.setB2sDofPlugin(getActiveB2SDofPlugin());
     }
+    for (GameEmulator emulator : emulatorService.getVpxGameEmulators()) {
+      if (isVpxPluginNeeded(emulator, vpxSettingsService.getCachedIniValues(emulator))) {
+        status.getDisabledEmulators().add(emulator.getName());
+      }
+    }
     return status;
   }
 
@@ -373,6 +382,91 @@ public class DOFService implements InitializingBean {
       }
     }
     return new ArrayList<>(targets);
+  }
+
+  /**
+   * @return true if the DOF plugin of a VPX 10.9 emulator is off although there is a DOF installation with a config. Without the
+   * plugin, only a B2S server with the DirectOutput plugin still drives DOF.
+   */
+  public boolean isVpxPluginNeeded(@NonNull GameEmulator emulator, @NonNull Map<String, Map<String, String>> values) {
+    String version = emulator.getEmulatorVersion();
+    if (!EmulatorVersion.isVpx109CommandLine(version) || VpxPluginFolders.isPluginEnabled(values, "DOF", version)
+        || !vpxSettingsService.isPluginFolderInstalled(emulator, "DOF") || getCopyableConfigFolder() == null) {
+      return false;
+    }
+    return VpxPluginFolders.isBackglassPluginEnabled(values, version) || getActiveB2SDofPlugin() == null;
+  }
+
+  /**
+   * @return the config folder of the DOF installation, null if it has no config files
+   */
+  @Nullable
+  public File getCopyableConfigFolder() {
+    File config = getLegacyConfigFolder();
+    return config != null && !findConfigFiles(config).isEmpty() ? config : null;
+  }
+
+  /**
+   * Copies the config of the DOF installation into the folder of the DOF plugin, including the global and the cabinet config the
+   * synchronization does not have. Existing files are kept.
+   *
+   * @return the names of the copied files
+   */
+  @NonNull
+  public List<String> copyConfig(@NonNull File target) throws IOException {
+    File source = getCopyableConfigFolder();
+    if (source == null) {
+      throw new IllegalStateException("The DOF installation has no config files.");
+    }
+    List<String> copied = copyConfig(source, target);
+    LOG.info("Copied the DOF config from {} to {}: {}", source.getAbsolutePath(), target.getAbsolutePath(), copied);
+    return copied;
+  }
+
+  @NonNull
+  static List<String> copyConfig(@NonNull File source, @NonNull File target) throws IOException {
+    Set<File> files = new TreeSet<>(findConfigFiles(source));
+    File[] others = source.listFiles((dir, name) -> {
+      String lower = name.toLowerCase();
+      return lower.startsWith("tablemappings.") || lower.startsWith("directoutputshapes.") || lower.endsWith(".xml");
+    });
+    if (others != null) {
+      files.addAll(Arrays.asList(others));
+    }
+    FileUtils.forceMkdir(target);
+    List<String> copied = new ArrayList<>();
+    for (File file : files) {
+      File copy = new File(target, file.getName());
+      if (!file.isFile() || copy.exists()) {
+        continue;
+      }
+      if (file.getName().toLowerCase().startsWith("globalconfig")) {
+        copyGlobalConfig(file, copy);
+      }
+      else {
+        FileUtils.copyFile(file, copy);
+      }
+      copied.add(file.getName());
+    }
+    return copied;
+  }
+
+  /**
+   * The global config contains the paths of the other files. Paths into the old config folder are changed to the new one, the
+   * placeholders of the installation folder have another meaning in libdof. All other paths are kept.
+   */
+  private static void copyGlobalConfig(@NonNull File file, @NonNull File copy) throws IOException {
+    // keeps the bytes of every encoding
+    String xml = Files.readString(file.toPath(), StandardCharsets.ISO_8859_1);
+    String source = toXmlBytes(file.getAbsoluteFile().getParent());
+    String target = toXmlBytes(copy.getAbsoluteFile().getParent());
+    Pattern folder = Pattern.compile("(?:" + Pattern.quote(source) + "|\\{(?:InstallDir|(?:Dll|Assembly)Dir(?:ectory)?|BinDir)}(?:[\\\\/]\\.\\.)?[\\\\/]Config)(?=[\\\\/<\"]|\\s*<)",
+        Pattern.CASE_INSENSITIVE);
+    Files.writeString(copy.toPath(), folder.matcher(xml).replaceAll(Matcher.quoteReplacement(target)), StandardCharsets.ISO_8859_1);
+  }
+
+  private static String toXmlBytes(@NonNull String path) {
+    return new String(path.replace("&", "&amp;").getBytes(StandardCharsets.UTF_8), StandardCharsets.ISO_8859_1);
   }
 
   private static boolean isSyncTarget(@NonNull DOFVpxConfigFolder folder) {

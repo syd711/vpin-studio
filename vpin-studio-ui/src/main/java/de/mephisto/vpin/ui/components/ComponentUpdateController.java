@@ -229,8 +229,6 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
   private AbstractComponentTab componentTab;
   private ComponentRepresentation component;
 
-  private boolean localInstallOnly = true;
-
   /**
    * Overrides the component folder as installation target, e.g. the folder of another VPX emulator
    */
@@ -473,10 +471,6 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
     return targetFolder != null ? targetFolder : component.getTargetFolder();
   }
 
-  public void setLocalInstallOnly(boolean localInstallOnly) {
-    this.localInstallOnly = localInstallOnly;
-  }
-
   /**
    * The left column, the tab adds the version and installation sections around the installer section.
    */
@@ -540,12 +534,10 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
     releasesCombo.setItems(FXCollections.observableList(component.getReleases()));
     releasesCombo.setDisable(component.getReleases().isEmpty());
 
-    boolean remoteBlocked = isRemoteBlocked();
-
     checkBtn.setVisible(component.isInstalled() || targetFolder != null);
     checkBtn.setDisable(component.getReleases().isEmpty() || artifactCombo.getValue() == null);
     simBtn.setDisable(component.getReleases().isEmpty() || artifactCombo.getValue() == null);
-    installUnavailable.set(component.getReleases().isEmpty() || artifactCombo.getValue() == null || remoteBlocked);
+    installUnavailable.set(component.getReleases().isEmpty() || artifactCombo.getValue() == null);
 
     releaseNotes.setText("");
     if (!component.getReleases().isEmpty()) {
@@ -614,7 +606,10 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
   public void refreshNewEmulatorButton() {
     String blockedReason = componentTab != null ? componentTab.getInstallBlockedReason() : null;
     installBlocked.set(blockedReason != null);
-    String hint = blockedReason == null && isRemoteBlocked() ? Messages.get("dialog.component_not_updatable_remote") : blockedReason;
+    String hint = blockedReason;
+    if (hint == null && componentTab != null && !client.getSystemService().isLocal()) {
+      hint = componentTab.getRemoteInstallHint();
+    }
     blockedLabel.setText(hint != null ? hint : "");
     blockedLabel.setVisible(hint != null);
     refreshHintRow();
@@ -627,20 +622,10 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
     }
   }
 
-  /**
-   * @return true if the component can only be installed with the Studio client of the cabinet
-   */
-  private boolean isRemoteBlocked() {
-    return localInstallOnly && !client.getSystemService().isLocal();
-  }
-
   private void refreshInstallButton() {
     refreshNewEmulatorButton();
     GithubReleaseRepresentation release = releasesCombo.getValue();
-    if (isRemoteBlocked()) {
-      installBtn.setText(Messages.get("components.component_update_panel.start_installation_on_cabinet_only"));
-    }
-    else if (release != null && !StringUtils.isEmpty(release.getTag())) {
+    if (release != null && !StringUtils.isEmpty(release.getTag())) {
       installBtn.setText(Messages.get("components.tab.install_version", toShortVersion(release.getTag())));
     }
     else {
@@ -710,7 +695,7 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
 
     artifactCombo.valueProperty().addListener((observableValue, s, t1) -> {
       checkBtn.setDisable(t1 == null);
-      installUnavailable.set(t1 == null || isRemoteBlocked());
+      installUnavailable.set(t1 == null);
       simBtn.setDisable(t1 == null);
     });
 

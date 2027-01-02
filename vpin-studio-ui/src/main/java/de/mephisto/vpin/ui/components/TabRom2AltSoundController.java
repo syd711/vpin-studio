@@ -17,8 +17,6 @@ public class TabRom2AltSoundController extends AbstractComponentTab implements I
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     super.initialize();
-    // the server only extracts the archive, nothing has to be done on the cabinet
-    componentUpdateController.setLocalInstallOnly(false);
   }
 
   @Override

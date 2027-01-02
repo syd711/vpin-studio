@@ -45,6 +45,10 @@ public class UploaderAnalysis {
   public final static String FPL_SUFFIX = "fpl";
   public final static String CFG_SUFFIX = "cfg";
   public final static String BAM_CFG_SUFFIX = "cfg";
+  /**
+   * Settings of the Godot games VPMU runs (e.g. Winchester Mystery House). The file belongs next to the ROM, not into the cfg folder.
+   */
+  public final static String GODOT_OVERRIDE_CFG = "override.cfg";
   public final static String PINMAME_FOLDER = "pinmame";
 
   private final File file;
@@ -528,16 +532,32 @@ public class UploaderAnalysis {
         }
       }
     }
+    String godotOverride = null;
     for (String file : getFilteredFilenamesWithPath()) {
       String fileName = getFileName(file);
       if (AssetType.INI.equals(assetType) && fileName.equalsIgnoreCase("altsound.ini")) {
+        continue;
+      }
+      // only if there is no .cfg file of PinMAME
+      if (AssetType.CFG.equals(assetType) && fileName.equalsIgnoreCase(GODOT_OVERRIDE_CFG)) {
+        godotOverride = godotOverride == null ? file : godotOverride;
         continue;
       }
       if (fileName.toLowerCase().endsWith("." + assetType.name().toLowerCase()) && !isPerTableSamplesFile(file) && !isAltSoundZip(file)) {
         return file;
       }
     }
-    return null;
+    return godotOverride;
+  }
+
+  /**
+   * @return the {@link #GODOT_OVERRIDE_CFG} of the archive with its path, null if there is none
+   */
+  @Nullable
+  public String getGodotOverrideCfg() {
+    return getFilteredFilenamesWithPath().stream()
+        .filter(file -> getFileName(file).equalsIgnoreCase(GODOT_OVERRIDE_CFG) && !isPackageFile(file))
+        .findFirst().orElse(null);
   }
 
   public String getFileNameForAssetType(AssetType assetType) {

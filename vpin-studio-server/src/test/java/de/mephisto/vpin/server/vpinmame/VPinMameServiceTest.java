@@ -366,6 +366,52 @@ public class VPinMameServiceTest {
         service.installCfg(upload(tempDir, "twst_405.cfg"), null, emulator, tempDir.resolve("twst_405.cfg").toFile(), mock(UploaderAnalysis.class)));
   }
 
+  @Test
+  void installCfg_godotOverrideIsInstalledNextToTheRom(@TempDir Path tempDir) throws IOException {
+    Path romFolder = tempDir.resolve("table/pinmame/roms");
+    Path cfgFolder = tempDir.resolve("table/pinmame/cfg");
+    Game game = mock(Game.class);
+    when(game.getRom()).thenReturn("winchester_261112");
+    when(folderLookupService.getRomFolder(game)).thenReturn(romFolder.toFile());
+    lenient().when(folderLookupService.getCfgFolder(game)).thenReturn(cfgFolder.toFile());
+
+    installCfgArchive(tempDir, game, "Foo/Foo.vpx", "Foo/override.cfg");
+    assertThat(romFolder.resolve("override.cfg")).hasContent("Foo/override.cfg");
+    assertThat(cfgFolder.resolve("override.cfg")).doesNotExist();
+
+    // the .cfg file of PinMAME is still installed, in any order
+    installCfgArchive(tempDir, game, "Bar/Foo.vpx", "Bar/override.cfg", "Bar/other.cfg");
+    assertThat(romFolder.resolve("override.cfg")).hasContent("Bar/override.cfg");
+    assertThat(cfgFolder.toFile().list()).containsExactly("other.cfg");
+  }
+
+  @Test
+  void installCfg_singleGodotOverrideIsInstalledNextToTheRom(@TempDir Path tempDir) throws IOException {
+    Path romFolder = tempDir.resolve("table/pinmame/roms");
+    Game game = mock(Game.class);
+    when(folderLookupService.getRomFolder(game)).thenReturn(romFolder.toFile());
+
+    service.installCfg(upload(tempDir, "override.cfg"), game, mock(GameEmulator.class), tempDir.resolve("override.cfg").toFile(), mock(UploaderAnalysis.class));
+
+    assertThat(romFolder.resolve("override.cfg")).exists();
+  }
+
+  private void installCfgArchive(Path tempDir, Game game, String... entries) throws IOException {
+    File zip = tempDir.resolve("table.zip").toFile();
+    try (java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(zip))) {
+      for (String name : entries) {
+        out.putNextEntry(new java.util.zip.ZipEntry(name));
+        out.write(name.getBytes());
+        out.closeEntry();
+      }
+    }
+    UploaderAnalysis analysis = new UploaderAnalysis(true, zip);
+    analysis.analyze();
+    UploadDescriptor descriptor = new UploadDescriptor();
+    descriptor.setOriginalUploadFileName("table.zip");
+    service.installCfg(descriptor, game, mock(GameEmulator.class), zip, analysis);
+  }
+
   private static UploadDescriptor upload(Path tempDir, String name) throws IOException {
     Files.writeString(tempDir.resolve(name), "content");
     UploadDescriptor descriptor = new UploadDescriptor();

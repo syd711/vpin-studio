@@ -477,6 +477,9 @@ Never bundle ROMs, images or keys, also not for tests.
   never logged. UI entry points: `VpmuSupport`. Remote clients upload the files as request body
   (`VpmuUploads`, `resources/vpmu-uploads/<id>/`, no multipart: the server would save them twice) or enter paths of the cabinet.
   Uploads are deleted after the job, if it is refused or cancelled, and on server start.
+- **Keys:** if a key is missing or wrong (`VpmuRomJob#isKeyError`, texts of VPMU), the job has the user data `VpmuRomOptions.KEY_ERROR` and
+  keeps the uploads (`keepUploadsOnKeyError`). `VpmuSupport` of the client that started it opens the dialog again with the input
+  (`VpmuRomRequest`, in memory only) and deletes the uploads if the dialog is closed.
 - **Applicable tables:** `VpmuRomSets` has the bundled `restclient/vpmu/romsets.txt` plus the sets in the README of the installed
   VPMU (`VpmuComponent#loadRomSets`, clients load them with `GET vpmu/romsets`); other versions of the same game match by family.
   SPIKE 1 sets, e.g. Ghostbusters, are played by PinMAME. Never edit `romsets.txt` by hand: `vpin-tools/vpmu/update_romsets.py`

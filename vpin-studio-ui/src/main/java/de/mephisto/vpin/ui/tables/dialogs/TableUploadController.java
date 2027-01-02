@@ -19,6 +19,7 @@ import de.mephisto.vpin.restclient.games.descriptors.UploadDescriptor;
 import de.mephisto.vpin.restclient.games.descriptors.UploadType;
 import de.mephisto.vpin.restclient.preferences.ServerSettings;
 import de.mephisto.vpin.restclient.preferences.UISettings;
+import de.mephisto.vpin.restclient.system.FolderRepresentation;
 import de.mephisto.vpin.restclient.textedit.TextEditorFile;
 import de.mephisto.vpin.restclient.util.FileUtils;
 import de.mephisto.vpin.restclient.util.PackageUtil;
@@ -61,9 +62,13 @@ import java.lang.invoke.MethodHandles;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.ResourceBundle;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
@@ -112,6 +117,12 @@ public class TableUploadController implements Initializable, DialogController {
 
   @FXML
   private CheckBox renameFolderCheckbox;
+
+  @FXML
+  private CheckBox keepSettingsCheckbox;
+
+  @FXML
+  private Label keepSettingsHint;
 
   @FXML
   private CheckBox autofillCheckbox;
@@ -231,6 +242,11 @@ public class TableUploadController implements Initializable, DialogController {
   private static final String RENAME_FOLDER = "tableUploadRenameFolder";
 
   /**
+   * Whether a replaced table keeps its .ini and .nix files, true if not set.
+   */
+  private static final String KEEP_SETTINGS = "tableUploadKeepSettings";
+
+  /**
    * Characters that are not allowed in a folder name on Windows (the subfolder is a single folder, no path).
    */
   private static final Pattern INVALID_FOLDER_CHARS = Pattern.compile("[\\\\/:*?\"<>|\\p{Cntrl}]");
@@ -300,6 +316,22 @@ public class TableUploadController implements Initializable, DialogController {
    * The subfolder name set by the dialog. It follows the default naming until the user changes it.
    */
   private String defaultSubfolderName = "";
+
+  /**
+   * The folders in the tables folder of the selected emulator, offered as subfolder for a new table.
+   */
+  private List<TableFolderMatcher.TableFolder> tableFolders = List.of();
+
+  /**
+   * Increased with every lookup, the result of an outdated one is ignored.
+   */
+  private int tableFoldersLookupId = 0;
+
+  /**
+   * The existing folder the user has selected, the table is added to it even if it is named like the VPS entry.
+   */
+  @Nullable
+  private String existingSubfolder;
 
   private ServerSettings serverSettings;
 
@@ -412,12 +444,14 @@ public class TableUploadController implements Initializable, DialogController {
       boolean useSubFolder = isSubfolderUsed();
       boolean autoFill = isAutoMatch();
       boolean vpsSubfolder = isVpsSubfolderName(subFolder);
+      boolean existingFolder = isExistingSubfolderSelected();
       String vpsTableId = getVpsTableIdToLink(useSubFolder && vpsSubfolder);
-      String vpsVersionId = vpsTableId != null && selectedVpsVersion != null ? selectedVpsVersion.getId() : null;
+      String vpsVersionId = vpsTableId != null ? getShownVpsVersionId() : null;
       int gameId = getGameId();
       Boolean copyRomFiles = getCopySharedRomFilesBlocker() == null ? copySharedRomFiles : null;
       List<String> enablePlugins = pluginsBlocker == null && isEnablePlugins() ? disabledPlugins : List.of();
       String newFolderName = getNewFolderName();
+      boolean keepSettings = uploadType == UploadType.uploadAndReplace && isKeepSettings();
       saveDefaultEmulator();
 
       uploadBtn.setDisable(true);
@@ -430,12 +464,13 @@ public class TableUploadController implements Initializable, DialogController {
         UploadDescriptor uploadDescriptor = result.get();
         uploadDescriptor.setSubfolderName(subFolder);
         uploadDescriptor.setFolderBasedImport(useSubFolder);
-        uploadDescriptor.setUniqueSubfolder(vpsSubfolder);
+        uploadDescriptor.setUniqueSubfolder(vpsSubfolder && !existingFolder);
         uploadDescriptor.setVpsTableId(vpsTableId);
         uploadDescriptor.setVpsVersionId(vpsVersionId);
         uploadDescriptor.setAutoFill(autoFill);
         uploadDescriptor.setEnablePlugins(enablePlugins);
         uploadDescriptor.setCopySharedRomFiles(copyRomFiles);
+        uploadDescriptor.setKeepTableSettings(keepSettings);
         uploadDescriptor.setImportMedias(Features.IS_STANDALONE || getImportMediasBlocker() != null || isImportMedias());
 
         uploadDescriptor.setExcludedFiles(uploaderAnalysis.getExcludedFiles());
@@ -770,6 +805,9 @@ public class TableUploadController implements Initializable, DialogController {
     showOption(renameFolderCheckbox, selectionReady && renameFolderSupported, isRenameFolder());
     showHint(renameFolderHint, selectionReady && !renameFolderSupported ? "tables.table_upload.hint_rename_folder_shared" : null);
     showOption(keepDisplayNamesCheckbox, selectionReady, serverSettings.isVpxKeepDisplayNames());
+    boolean settingsReplaced = selectionReady && isSettingsFileReplaced();
+    showOption(keepSettingsCheckbox, settingsReplaced, isKeepSettings());
+    showHint(keepSettingsHint, selectionReady && !settingsReplaced ? "tables.table_upload.hint_keep_settings_none" : null);
     showOption(backupTableOnOverwriteCheckbox, selectionReady, serverSettings.isBackupTableOnOverwrite());
 
     String romBlocker = getCopySharedRomFilesBlocker();
@@ -825,6 +863,21 @@ public class TableUploadController implements Initializable, DialogController {
 
   private static boolean isRenameFolder() {
     return "true".equalsIgnoreCase(LocalUISettings.getString(RENAME_FOLDER));
+  }
+
+  private static boolean isKeepSettings() {
+    return !"false".equalsIgnoreCase(LocalUISettings.getString(KEEP_SETTINGS));
+  }
+
+  /**
+   * @return true if the archive has an .ini or .nix file the selected table has too
+   */
+  private boolean isSettingsFileReplaced() {
+    if (game == null || !isArchiveSelected()) {
+      return false;
+    }
+    boolean ini = (game.getIniPath() != null || game.getVrIniPath() != null) && !uploaderAnalysis.getFileNamesForAssetType(AssetType.INI).isEmpty();
+    return ini || (game.getNixPath() != null && !uploaderAnalysis.getFileNamesForAssetType(AssetType.NIX).isEmpty());
   }
 
   private static boolean isImportMedias() {
@@ -932,6 +985,7 @@ public class TableUploadController implements Initializable, DialogController {
    * Drops a name entered for the previous selection.
    */
   private void resetSubfolderName() {
+    existingSubfolder = null;
     defaultSubfolderName = subfolderText.getText();
     updateDefaultSubfolderName();
   }
@@ -942,7 +996,7 @@ public class TableUploadController implements Initializable, DialogController {
    */
   private void updateDefaultSubfolderName() {
     String tableName = getUploadTableName();
-    if (tableName == null || !StringUtils.equals(subfolderText.getText(), defaultSubfolderName)) {
+    if (tableName == null || isExistingSubfolderSelected() || !StringUtils.equals(subfolderText.getText(), defaultSubfolderName)) {
       return;
     }
     subfolderText.setText(getDefaultFolderName(tableName));
@@ -985,6 +1039,11 @@ public class TableUploadController implements Initializable, DialogController {
     }
     boolean perTableArchive = uploaderAnalysis != null && uploaderAnalysis.isPerTableLayout();
     return vpsSubfolder && vpsMatchTable != null && !perTableArchive ? vpsMatchTable.getId() : null;
+  }
+
+  private boolean isExistingSubfolderSelected() {
+    return uploadType == UploadType.uploadAndImport && existingSubfolder != null
+        && existingSubfolder.equals(StringUtils.trimToEmpty(subfolderText.getText()));
   }
 
   private boolean isSubfolderUsed() {
@@ -1073,7 +1132,7 @@ public class TableUploadController implements Initializable, DialogController {
 
   /**
    * Fills the suggestion menu of the subfolder name: the table file, the archive and its table folder, the VPS match
-   * and, when cloning, the existing table.
+   * and, when cloning, the existing table. A new table can also be added to an existing folder, a clone always gets a new one.
    */
   private void buildSubfolderSuggestions() {
     List<String[]> candidates = new ArrayList<>();
@@ -1104,12 +1163,21 @@ public class TableUploadController implements Initializable, DialogController {
       names.add(name);
       MenuItem item = new MenuItem(Messages.get("tables.table_upload.subfolder_suggestion", name, candidate[1]));
       item.setMnemonicParsing(false);
-      item.setOnAction(e -> {
-        subfolderText.setText(name);
-        subfolderText.requestFocus();
-        subfolderText.end();
-      });
+      item.setOnAction(e -> selectSubfolder(name, false));
       subfolderSuggestionsBtn.getItems().add(item);
+    }
+
+    if (uploadType == UploadType.uploadAndImport) {
+      subfolderSuggestionsBtn.getItems().add(new SeparatorMenuItem());
+      for (String name : TableFolderMatcher.findMatches(tableFolders, vpsMatchTable, getUploadTableName())) {
+        MenuItem item = new MenuItem(Messages.get("tables.table_upload.subfolder_suggestion", name, Messages.get("tables.table_upload.subfolder_source_existing_folder")));
+        item.setMnemonicParsing(false);
+        item.setOnAction(e -> selectSubfolder(name, true));
+        subfolderSuggestionsBtn.getItems().add(item);
+      }
+      MenuItem selectItem = new MenuItem(Messages.get("tables.table_upload.subfolder_select_folder"));
+      selectItem.setOnAction(e -> onSelectExistingFolder());
+      subfolderSuggestionsBtn.getItems().add(selectItem);
     }
 
     CheckMenuItem vpsNamingItem = new CheckMenuItem(Messages.get("tables.table_upload.subfolder_vps_default"));
@@ -1120,6 +1188,74 @@ public class TableUploadController implements Initializable, DialogController {
       resetSubfolderName();
     });
     subfolderSuggestionsBtn.getItems().addAll(new SeparatorMenuItem(), vpsNamingItem);
+  }
+
+  private void selectSubfolder(@NonNull String name, boolean existing) {
+    existingSubfolder = existing ? name : null;
+    subfolderText.setText(name);
+    subfolderText.requestFocus();
+    subfolderText.end();
+  }
+
+  /**
+   * The subfolder is a single folder, so only the ones directly inside the tables folder can be selected.
+   */
+  private void onSelectExistingFolder() {
+    String gamesDir = emulatorRepresentation != null ? emulatorRepresentation.getGamesDirectory() : null;
+    if (StringUtils.isEmpty(gamesDir)) {
+      return;
+    }
+    Stage stage = (Stage) root.getScene().getWindow();
+    FolderRepresentation folder = FolderChooserDialog.open(stage, Messages.get("tables.table_upload.subfolder_select_folder_title"), gamesDir, false);
+    if (folder == null) {
+      return;
+    }
+    String name = TableFolderMatcher.getTableFolderName(gamesDir, folder.getPath());
+    if (name == null || INVALID_FOLDER_CHARS.matcher(name).find()) {
+      WidgetFactory.showAlert(stage, Messages.get("common.error"), Messages.get("tables.table_upload.subfolder_select_folder_invalid", gamesDir));
+      return;
+    }
+    selectSubfolder(name, true);
+  }
+
+  /**
+   * Reads the folders of the selected emulator and the VPS entries of the tables in them.
+   */
+  private void loadTableFolders() {
+    int lookupId = ++tableFoldersLookupId;
+    tableFolders = List.of();
+    GameEmulatorRepresentation emulator = emulatorRepresentation;
+    if (emulator == null || !emulator.isVpxEmulator() || StringUtils.isEmpty(emulator.getGamesDirectory())) {
+      return;
+    }
+    JFXFuture.supplyAsync(() -> readTableFolders(emulator.getGamesDirectory()))
+        .thenAcceptLater(folders -> {
+          if (lookupId == tableFoldersLookupId) {
+            tableFolders = folders;
+          }
+        })
+        .onErrorLater(e -> LOG.warn("Failed to read the table folders of \"{}\": {}", emulator.getName(), e.getMessage(), e));
+  }
+
+  @NonNull
+  private static List<TableFolderMatcher.TableFolder> readTableFolders(@NonNull String gamesDir) {
+    FolderRepresentation folder = client.getFolderChooserService().getFolder(gamesDir);
+    if (folder == null) {
+      return List.of();
+    }
+    // emulators may share the games folder
+    Map<String, Set<String>> vpsTableIds = new HashMap<>();
+    for (GameRepresentation g : client.getGameService().getVpxGamesCached()) {
+      String name = StringUtils.removeEnd(getFolderPath(g.getGameFileName()), "/");
+      if (!name.isEmpty() && !StringUtils.isEmpty(g.getExtTableId()) && gamesDir.equalsIgnoreCase(getGamesDirectory(g))) {
+        vpsTableIds.computeIfAbsent(name.toLowerCase(), k -> new HashSet<>()).add(g.getExtTableId());
+      }
+    }
+    return folder.getChildren().stream()
+        .map(FolderRepresentation::getName)
+        .filter(name -> !INVALID_FOLDER_CHARS.matcher(name).find())
+        .map(name -> new TableFolderMatcher.TableFolder(name, vpsTableIds.getOrDefault(name.toLowerCase(), Set.of())))
+        .toList();
   }
 
   private boolean selectMatchingEmulator() {
@@ -1307,7 +1443,7 @@ public class TableUploadController implements Initializable, DialogController {
 
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
-    for (Node node : List.of(subfolderHint, renameFolderHint, importMediasBox, assetsBox, noAssetsLabel, assetsSpacer,
+    for (Node node : List.of(subfolderHint, renameFolderHint, keepSettingsHint, importMediasBox, assetsBox, noAssetsLabel, assetsSpacer,
         readmeLabel, readmeBtn, vpsMatchLabel, vpsSearchField, vpsSpacer, vpsBadge, selectedTableCaption)) {
       node.managedProperty().bind(node.visibleProperty());
     }
@@ -1355,6 +1491,8 @@ public class TableUploadController implements Initializable, DialogController {
         uploadAndImportRadio.setSelected(true);
         setTableOptionsEnabled(sameEmulator);
       }
+      existingSubfolder = null;
+      loadTableFolders();
       updateVpsMatch();
       updateEnablePlugins();
 
@@ -1384,6 +1522,7 @@ public class TableUploadController implements Initializable, DialogController {
       LocalUISettings.saveProperty(RENAME_FOLDER, String.valueOf(selected));
       updateTargetPath();
     });
+    onOptionChange(keepSettingsCheckbox, selected -> LocalUISettings.saveProperty(KEEP_SETTINGS, String.valueOf(selected)));
     onOptionChange(backupTableOnOverwriteCheckbox, selected -> {
       serverSettings.setBackupTableOnOverwrite(selected);
       client.getPreferenceService().setJsonPreference(serverSettings);
@@ -1455,6 +1594,7 @@ public class TableUploadController implements Initializable, DialogController {
     });
 
     subfolderSuggestionsBtn.setOnShowing(e -> buildSubfolderSuggestions());
+    loadTableFolders();
 
     uploadAndCloneRadio.selectedProperty().addListener(new ChangeListener<Boolean>() {
       @Override
@@ -1655,6 +1795,8 @@ public class TableUploadController implements Initializable, DialogController {
 
   /**
    * Offers the versions of the VPS entry for the emulator. A version selected before is kept if the entry has it.
+   * A single version is preselected, there is nothing to match then. It does not count as selection of the user
+   * ({@link #selectedVpsVersion}), as this would also confirm a VPS entry that is only guessed.
    */
   private void showVpsVersions(@NonNull VpsTable vpsTable) {
     String[] formats = emulatorRepresentation != null ? emulatorRepresentation.getVpsEmulatorFeatures() : null;
@@ -1669,8 +1811,21 @@ public class TableUploadController implements Initializable, DialogController {
       showVpsVersions(List.of(NO_VERSION), NO_VERSION);
       return;
     }
+    if (versions.size() == 1) {
+      showVpsVersions(versions, versions.getFirst());
+      return;
+    }
     versions.addFirst(AUTO_VERSION);
     showVpsVersions(versions, selectedVpsVersion != null ? selectedVpsVersion : AUTO_VERSION);
+  }
+
+  /**
+   * @return the id of the version selected by the user or preselected as the only one, null if the server should match it
+   */
+  @Nullable
+  private String getShownVpsVersionId() {
+    VpsTableVersion version = vpsVersionCombo.getValue();
+    return version == null || version == AUTO_VERSION || version == NO_VERSION || version == KEPT_VERSION ? null : version.getId();
   }
 
   /**

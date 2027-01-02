@@ -164,6 +164,37 @@ public class VpmuRomJobTest {
   }
 
   @Test
+  void reportsMissingKeys() throws IOException {
+    options.setKeepUploadsOnKeyError(true);
+    JobDescriptor job = run("winchester_261112", tempDir.resolve("winchester.fun"), "echo winchester.fun is encrypted. 1>&2",
+        "echo Not built: No passphrase was given: the set is not built. 1>&2", "exit /b 1");
+    assertThat(job.getError()).contains("No passphrase was given");
+    assertThat(job.getUserData()).isEqualTo(VpmuRomOptions.KEY_ERROR);
+    // the client uses them again
+    verify(service, never()).deleteUploads(any());
+
+    job = run("winchester_261112", tempDir.resolve("winchester.fun"), "echo Not built: unknown version 1>&2", "exit /b 1");
+    assertThat(job.getUserData()).isNull();
+    verify(service).deleteUploads(options);
+  }
+
+  @Test
+  void deletesTheUploadsOfClientsThatDoNotKeepThem() throws IOException {
+    JobDescriptor job = run("echo Not built: No key was given: the set is not built. 1>&2", "exit /b 1");
+    assertThat(job.getUserData()).isEqualTo(VpmuRomOptions.KEY_ERROR);
+  }
+
+  @Test
+  void detectsKeyErrors() {
+    String wrong = "That passphrase does not open winchester.fun. Check it and type it again.";
+    String next = "That looks like the game's key: VPMU uses it in the next step. This step needs the update's passphrase.";
+    assertThat(VpmuRomJob.getError(List.of("Update: winchester.fun (1829 MB, encrypted)", wrong, next, "Not built: " + next), 1)).isEqualTo(wrong);
+    assertThat(List.of(wrong, next, "No key was given: the set is not built.", "That key does not open the game. Check it and type it again.",
+        "The key is 32 characters, or the same key as 64 hex digits (0-9, a-f).")).allMatch(VpmuRomJob::isKeyError);
+    assertThat(List.of("unknown version", "its Godot pack's directory is encrypted", "exit code 1")).noneMatch(VpmuRomJob::isKeyError);
+  }
+
+  @Test
   void resolvesErrors() {
     assertThat(VpmuRomJob.getError(List.of(), 2)).contains("2");
     assertThat(VpmuRomJob.getError(List.of("a", "Not built: b", "c"), 1)).isEqualTo("b c");

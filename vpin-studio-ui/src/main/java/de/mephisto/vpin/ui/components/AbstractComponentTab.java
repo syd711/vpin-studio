@@ -143,6 +143,16 @@ abstract public class AbstractComponentTab implements StudioEventListener {
   }
 
   /**
+   * The server installs the files, but programs that need the desktop of the cabinet are not started from remote clients.
+   *
+   * @return the steps that are left to do on the cabinet after an installation from a remote client, null for none
+   */
+  @Nullable
+  protected String getRemoteInstallHint() {
+    return null;
+  }
+
+  /**
    * @return the release that is selected initially, null if there are no releases
    */
   @Nullable

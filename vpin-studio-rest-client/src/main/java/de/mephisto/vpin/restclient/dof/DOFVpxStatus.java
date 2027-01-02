@@ -15,6 +15,17 @@ public class DOFVpxStatus {
    */
   private String b2sDofPlugin;
 
+  /** the names of the VPX emulators without DOF effects, because their DOF plugin is off although DOF is installed */
+  private List<String> disabledEmulators = new ArrayList<>();
+
+  public List<String> getDisabledEmulators() {
+    return disabledEmulators;
+  }
+
+  public void setDisabledEmulators(List<String> disabledEmulators) {
+    this.disabledEmulators = disabledEmulators;
+  }
+
   public List<DOFVpxConfigFolder> getFolders() {
     return folders;
   }

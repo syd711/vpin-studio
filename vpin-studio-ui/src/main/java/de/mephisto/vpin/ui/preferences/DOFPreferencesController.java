@@ -73,6 +73,9 @@ public class DOFPreferencesController implements Initializable {
   @FXML
   private Label b2sDofWarning;
 
+  @FXML
+  private Label vpxDofOffHint;
+
   private DOFSettings settings;
 
   @FXML
@@ -132,6 +135,7 @@ public class DOFPreferencesController implements Initializable {
       dofFolderErrorLabel.setVisible(settings.isBinariesMissing() || !settings.isValidDOFFolder());
       dofConfigHintLabel.setVisible(settings.isConfigFolderMissing());
       showVpxFolders(vpxFolders);
+      showDisabledEmulators(vpxStatus.getDisabledEmulators());
       showB2SDofWarning(vpxStatus.getB2sDofPlugin());
     };
     if (Platform.isFxApplicationThread()) {
@@ -164,6 +168,20 @@ public class DOFPreferencesController implements Initializable {
     }
     b2sDofWarning.setVisible(show);
     b2sDofWarning.setManaged(show);
+  }
+
+  /**
+   * The VPX 10.9 emulators without DOF effects, because their DOF plugin is off. Called after {@link #showVpxFolders(List)}.
+   */
+  private void showDisabledEmulators(List<String> emulators) {
+    boolean show = emulators != null && !emulators.isEmpty();
+    if (show) {
+      vpxDofOffHint.setText(Messages.get("pref.dof.vpx_plugin_off", String.join(", ", emulators)));
+      vpxFoldersCard.setVisible(true);
+      vpxFoldersCard.setManaged(true);
+    }
+    vpxDofOffHint.setVisible(show);
+    vpxDofOffHint.setManaged(show);
   }
 
   /**

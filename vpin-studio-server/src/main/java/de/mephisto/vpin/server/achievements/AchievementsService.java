@@ -742,7 +742,7 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
       LOG.info("Achievements: {} ({}) unlocked {} achievement(s) on {} during the game", player.getName(), player.getInitials(), created.size(), rom);
       notices.add(new PlayerNotice(player, created, Collections.emptyList(), null));
     }
-    notifyPlayers(table.game, notices);
+    notifyPlayers(table.game, notices, true);
   }
 
   private RuleEvaluator.Input input(String rom, NvramSnapshot start, NvramSnapshot end, long durationSec, boolean multiplayer) {
@@ -1052,7 +1052,8 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
       int levelAfter = LevelCalculator.compute(uniqueTitles(all)).level;
       notices.add(new PlayerNotice(player, created, newBadges, levelAfter > levelBefore ? LevelCalculator.compute(uniqueTitles(all)) : null));
     }
-    notifyPlayers(game, notices);
+    // games reported by the plugin usually end while the table is still open
+    notifyPlayers(game, notices, extras != null && extras.liveTracked());
 
     session.setDeltas(AchievementStateStore.write(sessionDeltas));
     session.setPlayerUnlocks(AchievementStateStore.write(playerUnlocks));
@@ -1194,7 +1195,7 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
   //------------------------------------------- Notifications ---------------------------------------------------------
 
   /**
-   * What a player reached in one evaluation, collected for {@link #notifyPlayers(Game, List)}.
+   * What a player reached in one evaluation, collected for {@link #notifyPlayers(Game, List, boolean)}.
    */
   record PlayerNotice(Player player, List<AchievementUnlock> created, List<BadgeInfo> newBadges, @Nullable LevelInfo levelUp) {
     boolean isEmpty() {
@@ -1219,7 +1220,11 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
     }
   }
 
-  void notifyPlayers(@Nullable Game game, @NonNull List<PlayerNotice> notices) {
+  /**
+   * @param duringGame true to show the notifications on top of the running table (live tracking), otherwise they are kept
+   *                   back until the table was exited
+   */
+  void notifyPlayers(@Nullable Game game, @NonNull List<PlayerNotice> notices, boolean duringGame) {
     try {
       List<PlayerNotice> relevant = notices.stream().filter(n -> !n.isEmpty()).toList();
       publishServerEvents(game, relevant);
@@ -1250,7 +1255,7 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
         String title = unlocked.size() == 1
             ? ServerMessages.get("achievements.notification.unlocked_one", locale, who)
             : ServerMessages.get("achievements.notification.unlocked_many", locale, who, unlocked.size());
-        notificationService.showNotification(NotificationFactory.createNotification(wheel, gameName, "🏆 " + title, text));
+        showNotification(NotificationFactory.createNotification(wheel, gameName, "🏆 " + title, text), duringGame);
       }
 
       // badges: one notification per badge, naming everybody who earned it
@@ -1268,7 +1273,7 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
             "🏅 " + ServerMessages.get("achievements.notification.badge", locale, who), badgeName(badge, locale));
         String category = badge.category;
         n.setGraphic(() -> BadgeMedal.create(category, true, BADGE_NOTIFICATION_SIZE));
-        notificationService.showNotification(n);
+        showNotification(n, duringGame);
       }
 
       // level-ups: one notification for all players
@@ -1289,11 +1294,20 @@ public class AchievementsService implements TableStatusChangeListener, Preferenc
         Notification n = NotificationFactory.createNotification(wheel, gameName,
             "⭐ " + ServerMessages.get("achievements.notification.level_up", locale, String.join(", ", levelers)),
             String.join(" · ", levels));
-        notificationService.showNotification(n);
+        showNotification(n, duringGame);
       }
     }
     catch (Exception e) {
       LOG.warn("Achievements: failed to show notification: {}", e.getMessage());
+    }
+  }
+
+  private void showNotification(@NonNull Notification notification, boolean duringGame) {
+    if (duringGame) {
+      notificationService.showNotificationNow(notification);
+    }
+    else {
+      notificationService.showNotification(notification);
     }
   }
 

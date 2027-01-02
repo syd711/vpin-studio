@@ -262,7 +262,7 @@ public class TableMatcher {
     double dTable = distance(tableName, _tableName) * 1;
 
     double dManuf = 0.2;
-    if (_manuf != null) {
+    if (_manuf != null && manuf != null) {
       String[] altmanufs = getAlternateManuf(manuf);
       String altmanuf = null;
       dManuf = 10000;

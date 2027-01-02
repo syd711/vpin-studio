@@ -5,7 +5,9 @@ import de.mephisto.vpin.commons.utils.WidgetFactory;
 import de.mephisto.vpin.commons.utils.i18n.Messages;
 import de.mephisto.vpin.restclient.components.ComponentType;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
+import de.mephisto.vpin.restclient.games.descriptors.JobDescriptor;
 import de.mephisto.vpin.restclient.vpmu.VpmuRomInfo;
+import de.mephisto.vpin.restclient.vpmu.VpmuRomOptions;
 import de.mephisto.vpin.restclient.vpmu.VpmuRomSets;
 import de.mephisto.vpin.ui.NavigationController;
 import de.mephisto.vpin.ui.NavigationItem;
@@ -13,6 +15,7 @@ import de.mephisto.vpin.ui.NavigationOptions;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.tables.dialogs.VpmuRomDialogController;
+import de.mephisto.vpin.ui.tables.dialogs.VpmuRomRequest;
 import de.mephisto.vpin.ui.util.Dialogs;
 import de.mephisto.vpin.commons.utils.FXResizeHelper;
 import javafx.scene.control.ButtonType;
@@ -23,7 +26,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static de.mephisto.vpin.ui.Studio.Features;
 import static de.mephisto.vpin.ui.Studio.client;
@@ -33,6 +38,9 @@ import static de.mephisto.vpin.ui.Studio.client;
  */
 public class VpmuSupport {
   private final static Logger LOG = LoggerFactory.getLogger(VpmuSupport.class);
+
+  /** the ROM creations started by this client, by the id of their job. They are dropped once the job is finished. */
+  private static final Map<String, VpmuRomRequest> requests = new ConcurrentHashMap<>();
 
   private VpmuSupport() {
   }
@@ -130,7 +138,7 @@ public class VpmuSupport {
     JFXFuture.supplyAsync(() -> client.getVpmuService().getRomInfo(game.getId()))
         .thenAcceptLater(info -> {
           if (info.isInstalled()) {
-            openRomDialog(game, info);
+            openRomDialog(game, info, null, null);
             return;
           }
           showInstallation(Messages.get("tables.vpmu.install_confirm", game.getRom()));
@@ -141,13 +149,72 @@ public class VpmuSupport {
         });
   }
 
-  private static void openRomDialog(@NonNull GameRepresentation game, @NonNull VpmuRomInfo info) {
+  /**
+   * Starts the job and remembers the input, so that it does not have to be entered again if a key is missing or wrong.
+   */
+  @NonNull
+  public static JobDescriptor createRom(@NonNull VpmuRomRequest request) throws Exception {
+    JobDescriptor job = client.getVpmuService().createRom(request.game().getId(), request.options());
+    if (job.getUuid() != null && job.getError() == null) {
+      requests.put(job.getUuid(), request);
+    }
+    return job;
+  }
+
+  /**
+   * Opens the dialog again for jobs of this client that failed because of a missing or wrong key.
+   */
+  public static void romJobFinished() {
+    if (requests.isEmpty()) {
+      return;
+    }
+    JFXFuture.supplyAsync(() -> client.getJobsService().getJobs())
+        .thenAcceptLater(jobs -> {
+          for (JobDescriptor job : jobs) {
+            if (!job.isFinished() && !job.isCancelled()) {
+              continue;
+            }
+            VpmuRomRequest request = requests.remove(job.getUuid());
+            if (request != null && !job.isCancelled() && VpmuRomOptions.KEY_ERROR.equals(job.getUserData())) {
+              askForKeys(request, job.getError());
+            }
+          }
+        })
+        .onErrorLater(e -> LOG.error("Failed to read the VPMU jobs: {}", e.getMessage(), e));
+  }
+
+  private static void askForKeys(@NonNull VpmuRomRequest request, @NonNull String error) {
+    JFXFuture.supplyAsync(() -> client.getVpmuService().getRomInfo(request.game().getId()))
+        .thenAcceptLater(info -> openRomDialog(request.game(), info, request, error))
+        .onErrorLater(e -> {
+          deleteUploads(request.options().getUploads());
+          showError("Failed to load the VPMU info", request.game(), e);
+        });
+  }
+
+  private static void deleteUploads(@NonNull List<String> uploads) {
+    if (!uploads.isEmpty()) {
+      JFXFuture.runAsync(() -> uploads.forEach(id -> client.getVpmuService().deleteUpload(id)))
+          .onErrorLater(e -> LOG.warn("Failed to delete the VPMU uploads: {}", e.getMessage()));
+    }
+  }
+
+  /**
+   * @param failed the request that failed because of its keys, null for a new one
+   * @param error  the reason of the failure
+   */
+  private static void openRomDialog(@NonNull GameRepresentation game, @NonNull VpmuRomInfo info, @Nullable VpmuRomRequest failed, @Nullable String error) {
     Stage stage = Dialogs.createStudioDialogStage(VpmuRomDialogController.class, "dialog-vpmu-rom.fxml", Messages.get("dialog.vpmu_rom"));
     VpmuRomDialogController controller = (VpmuRomDialogController) stage.getUserData();
     controller.setData(stage, game, info);
+    if (failed != null) {
+      controller.setFailedRequest(failed, error);
+    }
     FXResizeHelper.install(stage, 30, 6);
     stage.setMinWidth(600);
     stage.setMinHeight(400);
     stage.showAndWait();
+    // the server has kept them for the next attempt
+    deleteUploads(controller.getUnusedUploads());
   }
 }

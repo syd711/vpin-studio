@@ -188,6 +188,26 @@ public class VpxInputService {
     return modifier >= 0 && modifier < SDL_MODIFIERS_TO_DIK.length ? SDL_MODIFIERS_TO_DIK[modifier] : 0;
   }
 
+  /**
+   * @return the SDL scan code of a DirectInput code, 0 if there is none
+   */
+  static int toSdlCode(int directInputCode) {
+    if (directInputCode <= 0) {
+      return 0;
+    }
+    for (int i = 0; i < SDL_TO_DIK.length; i++) {
+      if (SDL_TO_DIK[i] == directInputCode) {
+        return i;
+      }
+    }
+    for (int i = 0; i < SDL_MODIFIERS_TO_DIK.length; i++) {
+      if (SDL_MODIFIERS_TO_DIK[i] == directInputCode) {
+        return SDL_LCTRL + i;
+      }
+    }
+    return 0;
+  }
+
   private static int parseInt(@Nullable String value, int defaultValue) {
     try {
       return value == null ? defaultValue : Integer.parseInt(value.strip());

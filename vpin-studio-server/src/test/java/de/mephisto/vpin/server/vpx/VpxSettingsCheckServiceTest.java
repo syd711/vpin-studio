@@ -9,6 +9,7 @@ import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.FolderKind;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.SetBy;
 import de.mephisto.vpin.restclient.vpx.VpxSettingsCheck.Severity;
 import de.mephisto.vpin.server.games.Game;
+import de.mephisto.vpin.server.dof.DOFService;
 import de.mephisto.vpin.server.emulators.EmulatorService;
 import de.mephisto.vpin.server.games.GameEmulator;
 import de.mephisto.vpin.server.system.SystemService;
@@ -39,6 +40,7 @@ public class VpxSettingsCheckServiceTest {
   private SystemService systemService;
   private VPinMameService vPinMameService;
   private EmulatorService emulatorService;
+  private DOFService dofService;
   private File vpx;
   private File mame;
   private File tables;
@@ -73,6 +75,8 @@ public class VpxSettingsCheckServiceTest {
     ReflectionTestUtils.setField(service, "systemService", systemService);
     emulatorService = mock(EmulatorService.class);
     ReflectionTestUtils.setField(service, "emulatorService", emulatorService);
+    dofService = mock(DOFService.class);
+    ReflectionTestUtils.setField(service, "dofService", dofService);
   }
 
   private GameEmulator emulator(String version, String script) {
@@ -166,6 +170,74 @@ public class VpxSettingsCheckServiceTest {
     assertThat(used).content().contains("Mapping.LeftFlipper = Key;100").contains("DayNight = 40");
     assertThat(codes(service.check(emulator))).doesNotContain(Code.INPUT_SETTINGS_IGNORED);
     assertThat(codes(service.check(emulator("10.9.0", "VPinballX64.exe -play")))).doesNotContain(Code.INPUT_SETTINGS_IGNORED);
+  }
+
+  /** VPX 10.9 copies the ini of VPX 10.8 with its first start */
+  @Test
+  void keysOfVpx108_areConverted() throws Exception {
+    File ini = writeIni("appdata/VPinballX/10.9/VPinballX.ini",
+        "[Player]\nLockbarKey = 35\nTiltSensCB = 0\nSimulatedPlumb = \nPlungerAxis = 3\n\n[Input]\nMapping.Lockbar = \nMapping.Start = Key;99\n");
+    GameEmulator emulator = emulator("10.9.0", "");
+
+    VpxSettingsCheck check = service.check(emulator);
+    assertThat(codes(check)).contains(Code.INPUT_SENSORS_UNSET);
+    assertThat(check.getFindings()).filteredOn(f -> f.getCode() == Code.INPUT_SETTINGS_LEGACY).singleElement()
+        .satisfies(f -> assertThat(f.getArgs()).containsExactly("2", ini.getAbsolutePath(), "Lockbar: H\n[Player] SimulatedPlumb = 0"));
+
+    vpxRunning = true;
+    assertThatThrownBy(() -> service.fix(emulator, Code.INPUT_SETTINGS_LEGACY)).isInstanceOf(IllegalStateException.class);
+    vpxRunning = false;
+    assertThat(service.fix(emulator, Code.INPUT_SETTINGS_LEGACY)).isTrue();
+    assertThat(ini).content().contains("Mapping.Lockbar = Key;11", "Mapping.Start = Key;99", "SimulatedPlumb = 0", "LockbarKey = 35");
+    assertThat(new File(ini.getParentFile(), "VPinballX.ini.studio.bak")).exists();
+    assertThat(codes(service.check(emulator))).doesNotContain(Code.INPUT_SETTINGS_LEGACY);
+    assertThat(service.fix(emulator, Code.INPUT_SETTINGS_LEGACY)).isFalse();
+  }
+
+  @Test
+  void keysOfVpx108_areReadFromTheOldIni() throws Exception {
+    File old = writeIni("appdata/VPinballX/VPinballX.ini", "[Player]\nStartGameKey = 3\n");
+    File used = writeIni("appdata/VPinballX/10.9/VPinballX.ini", "[Player]\nDayNight = 10\n");
+    GameEmulator emulator = emulator("10.9.0", "");
+    assertThat(service.fix(emulator, Code.INPUT_SETTINGS_LEGACY)).isTrue();
+    assertThat(used).content().contains("Mapping.Start = Key;31");
+    assertThat(old).content().isEqualTo("[Player]\nStartGameKey = 3\n");
+
+    writeIni("appdata/VPinballX/10.8/VPinballX.ini", "[Player]\nStartGameKey = 3\nSoundDevice = 1\n");
+    assertThat(codes(service.check(emulator("10.8.1.3788", "")))).doesNotContain(Code.INPUT_SETTINGS_LEGACY, Code.SOUND_DEVICE_INVALID);
+  }
+
+  @Test
+  void numericSoundDevices_areReset() throws Exception {
+    File ini = writeIni("appdata/VPinballX/10.9/VPinballX.ini", "[Player]\nSoundDevice = 1\nSoundDeviceBG = Speakers 2\n");
+    GameEmulator emulator = emulator("10.9.0", "");
+    assertThat(service.check(emulator).getFindings()).filteredOn(f -> f.getCode() == Code.SOUND_DEVICE_INVALID).singleElement()
+        .satisfies(f -> assertThat(f.getArgs()).containsExactly("SoundDevice = 1"));
+    assertThat(service.fix(emulator, Code.SOUND_DEVICE_INVALID)).isTrue();
+    assertThat(ini).content().doesNotContain("SoundDevice = 1").contains("SoundDeviceBG = Speakers 2");
+    assertThat(codes(service.check(emulator))).doesNotContain(Code.SOUND_DEVICE_INVALID);
+  }
+
+  @Test
+  void dofPluginOff_isEnabledWithTheExistingConfig() throws Exception {
+    File ini = writeIni("appdata/VPinballX/10.9/VPinballX.ini", "");
+    File config = tempDir.resolve("DirectOutput/Config").toFile();
+    File target = new File(ini.getParentFile(), "directoutputconfig");
+    GameEmulator emulator = emulator("10.9.0", "");
+    assertThat(codes(service.check(emulator))).doesNotContain(Code.DOF_PLUGIN_OFF);
+
+    when(dofService.isVpxPluginNeeded(org.mockito.ArgumentMatchers.eq(emulator), org.mockito.ArgumentMatchers.any())).thenReturn(true);
+    when(dofService.getCopyableConfigFolder()).thenReturn(config);
+    FolderCheck row = folder(service.check(emulator), FolderKind.DOF);
+    assertThat(row.getCode()).isEqualTo(Code.DOF_PLUGIN_OFF);
+    assertThat(row.getArgs()).containsExactly(config.getAbsolutePath(), target.getAbsolutePath());
+
+    assertThat(service.fix(emulator, Code.DOF_PLUGIN_OFF)).isTrue();
+    org.mockito.Mockito.verify(dofService).copyConfig(target);
+    assertThat(ini).content().contains("[Plugin.DOF]", "Enable = 1");
+    // the mock has not copied anything
+    assertThat(folder(service.check(emulator), FolderKind.DOF).getArgs())
+        .containsExactly(ini.getParent(), config.getAbsolutePath(), target.getAbsolutePath());
   }
 
   @Test

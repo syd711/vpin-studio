@@ -93,6 +93,10 @@ final class McpSecrets {
     }
   }
 
+  static boolean isSecretName(String name) {
+    return SECRET_NAME.matcher(name).matches();
+  }
+
   static boolean isSecret(Field field) {
     if (field.isAnnotationPresent(Secret.class)) {
       return true;
@@ -101,7 +105,7 @@ final class McpSecrets {
     if (type.isPrimitive() || type == Boolean.class || Number.class.isAssignableFrom(type) || type.isEnum()) {
       return false; //e.g. "passwordSet" or "apiKey1Enabled" are flags, not secrets
     }
-    return SECRET_NAME.matcher(field.getName()).matches();
+    return isSecretName(field.getName());
   }
 
   //-------------------------------- reflection -------------------------------------------------------

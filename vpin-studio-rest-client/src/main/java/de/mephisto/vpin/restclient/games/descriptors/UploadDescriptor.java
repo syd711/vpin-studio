@@ -62,6 +62,11 @@ public class UploadDescriptor {
   @Nullable
   private Boolean copySharedRomFiles;
 
+  /**
+   * Whether a replaced table keeps its .ini and .nix files, the ones of the upload are only installed if it has none.
+   */
+  private boolean keepTableSettings = false;
+
   private boolean backupRestoreMode = false;
 
   private List<String> excludedFiles = new ArrayList<>();
@@ -85,6 +90,14 @@ public class UploadDescriptor {
 
   public void setImportMedias(boolean importMedias) {
     this.importMedias = importMedias;
+  }
+
+  public boolean isKeepTableSettings() {
+    return keepTableSettings;
+  }
+
+  public void setKeepTableSettings(boolean keepTableSettings) {
+    this.keepTableSettings = keepTableSettings;
   }
 
   public boolean isBackupRestoreMode() {

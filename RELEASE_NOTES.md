@@ -19,6 +19,14 @@
 - **Input Settings**: The VPX settings in the System Manager detect plunger, nudge and button settings that have been saved
   into a `VPinballX.ini` your frontend does not use, and copy them to the right one.
   (inspired by [Ltek/vpx-migration-wizard](https://github.com/Ltek/vpx-migration-wizard))
+- **Keys of VPX 10.8**: VPX 10.9 ignores the keys and the tilt setting of VPX 10.8. The VPX settings in the System Manager show
+  which ones are missing and convert them. Settings you have made in VPX 10.9 are kept. Plunger and nudge have to be set up in
+  VPX (F12).
+- **DOF Plugin**: If DOF is installed but the DOF plugin of VPX 10.9 is off, you are notified in the plugin list and the DOF
+  preferences. The plugin can be enabled with a copy of your existing DOF config, without an API key.
+- **Sound Devices**: Sound device settings of older versions are reported, VPX 10.9 uses the default device of Windows for them.
+- **AI Assistants**: New tools check the VPX settings, fix their findings and enable VPX plugins. The changes need the "Settings"
+  permission.
 - **Score Displays**: Invalid `.nix` files are reported with the line number.
   (inspired by [Ltek/vpx-migration-wizard](https://github.com/Ltek/vpx-migration-wizard))
 
@@ -29,6 +37,8 @@
 - **Create ROM**: The dialog shows which files and how many keys a machine needs, the size of the download, and a link to the
   page of the manufacturer. The zip files of Barrels of Fun (Dune, Winchester Mystery House) can be selected directly.
   (inspired by [Ltek/vpmu-manager](https://github.com/Ltek/vpmu-manager))
+- **Encrypted Software**: The passphrase and the key of a machine have separate fields, and the dialog warns you if one is empty. If
+  VPMU reports a missing or wrong key, the dialog opens again with your input. Uploaded files do not have to be uploaded again.
 - **Validations**: The status icon shows if a table needs the VPMU plugin and it is missing or disabled, if the screen of the
   machine has no layout for the ScoreView, and if the script still uses the old start of VPMU. All of them can be fixed from there.
   (inspired by [Ltek/vpmu-manager](https://github.com/Ltek/vpmu-manager))
@@ -39,6 +49,12 @@
 
 - **Table Data**: The `.info` file of VPX 10.9 tables is listed in the "Table Files" of the sidebar and can be edited there, like the
   `.ini` file. The entries in the "Maintenance" context menu have been removed.
+- **Table Updates**: If you replace a table and the upload contains an `.ini` or `.nix` file, your existing files are kept by
+  default. Deselect "Keep existing .ini and .nix files" in the upload dialog to use the ones of the upload.
+- **Existing Table Folders**: The name suggestions for the subfolder in the upload dialog list existing folders that contain the
+  same table or have a similar name, so a new version can be added next to the others. "Select existing folder…" offers all
+  other folders of the emulator.
+- **VPS Version**: The upload dialog selects the VPS version of a new table right away if there is only one for the emulator.
 - **Portable VPX Folders**: Folders selected in the VPX settings of the System Manager stay relative to the VPX folder, so the
   installation can be moved to another drive. This needs VPX 10.9 build 7565 or newer.
 - **DMD Position**: If the DMD area can't be detected on the DMD image of a VPX 10.9 backglass, e.g. after an upload, the DMD is
@@ -47,6 +63,8 @@
   (inspired by [Ltek/vpx-screen-manager](https://github.com/Ltek/vpx-screen-manager))
 - **Screen Sizes**: Screens can be resized with one click in the "Screens" view of the System Manager: "Full Size", 16:9, 16:10,
   4:3 or 4:1. "Center" centers them on the monitor.
+- **Remote Updates**: B2S Server, B2S Pro, DOFLinx, VPinMAME, FlexDMD and DOF can also be installed and updated from a remote
+  client. The tab shows if something has to be started on the cabinet afterwards. DOFLinx can also be restarted remotely.
 - **Component Updates**: "Simulate" and "Install" list the new, overwritten and kept files in groups that can be filtered, like the
   comparison.
 - **Table Issues**: The popover of the status icon stays open if an issue is dismissed. The issue fades out and the popover gets
@@ -62,8 +80,14 @@
 - **VPMU Plugin**: The plugin of an own VPMU 1.4.8 installation is recognized and no longer replaced.
   (inspired by [Ltek/vpmu-manager](https://github.com/Ltek/vpmu-manager))
 
+- **Server Start**: The server did not start if the tables of its database `vpin-studio.db` had more than 500 columns in total, e.g.
+  because of additional tables.
 - **Table Upload**: The dialog ignored the emulator selected in the table overview if no table was selected, so a new table could
   end up in the folder of another emulator, e.g. VPX 10.8 instead of 10.9. It also remembers the emulator of the last upload now.
+- **VPMU Uploads**: The `override.cfg` of a table upload, e.g. of Winchester Mystery House, was installed into the `cfg` folder
+  instead of next to the ROM, so the hidden window of the game could take the keyboard focus from VPX.
+- **Drop-Ins**: No error is shown anymore after an installation if installed files should be moved to a folder, but no folder is
+  selected in the client settings. The file stays in the drop-in folder.
 - **Table Filter**: The table list could show all tables after a table upload, although a playlist was still selected.
 - **Backglass Manager**: Activating another version of a backglass could fail with a "Cannot rename" error on Windows, because
   the highscore monitor was checking the temporary file at the same time.
@@ -77,6 +101,8 @@
   written by different builds of VPX 10.9.
 - **Portable VPX**: A new `VPinballX.ini` next to the executable is used right away for VPX 10.9 build 7565 and newer, VPX does
   not have to be started first.
+- **Achievements**: With live tracking, the notifications of achievements unlocked during a game were only shown after the table was
+  closed.
 - **Pause Menu**: Tables of VPX 10.8.1 could stay paused after the pause menu or the overlay was closed, if another window of VPX
   had the focus, e.g. a virtual DMD.
 

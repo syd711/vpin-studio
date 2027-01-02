@@ -385,8 +385,13 @@ public class VPinMameService implements InitializingBean {
   //--------------------------------
 
   public void installRom(UploadDescriptor uploadDescriptor, Game game, GameEmulator emulator, File tempFile, UploaderAnalysis analysis) throws IOException {
+    installRom(uploadDescriptor, game, emulator, tempFile, AssetType.ZIP, analysis);
+  }
+
+  private void installRom(UploadDescriptor uploadDescriptor, Game game, GameEmulator emulator, File tempFile, AssetType assetType,
+                          UploaderAnalysis analysis) throws IOException {
     File romFolder = game != null ? folderLookupService.getRomFolder(game) : getSharedFolder(emulator, getRomsFolder(), "roms");
-    installMameFile(uploadDescriptor, tempFile, analysis, AssetType.ZIP, romFolder, game);
+    installMameFile(uploadDescriptor, tempFile, analysis, assetType, romFolder, game);
   }
 
   public void installNvRam(UploadDescriptor uploadDescriptor, Game game, GameEmulator emulator, File tempFile, UploaderAnalysis analysis) throws IOException {
@@ -595,6 +600,30 @@ public class VPinMameService implements InitializingBean {
   }
 
   public void installCfg(UploadDescriptor uploadDescriptor, Game game, GameEmulator emulator, File tempFile, UploaderAnalysis analysis) throws IOException {
+    // VPMU reads the settings of Godot games next to the ROM
+    if (UploaderAnalysis.GODOT_OVERRIDE_CFG.equalsIgnoreCase(uploadDescriptor.getOriginalUploadFileName())) {
+      installRom(uploadDescriptor, game, emulator, tempFile, AssetType.CFG, analysis);
+      return;
+    }
+    String godotOverride = analysis.getGodotOverrideCfg();
+    if (godotOverride != null) {
+      File romFolder = game != null ? folderLookupService.getRomFolder(game) : getSharedFolder(emulator, getRomsFolder(), "roms");
+      File out = new File(romFolder, UploaderAnalysis.GODOT_OVERRIDE_CFG);
+      if (out.exists() && !out.delete()) {
+        throw new IOException("Failed to delete existing file " + out.getAbsolutePath());
+      }
+      if (PackageUtil.unpackTargetFile(tempFile, out, godotOverride)) {
+        LOG.info("Installed {}", out.getAbsolutePath());
+      }
+      else {
+        LOG.warn("Installing {} failed", out.getAbsolutePath());
+      }
+      String rom = game != null ? (StringUtils.isNotEmpty(game.getRom()) ? game.getRom() : game.getScannedRom()) : null;
+      if (godotOverride.equals(analysis.getFileNameWithPathForAssetType(AssetType.CFG, rom))) {
+        return;
+      }
+    }
+
     File cfgFolder = game != null ? folderLookupService.getCfgFolder(game) : getSharedFolder(emulator, getCfgFolder(), "cfg");
     installMameFile(uploadDescriptor, tempFile, analysis, AssetType.CFG, cfgFolder, game);
   }

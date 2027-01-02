@@ -245,6 +245,77 @@ public class UniversalUploadServiceTest {
   }
 
   @Test
+  void importFileBasedAssets_keepTableSettings(@TempDir Path tempDir) throws Exception {
+    Game game = game(tempDir);
+    Path ini = game.getIniFile().toPath();
+    Path vrIni = game.getVRIniFile().toPath();
+    Path nix = tempDir.resolve("Table.nix");
+    Files.writeString(ini, "mine");
+
+    // only the missing files are installed
+    UploadDescriptor descriptor = settingsUpload(tempDir, true);
+    importSettings(descriptor);
+    assertThat(Files.readString(ini)).isEqualTo("mine");
+    assertThat(Files.readString(vrIni)).isEqualTo("uploaded");
+    assertThat(Files.readString(nix)).isEqualTo("uploaded");
+
+    Files.writeString(vrIni, "mine");
+    Files.writeString(nix, "mine");
+    importSettings(descriptor);
+    assertThat(Files.readString(vrIni)).isEqualTo("mine");
+    assertThat(Files.readString(nix)).isEqualTo("mine");
+
+    // a restored backup always replaces them
+    descriptor.setBackupRestoreMode(true);
+    when(preferencesService.getJsonPreference(any(), any())).thenReturn(new de.mephisto.vpin.restclient.preferences.BackupRestoreSettings());
+    importSettings(descriptor);
+    assertThat(Files.readString(ini)).isEqualTo("uploaded");
+
+    Files.writeString(ini, "mine");
+    importSettings(settingsUpload(tempDir, false));
+    assertThat(Files.readString(ini)).isEqualTo("uploaded");
+    assertThat(Files.readString(vrIni)).isEqualTo("uploaded");
+    assertThat(Files.readString(nix)).isEqualTo("uploaded");
+  }
+
+  @Test
+  void importFileBasedAssets_keepTableSettings_folderFiles(@TempDir Path tempDir) throws Exception {
+    Game game = game(tempDir);
+    Files.writeString(tempDir.resolve(tempDir.getFileName() + ".ini"), "mine");
+    Files.writeString(tempDir.resolve(tempDir.getFileName() + ".nix"), "mine");
+
+    importSettings(settingsUpload(tempDir, true));
+
+    assertThat(game.getIniFile()).doesNotExist();
+    assertThat(tempDir.resolve("Table.nix")).doesNotExist();
+  }
+
+  private void importSettings(UploadDescriptor descriptor) throws Exception {
+    UploaderAnalysis analysis = new UploaderAnalysis(false, new File(descriptor.getTempFilename()));
+    analysis.analyze();
+    universalUploadService.importFileBasedAssets(descriptor, analysis, AssetType.INI);
+    universalUploadService.importFileBasedAssets(descriptor, analysis, AssetType.NIX);
+  }
+
+  private static UploadDescriptor settingsUpload(Path tempDir, boolean keep) throws IOException {
+    File archive = tempDir.resolve("update.zip").toFile();
+    try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(archive))) {
+      for (String name : new String[]{"New.vpx", "New.ini", "New.vr.ini", "New.nix"}) {
+        zip.putNextEntry(new ZipEntry(name));
+        zip.write("uploaded".getBytes(StandardCharsets.UTF_8));
+        zip.closeEntry();
+      }
+    }
+    UploadDescriptor descriptor = new UploadDescriptor();
+    descriptor.setGameId(1);
+    descriptor.setUploadType(UploadType.uploadAndReplace);
+    descriptor.setKeepTableSettings(keep);
+    descriptor.setOriginalUploadFileName("update.zip");
+    descriptor.setTempFilename(archive.getAbsolutePath());
+    return descriptor;
+  }
+
+  @Test
   void importFileBasedAssets_archiveWithoutMatchingFile_isAnError(@TempDir Path tempDir) throws Exception {
     File archive = tempDir.resolve("upload.zip").toFile();
     try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(archive))) {

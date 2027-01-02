@@ -4,6 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class VpmuRomOptions {
+  /** the user data of a failed job if a key or passphrase is missing or wrong */
+  public static final String KEY_ERROR = "VPMU_KEY_ERROR";
+
   /** the files with the software of the machine, on the computer of the server */
   private List<String> files = new ArrayList<>();
   /** the ids of uploaded files, see {@link VpmuUpload}. The server deletes them once the ROM has been created. */
@@ -12,6 +15,16 @@ public class VpmuRomOptions {
   private String key;
   /** the user agreed to the download of the third-party parts the game needs */
   private boolean download;
+  /** the uploads are not deleted if the key is missing or wrong: the client uses them again, or deletes them itself */
+  private boolean keepUploadsOnKeyError;
+
+  public boolean isKeepUploadsOnKeyError() {
+    return keepUploadsOnKeyError;
+  }
+
+  public void setKeepUploadsOnKeyError(boolean keepUploadsOnKeyError) {
+    this.keepUploadsOnKeyError = keepUploadsOnKeyError;
+  }
 
   public List<String> getFiles() {
     return files;

@@ -168,6 +168,11 @@ public class TabB2SController extends AbstractComponentTab implements Initializa
   }
 
   @Override
+  protected String getRemoteInstallHint() {
+    return Messages.get("components.remote_hint.b2s");
+  }
+
+  @Override
   protected String getVpx109HintKey() {
     return "components.vpx109_hint.b2s";
   }

@@ -45,7 +45,8 @@ public class TabMameController extends AbstractComponentTab implements Initializ
 
   @Override
   public void postProcessing(boolean simulate) {
-    if (!simulate) {
+    // the setup has to run on the cabinet
+    if (!simulate && client.getSystemService().isLocal()) {
       File file = new File(component.getTargetFolder(), "Setup64.exe");
       SystemCommandExecutor executor = new SystemCommandExecutor(Arrays.asList(file.getName()));
       executor.setDir(file.getParentFile());
@@ -58,6 +59,11 @@ public class TabMameController extends AbstractComponentTab implements Initializ
     String warning = super.getInstallWarning();
     // the PinMAME plugin falls back to the folders of the registered VPinMAME
     return warning != null && !component.isInstalled() ? warning + "\n" + Messages.get("components.not_needed.vpinmame_warning") : warning;
+  }
+
+  @Override
+  protected String getRemoteInstallHint() {
+    return Messages.get("components.remote_hint.vpinmame");
   }
 
   @Override

@@ -258,6 +258,16 @@
                                                 <Tooltip prefWidth="320.0" text="%tables.table_upload.keep_existing_display_name_description" wrapText="true" />
                                              </tooltip>
                                           </CheckBox>
+                                          <VBox>
+                                             <children>
+                                                <CheckBox fx:id="keepSettingsCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.keep_settings">
+                                                   <tooltip>
+                                                      <Tooltip prefWidth="320.0" text="%tables.table_upload.keep_settings_description" wrapText="true" />
+                                                   </tooltip>
+                                                </CheckBox>
+                                                <Label fx:id="keepSettingsHint" styleClass="sm-small, sm-checkbox-hint" wrapText="true" />
+                                             </children>
+                                          </VBox>
                                           <CheckBox fx:id="backupTableOnOverwriteCheckbox" mnemonicParsing="false" styleClass="sm-accent-checkbox, sm-text" text="%tables.table_upload.back_up_current_table_first">
                                              <tooltip>
                                                 <Tooltip prefWidth="320.0" text="%tables.table_upload.back_up_current_table_first_description" wrapText="true" />

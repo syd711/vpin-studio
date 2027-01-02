@@ -605,6 +605,9 @@ public class TablesController implements Initializable, StudioFXController, Stud
   @Override
   public void jobFinished(@NonNull JobFinishedEvent event) {
     JobType jobType = event.getJobType();
+    if (jobType.equals(JobType.VPMU_ROM)) {
+      VpmuSupport.romJobFinished();
+    }
     if (jobType.equals(JobType.PUP_INSTALL) || jobType.equals(JobType.ALTSOUND_INSTALL) || jobType.equals(JobType.ALTSOUND_GENERATE) || jobType.equals(JobType.ALTCOLOR_INSTALL)
         || jobType.equals(JobType.VPMU_ROM)) {
       Platform.runLater(() -> {

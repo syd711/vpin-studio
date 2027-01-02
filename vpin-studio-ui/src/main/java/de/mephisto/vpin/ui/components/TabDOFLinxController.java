@@ -15,6 +15,7 @@ import javafx.fxml.Initializable;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -84,25 +85,31 @@ public class TabDOFLinxController extends AbstractComponentTab implements Initia
   }
 
   private void openIniEditor() {
-    String installFolder = component.getTargetFolder();
-    if (!StringUtils.isEmpty(installFolder)) {
-      File folder = new File(installFolder);
-      if (folder.exists()) {
-        try {
-          boolean b = Dialogs.openTextEditor(new TextEditorFile(TextEditorFileTypes.DOFLinxINI), "DOFLinx.INI");
-          if (b) {
-            onReload();
-          }
+    if (isFolderAvailable(component.getTargetFolder())) {
+      try {
+        boolean b = Dialogs.openTextEditor(new TextEditorFile(TextEditorFileTypes.DOFLinxINI), "DOFLinx.INI");
+        if (b) {
+          onReload();
         }
-        catch (Exception e) {
-          LOG.error("Failed to open DOFLinx.INI file: " + e.getMessage(), e);
-          WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.failed_to_open_doflinx_ini_file", e.getMessage()));
-        }
-        return;
       }
+      catch (Exception e) {
+        LOG.error("Failed to open DOFLinx.INI file: " + e.getMessage(), e);
+        WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("msg.failed_to_open_doflinx_ini_file", e.getMessage()));
+      }
+      return;
     }
 
     WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), Messages.get("dialog.invalid_or_no_doflinx_installation_folder_set"));
+  }
+
+  /**
+   * The folder is located on the cabinet, so remote clients have to ask the server.
+   */
+  private static boolean isFolderAvailable(@Nullable String installFolder) {
+    if (StringUtils.isEmpty(installFolder)) {
+      return false;
+    }
+    return client.getSystemService().isLocal() ? new File(installFolder).exists() : client.getDofLinxService().isValid();
   }
 
   @FXML
@@ -130,13 +137,13 @@ public class TabDOFLinxController extends AbstractComponentTab implements Initia
     try {
       String installFolder = component.getTargetFolder();
       if (!StringUtils.isEmpty(installFolder)) {
-        File folder = new File(installFolder);
-        openFolderButton.setDisable(!folder.exists());
-        iniBtn.setDisable(!folder.exists());
+        boolean available = isFolderAvailable(installFolder);
+        openFolderButton.setDisable(!available);
+        iniBtn.setDisable(!available);
 
         boolean running = client.getDofLinxService().isRunning();
         stopBtn.setDisable(!running);
-        restartBtn.setDisable(!folder.exists());
+        restartBtn.setDisable(!available);
 
         File exe = new File(installFolder, "DOFLinxConfig.exe");
         configBtn.setDisable(!exe.exists());

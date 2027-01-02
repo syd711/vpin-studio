@@ -307,7 +307,6 @@ public class TabVpxController extends AbstractComponentTab implements Initializa
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     super.initialize();
-    componentUpdateController.setLocalInstallOnly(false);
 
     emulatorSeparator.managedProperty().bind(emulatorSeparator.visibleProperty());
     emulatorLabel.managedProperty().bind(emulatorLabel.visibleProperty());

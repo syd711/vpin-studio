@@ -12,9 +12,11 @@ import de.mephisto.vpin.restclient.vpmu.VpmuRomSet;
 import de.mephisto.vpin.restclient.vpmu.VpmuRomSets;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.jobs.JobPoller;
+import de.mephisto.vpin.ui.tables.VpmuSupport;
 import de.mephisto.vpin.ui.util.ProgressDialog;
 import de.mephisto.vpin.ui.util.ProgressResultModel;
 import de.mephisto.vpin.ui.util.StudioFileChooser;
+import javafx.application.Platform;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
@@ -25,6 +27,7 @@ import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.RadioButton;
 import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
@@ -43,6 +46,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.ResourceBundle;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Creates the ROM of a table with VPMU from the software of the machine.
@@ -110,7 +114,19 @@ public class VpmuRomDialogController implements Initializable, DialogController 
   private VBox keyBox;
 
   @FXML
-  private TextArea keyText;
+  private TextField keyText;
+
+  @FXML
+  private VBox gameKeyBox;
+
+  @FXML
+  private TextField gameKeyText;
+
+  @FXML
+  private HBox keyErrorBox;
+
+  @FXML
+  private Label keyErrorLabel;
 
   @FXML
   private Label keyLabel;
@@ -133,6 +149,11 @@ public class VpmuRomDialogController implements Initializable, DialogController 
   private boolean remote;
   @Nullable
   private String supportPage;
+  /** the request that failed because of its keys */
+  @Nullable
+  private VpmuRomRequest failedRequest;
+  /** the files of the failed request are still on the server */
+  private List<String> keptUploads = List.of();
 
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
@@ -144,6 +165,9 @@ public class VpmuRomDialogController implements Initializable, DialogController 
     sourceBox.managedProperty().bind(sourceBox.visibleProperty());
     remoteHint.managedProperty().bind(remoteHint.visibleProperty());
     chooseBtn.managedProperty().bind(chooseBtn.visibleProperty());
+    gameKeyBox.managedProperty().bind(gameKeyBox.visibleProperty());
+    keyErrorBox.managedProperty().bind(keyErrorBox.visibleProperty());
+    keyErrorBox.setVisible(false);
     keyBox.managedProperty().bind(keyBox.visibleProperty());
     downloadBox.managedProperty().bind(downloadBox.visibleProperty());
     createBtn.disableProperty().bind(filesText.textProperty().map(StringUtils::isBlank));
@@ -166,7 +190,8 @@ public class VpmuRomDialogController implements Initializable, DialogController 
     machineLabel.setText(exact != null ? exact.title() + " (" + exact.system() + ")" : set != null ? set.system() : "-");
     playedByLabel.setText(Messages.get(playedByVpmu ? "tables.vpmu.played_by_vpmu" : "tables.vpmu.played_by_pinmame"));
     keyBox.setVisible(set != null && set.needsKey());
-    keyLabel.setText(Messages.get(set != null && set.keys() > 1 ? "tables.vpmu.two_keys" : "tables.vpmu.key"));
+    gameKeyBox.setVisible(set != null && set.keys() > 1);
+    keyLabel.setText(Messages.get(set != null && set.keys() > 1 ? "tables.vpmu.passphrase" : "tables.vpmu.key"));
     downloadBox.setVisible(set != null && set.downloadNeeded());
     downloadSizeLabel.setVisible(set != null && set.downloadSize() > 0);
     downloadSizeLabel.setText(set != null ? Messages.get("tables.vpmu.download_size", String.valueOf(set.downloadSize())) : null);
@@ -195,6 +220,36 @@ public class VpmuRomDialogController implements Initializable, DialogController 
       refreshSource();
     });
     refreshSource();
+  }
+
+  /**
+   * Shows why the keys of the former attempt did not work, and its input.
+   */
+  public void setFailedRequest(@NonNull VpmuRomRequest request, @Nullable String error) {
+    failedRequest = request;
+    if (!keyBox.isVisible()) {
+      // not known as encrypted: VPMU tells in the error what it needs
+      keyBox.setVisible(true);
+      gameKeyBox.setVisible(true);
+    }
+    keyErrorLabel.setText(error);
+    keyErrorBox.setVisible(true);
+    keyText.setText(request.keys().get(0));
+    gameKeyText.setText(request.keys().get(1));
+    downloadCheckbox.setSelected(request.options().isDownload());
+    // clears the files
+    (request.upload() ? uploadRadio : cabinetRadio).setSelected(true);
+    filesText.setText(String.join("\n", request.paths()));
+    keptUploads = request.options().getUploads();
+    Platform.runLater(keyText::requestFocus);
+  }
+
+  /**
+   * @return the uploads of the failed request that have not been used again
+   */
+  @NonNull
+  public List<String> getUnusedUploads() {
+    return keptUploads;
   }
 
   /**
@@ -287,7 +342,19 @@ public class VpmuRomDialogController implements Initializable, DialogController 
 
   @FXML
   private void onCreateClick(ActionEvent e) {
-    if (info.isRomExists()) {
+    List<String> keys = keyBox.isVisible() ? List.of(getText(keyText), gameKeyBox.isVisible() ? getText(gameKeyText) : "") : List.of("", "");
+    boolean keyMissing = keyBox.isVisible() && (keys.get(0).isEmpty() || (gameKeyBox.isVisible() && keys.get(1).isEmpty()));
+    if (keyMissing) {
+      Optional<ButtonType> result = WidgetFactory.showConfirmation(stage, Messages.get("tables.vpmu.key_missing_confirm"),
+          Messages.get("tables.vpmu.key_missing_confirm_hint"), null, Messages.get("tables.vpmu.key_missing_continue"));
+      if (result.isEmpty() || !result.get().equals(ButtonType.OK)) {
+        (keys.get(0).isEmpty() ? keyText : gameKeyText).requestFocus();
+        return;
+      }
+    }
+
+    // already confirmed for the failed attempt
+    if (info.isRomExists() && failedRequest == null) {
       Optional<ButtonType> result = WidgetFactory.showConfirmation(stage, Messages.get("tables.vpmu.replace_confirm", info.getRom()),
           Messages.get("tables.vpmu.replace_confirm_hint"), null, Messages.get("tables.vpmu.replace"));
       if (result.isEmpty() || !result.get().equals(ButtonType.OK)) {
@@ -298,23 +365,30 @@ public class VpmuRomDialogController implements Initializable, DialogController 
     VpmuRomOptions options = new VpmuRomOptions();
     // paths copied from the Windows Explorer are quoted
     List<String> paths = filesText.getText().lines().map(line -> StringUtils.strip(line.strip(), "\"")).filter(line -> !line.isBlank()).distinct().toList();
-    if (remote && uploadRadio.isSelected()) {
-      List<String> uploads = upload(paths);
+    boolean upload = remote && uploadRadio.isSelected();
+    if (upload) {
+      boolean reuse = !keptUploads.isEmpty() && failedRequest != null && failedRequest.paths().equals(paths);
+      List<String> uploads = reuse ? keptUploads : upload(paths);
       if (uploads == null) {
         return;
       }
       options.setUploads(uploads);
+      if (reuse) {
+        // the server deletes them from now on
+        keptUploads = List.of();
+      }
     }
     else {
       options.setFiles(paths);
     }
-    options.setKey(keyBox.isVisible() ? keyText.getText() : null);
+    options.setKey(Stream.of(keys.get(0), keys.get(1)).filter(key -> !key.isEmpty()).collect(Collectors.joining("\n")));
+    options.setKeepUploadsOnKeyError(true);
     options.setDownload(downloadBox.isVisible() && downloadCheckbox.isSelected());
 
-    int gameId = game.getId();
+    VpmuRomRequest request = new VpmuRomRequest(game, options, paths, keys, upload);
     JFXFuture.supplyAsync(() -> {
           try {
-            return Studio.client.getVpmuService().createRom(gameId, options);
+            return VpmuSupport.createRom(request);
           }
           catch (Exception ex) {
             throw new IllegalStateException(ex.getMessage(), ex);
@@ -332,6 +406,11 @@ public class VpmuRomDialogController implements Initializable, DialogController 
           LOG.error("Failed to start the ROM creation: {}", ex.getMessage(), ex);
           WidgetFactory.showAlert(stage, Messages.get("common.error"), ex.getMessage());
         });
+  }
+
+  @NonNull
+  private static String getText(@NonNull TextField field) {
+    return StringUtils.trimToEmpty(field.getText());
   }
 
   @Override

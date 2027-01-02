@@ -32,9 +32,15 @@ public class TabFlexDMDController extends AbstractComponentTab implements Initia
 
   @Override
   public void postProcessing(boolean simulate) {
-    if (!simulate) {
+    // nobody may be at the cabinet to close the window
+    if (!simulate && client.getSystemService().isLocal()) {
       onFlexDMD();
     }
+  }
+
+  @Override
+  protected String getRemoteInstallHint() {
+    return Messages.get("components.remote_hint.flexdmd");
   }
 
   @Override

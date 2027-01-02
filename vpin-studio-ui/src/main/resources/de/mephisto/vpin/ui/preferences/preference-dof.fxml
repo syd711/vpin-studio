@@ -98,6 +98,14 @@
                               <Insets top="8.0" />
                            </VBox.margin>
                         </Label>
+                        <Label fx:id="vpxDofOffHint" managed="false" styleClass="sm-text, sm-version-warn" visible="false" wrapText="true">
+                           <graphic>
+                              <FontIcon iconLiteral="mdi2a-alert-outline" iconSize="16" styleClass="c-icon-warn" />
+                           </graphic>
+                           <VBox.margin>
+                              <Insets top="8.0" />
+                           </VBox.margin>
+                        </Label>
                         <VBox fx:id="vpxFoldersBox" spacing="10.0">
                            <VBox.margin>
                               <Insets top="12.0" />

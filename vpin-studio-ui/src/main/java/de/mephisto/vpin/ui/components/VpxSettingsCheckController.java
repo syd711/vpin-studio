@@ -523,7 +523,7 @@ public class VpxSettingsCheckController {
     Map<View, Boolean> views = new LinkedHashMap<>();
 
     addToView(View.SETTINGS, iniSection(check));
-    views.put(View.SETTINGS, check.getFindings().stream().anyMatch(f -> f.getCode() == Code.LAUNCH_OPTION_UNRESOLVED || f.getCode() == Code.INPUT_SETTINGS_IGNORED));
+    views.put(View.SETTINGS, check.getFindings().stream().anyMatch(f -> f.getCode() == Code.LAUNCH_OPTION_UNRESOLVED || getIniFixText(f.getCode()) != null));
     if (!check.isPluginsSupported()) {
       addToView(View.SETTINGS, findingRow(Severity.INFO, Messages.get(KEY + "no_plugins")));
       addToView(View.TABLES, tablesFolderSection());
@@ -628,16 +628,30 @@ public class VpxSettingsCheckController {
       section.getChildren().add(iniMissingRow("plugins_ini_missing", check));
     }
     for (VpxSettingsCheck.Finding finding : check.getFindings()) {
-      if (finding.getCode() == Code.INI_NOT_CREATED || finding.getCode() == Code.LAUNCH_OPTION_UNRESOLVED || finding.getCode() == Code.INI_IGNORED) {
+      if (finding.getCode() == Code.INI_NOT_CREATED || finding.getCode() == Code.LAUNCH_OPTION_UNRESOLVED || finding.getCode() == Code.INI_IGNORED
+          || finding.getCode() == Code.INPUT_SENSORS_UNSET) {
         section.getChildren().add(findingRow(finding.getSeverity(), findingText(finding.getCode(), finding.getArgs())));
       }
-      else if (finding.getCode() == Code.INPUT_SETTINGS_IGNORED) {
-        Button fix = fixButton(Messages.get(KEY + "copy_input_settings"));
+      else if (getIniFixText(finding.getCode()) != null) {
+        Button fix = fixButton(Messages.get(KEY + getIniFixText(finding.getCode())));
         fix.setOnAction(e -> onFix(fix, finding.getCode(), VpxSettingsCheck.getFixDescription(finding.getCode(), finding.getArgs())));
         section.getChildren().add(new VBox(6, findingRow(finding.getSeverity(), findingText(finding.getCode(), finding.getArgs())), fix));
       }
     }
     return section;
+  }
+
+  /**
+   * @return the key of the button text for the findings of the settings file with a fix, null for all others
+   */
+  @Nullable
+  private static String getIniFixText(Code code) {
+    return switch (code) {
+      case INPUT_SETTINGS_IGNORED -> "copy_input_settings";
+      case INPUT_SETTINGS_LEGACY -> "import_input_settings";
+      case SOUND_DEVICE_INVALID -> "reset_sound_device";
+      default -> null;
+    };
   }
 
   /**

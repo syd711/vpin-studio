@@ -191,7 +191,9 @@ public class MediaUploadArchiveItem extends BaseLoadingModel<String, MediaUpload
       }
       else if (asset.equals(AssetType.CFG)) {
         this.assetType = asset;
-        this.targetDisplayName = getTarget(UploadTargets::getCfgFolder, Messages.get("dialog.vpinmame_folder", "cfg"));
+        this.targetDisplayName = UploaderAnalysis.GODOT_OVERRIDE_CFG.equalsIgnoreCase(FilenameUtils.getName(fileNameWithPath))
+            ? getTarget(UploadTargets::getRomFolder, Messages.get("dialog.vpinmame_folder", "roms"))
+            : getTarget(UploadTargets::getCfgFolder, Messages.get("dialog.vpinmame_folder", "cfg"));
         LOG.info(fileNameWithPath + ": " + assetType.name());
       }
       else if (asset.equals(AssetType.FPL) && uploaderAnalysis.validateAssetTypeInArchive(AssetType.FPL) == null) {
