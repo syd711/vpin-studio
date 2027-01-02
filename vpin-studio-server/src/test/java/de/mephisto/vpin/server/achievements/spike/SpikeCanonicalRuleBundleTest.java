@@ -90,6 +90,80 @@ class SpikeCanonicalRuleBundleTest {
   }
 
   @Test
+  void fixedScoreTiersMatchReviewedFactoryBenchmarkCalibration() throws Exception {
+    Map<String, List<Long>> thresholds = Map.of(
+        "gbust_117", List.of(50_000_000L, 100_000_000L, 200_000_000L, 300_000_000L),
+        "gbust_117h", List.of(50_000_000L, 100_000_000L, 200_000_000L, 300_000_000L),
+        "got_137", List.of(200_000_000L, 400_000_000L, 750_000_000L, 1_100_000_000L),
+        "got_137h", List.of(200_000_000L, 400_000_000L, 750_000_000L, 1_100_000_000L),
+        "kiss15_141", List.of(20_000_000L, 40_000_000L, 75_000_000L, 115_000_000L),
+        "kiss15_141h", List.of(20_000_000L, 40_000_000L, 75_000_000L, 115_000_000L),
+        "pabst_101", List.of(500L, 1_000L, 2_000L, 3_000L),
+        "primus_103", List.of(500L, 1_000L, 2_000L, 3_000L),
+        "wnbjm_155", List.of(500L, 1_000L, 2_000L, 3_000L));
+    List<String> tiers = List.of("Bronze", "Silver", "Gold", "Platinum");
+    for (var entry : thresholds.entrySet()) {
+      String rom = entry.getKey();
+      var scoreRules = bundle.getRules(rom).stream()
+          .filter(rule -> RuleCondition.SCORE_AT_LEAST.equals(rule.getCondition().getType())).toList();
+      assertEquals(4, scoreRules.size(), rom);
+      Map<String, AchievementRule> byTitle = new HashMap<>();
+      scoreRules.forEach(rule -> byTitle.put(rule.getTitle(), rule));
+      for (int i = 0; i < tiers.size(); i++) {
+        String title = rom + " – Score " + tiers.get(i);
+        AchievementRule rule = byTitle.get(title);
+        assertNotNull(rule, title);
+        long threshold = entry.getValue().get(i);
+        assertEquals(Long.valueOf(threshold), rule.getCondition().getMin(), title);
+        var input = new RuleEvaluator.Input();
+        input.rom = rom;
+        input.romRules = List.of(rule);
+        input.finalScore = threshold - 1;
+        assertTrue(RuleEvaluator.evaluate(input, new PlayerProgress()).awards.isEmpty(), title);
+        input.finalScore = threshold;
+        assertEquals(List.of(title), RuleEvaluator.evaluate(input, new PlayerProgress())
+            .awards.stream().map(RuleEvaluator.Award::title).toList(), title);
+        input.multiplayer = true;
+        assertTrue(RuleEvaluator.evaluate(input, new PlayerProgress()).awards.isEmpty(), title);
+      }
+    }
+  }
+
+  @Test
+  void kissContinentAndWorldTitlesMatchTheirSeparateAuditConditions() throws Exception {
+    for (String rom : List.of("kiss15_141", "kiss15_141h")) {
+      Map<String, String> expected = Map.of(
+          rom + " – Rock City — Continent Completed", "Rock City Continents Completed",
+          rom + " – Rock City — World Completed", "Rock City World Completed");
+      var rockCityRules = bundle.getRules(rom).stream()
+          .filter(rule -> rule.getCondition().getField() != null
+              && expected.containsValue(rule.getCondition().getField())).toList();
+      assertEquals(2, rockCityRules.size(), rom);
+      assertEquals(expected.keySet(), rockCityRules.stream().map(AchievementRule::getTitle)
+          .collect(java.util.stream.Collectors.toSet()), rom);
+      assertFalse(bundle.getRules(rom).stream().anyMatch(rule ->
+          rule.getTitle().equals(rom + " – Rock City") || rule.getTitle().equals(rom + " – World Tour")));
+      var zero = bundle.getReader().getSyntheticAudits(rom);
+      for (var rule : rockCityRules) {
+        assertEquals(RuleCondition.NVRAM_DELTA, rule.getCondition().getType(), rule.getTitle());
+        assertEquals(expected.get(rule.getTitle()), rule.getCondition().getField(), rule.getTitle());
+        assertEquals(Long.valueOf(1), rule.getCondition().getMin(), rule.getTitle());
+      }
+      // Each separate audit increment must award exactly its own, unambiguous title.
+      for (var entry : expected.entrySet()) {
+        var input = new RuleEvaluator.Input();
+        input.rom = rom;
+        input.romRules = rockCityRules;
+        input.startAudits = zero;
+        input.endAudits = new HashMap<>(zero);
+        input.endAudits.put(entry.getValue(), 1L);
+        assertEquals(List.of(entry.getKey()), RuleEvaluator.evaluate(input, new PlayerProgress())
+            .awards.stream().map(RuleEvaluator.Award::title).toList(), entry.getKey());
+      }
+    }
+  }
+
+  @Test
   void realProjectionOfSyntheticCompletedGamesDoesNotCombineAuditDeltas() throws Exception {
     for (String rom : COUNTS.keySet()) {
       var before = SpikeGameReader.read(SpikeTestFixtures.read(rom, "batch-before"), rom);

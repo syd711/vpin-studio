@@ -60,7 +60,7 @@
       "title": "got_137h – Score Bronze",
       "condition": {
         "type": "score_at_least",
-        "min": 100000000
+        "min": 200000000
       },
       "scope": "session"
     },
@@ -68,7 +68,7 @@
       "title": "got_137h – Score Silver",
       "condition": {
         "type": "score_at_least",
-        "min": 250000000
+        "min": 400000000
       },
       "scope": "session"
     },
@@ -76,7 +76,7 @@
       "title": "got_137h – Score Gold",
       "condition": {
         "type": "score_at_least",
-        "min": 500000000
+        "min": 750000000
       },
       "scope": "session"
     },
@@ -84,7 +84,7 @@
       "title": "got_137h – Score Platinum",
       "condition": {
         "type": "score_at_least",
-        "min": 1000000000
+        "min": 1100000000
       },
       "scope": "session"
     },

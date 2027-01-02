@@ -60,7 +60,7 @@
       "title": "wnbjm_155 – Score Bronze",
       "condition": {
         "type": "score_at_least",
-        "min": 1000
+        "min": 500
       },
       "scope": "session"
     },
@@ -68,7 +68,7 @@
       "title": "wnbjm_155 – Score Silver",
       "condition": {
         "type": "score_at_least",
-        "min": 3000
+        "min": 1000
       },
       "scope": "session"
     },
@@ -76,7 +76,7 @@
       "title": "wnbjm_155 – Score Gold",
       "condition": {
         "type": "score_at_least",
-        "min": 5000
+        "min": 2000
       },
       "scope": "session"
     },
@@ -84,7 +84,7 @@
       "title": "wnbjm_155 – Score Platinum",
       "condition": {
         "type": "score_at_least",
-        "min": 10000
+        "min": 3000
       },
       "scope": "session"
     }

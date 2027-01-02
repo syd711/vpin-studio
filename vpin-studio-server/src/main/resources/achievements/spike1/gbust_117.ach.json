@@ -60,7 +60,7 @@
       "title": "gbust_117 – Score Bronze",
       "condition": {
         "type": "score_at_least",
-        "min": 25000000
+        "min": 50000000
       },
       "scope": "session"
     },
@@ -68,7 +68,7 @@
       "title": "gbust_117 – Score Silver",
       "condition": {
         "type": "score_at_least",
-        "min": 50000000
+        "min": 100000000
       },
       "scope": "session"
     },
@@ -76,7 +76,7 @@
       "title": "gbust_117 – Score Gold",
       "condition": {
         "type": "score_at_least",
-        "min": 100000000
+        "min": 200000000
       },
       "scope": "session"
     },
@@ -84,7 +84,7 @@
       "title": "gbust_117 – Score Platinum",
       "condition": {
         "type": "score_at_least",
-        "min": 150000000
+        "min": 300000000
       },
       "scope": "session"
     },

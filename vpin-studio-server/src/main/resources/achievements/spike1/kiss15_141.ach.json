@@ -60,7 +60,7 @@
       "title": "kiss15_141 – Score Bronze",
       "condition": {
         "type": "score_at_least",
-        "min": 25000000
+        "min": 20000000
       },
       "scope": "session"
     },
@@ -68,7 +68,7 @@
       "title": "kiss15_141 – Score Silver",
       "condition": {
         "type": "score_at_least",
-        "min": 50000000
+        "min": 40000000
       },
       "scope": "session"
     },
@@ -76,7 +76,7 @@
       "title": "kiss15_141 – Score Gold",
       "condition": {
         "type": "score_at_least",
-        "min": 100000000
+        "min": 75000000
       },
       "scope": "session"
     },
@@ -84,7 +84,7 @@
       "title": "kiss15_141 – Score Platinum",
       "condition": {
         "type": "score_at_least",
-        "min": 150000000
+        "min": 115000000
       },
       "scope": "session"
     },
@@ -206,7 +206,7 @@
       "scope": "session"
     },
     {
-      "title": "kiss15_141 – Rock City",
+      "title": "kiss15_141 – Rock City — World Completed",
       "condition": {
         "type": "nvram_delta",
         "field": "Rock City World Completed",
@@ -215,7 +215,7 @@
       "scope": "session"
     },
     {
-      "title": "kiss15_141 – World Tour",
+      "title": "kiss15_141 – Rock City — Continent Completed",
       "condition": {
         "type": "nvram_delta",
         "field": "Rock City Continents Completed",
