@@ -54,6 +54,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import de.mephisto.vpin.server.util.ServerMessages;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -422,26 +423,39 @@ public class RecorderService {
   }
 
   /**
+   * Has to be called right before the table is launched, the existing content of the log is ignored.
+   *
+   * @return null if the emulator does not need {@link #waitForTableLoaded}
+   */
+  @Nullable
+  VpxStartupLog createStartupLog(@NonNull Game game) {
+    GameEmulator emulator = game.getEmulator();
+    if (!game.isVpxGame() || emulator == null || !EmulatorVersion.isVpx109CommandLine(emulator.getEmulatorVersion())) {
+      return null;
+    }
+    return new VpxStartupLog(vpxSettingsService.getLogFiles(emulator));
+  }
+
+  /**
    * VPX 10.9 already shows the playfield window with a loading screen while it loads the table, which would be recorded.
    * The end of the loading is only visible in the vpinball.log. Without a log, only the initial delay applies.
    *
-   * @param launchedAt when the table has been launched
+   * @param log see {@link #createStartupLog}
    * @return false if the job was stopped or VPX was closed while waiting
    */
-  boolean waitForTableLoaded(@NonNull Game game, long launchedAt, @NonNull BooleanSupplier stopped) throws InterruptedException {
-    GameEmulator emulator = game.getEmulator();
-    if (!game.isVpxGame() || emulator == null || !EmulatorVersion.isVpx109CommandLine(emulator.getEmulatorVersion())) {
+  boolean waitForTableLoaded(@NonNull Game game, @Nullable VpxStartupLog log, @NonNull BooleanSupplier stopped) throws InterruptedException {
+    if (log == null) {
       return true;
     }
 
-    VpxStartupLog log = new VpxStartupLog(vpxSettingsService.getLogFiles(emulator), launchedAt);
-    long start = System.currentTimeMillis();
+    // not the system time, the clock may be changed while waiting
+    long start = System.nanoTime();
     while (true) {
       if (stopped.getAsBoolean() || !SystemService.isPinballEmulatorRunning()) {
         return false;
       }
       VpxStartupLog.State state = log.read();
-      long seconds = (System.currentTimeMillis() - start) / 1000;
+      long seconds = TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - start);
       if (VpxStartupLog.State.loaded.equals(state)) {
         LOG.info("\"{}\" has been loaded.", game.getGameDisplayName());
         return true;
