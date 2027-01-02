@@ -50,10 +50,10 @@ public class EmulatorRecorderJob extends FrontendRecorderJob {
     updateSingleProgress(jobDescriptor, recordingDataSummary, 25);
 
     jobDescriptor.setStatus(ServerMessages.get("recorder.status.launching", locale, game.getGameDisplayName()));
-    long launchedAt = System.currentTimeMillis();
+    VpxStartupLog startupLog = recorderService.createStartupLog(game);
     recorderService.launchGame(game, recorderSettings);
 
-    if (!waitForEmulator(jobDescriptor, game, launchedAt)) {
+    if (!waitForEmulator(jobDescriptor, game, startupLog)) {
       return;
     }
     updateSingleProgress(jobDescriptor, recordingDataSummary, 35);

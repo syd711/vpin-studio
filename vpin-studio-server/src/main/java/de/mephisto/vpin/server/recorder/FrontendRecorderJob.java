@@ -12,6 +12,7 @@ import de.mephisto.vpin.server.games.Game;
 import de.mephisto.vpin.server.system.SystemService;
 import de.mephisto.vpin.server.util.ServerMessages;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -147,7 +148,7 @@ public class FrontendRecorderJob implements Job {
     updateSingleProgress(jobDescriptor, recordingDataSummary, 25);
 
     try {
-      long launchedAt = System.currentTimeMillis();
+      VpxStartupLog startupLog = recorderService.createStartupLog(game);
       jobDescriptor.setStatus(ServerMessages.get("recorder.status.launching", locale, game.getGameDisplayName()));
       if (!frontend.startGameRecording(game)) {
         jobDescriptor.setError(ServerMessages.get("recorder.error.game_launch", locale));
@@ -160,7 +161,7 @@ public class FrontendRecorderJob implements Job {
       }
       updateSingleProgress(jobDescriptor, recordingDataSummary, 35);
 
-      if (!waitForEmulator(jobDescriptor, game, launchedAt)) {
+      if (!waitForEmulator(jobDescriptor, game, startupLog)) {
         return;
       }
 
@@ -181,10 +182,10 @@ public class FrontendRecorderJob implements Job {
   /**
    * Waits for the emulator process and until the table is loaded.
    *
-   * @param launchedAt when the game has been launched
+   * @param startupLog created before the game has been launched, see {@link RecorderService#createStartupLog}
    * @return false if the job has been cancelled or the emulator did not start, then the game is reported as failed
    */
-  protected boolean waitForEmulator(@NonNull JobDescriptor jobDescriptor, @NonNull Game game, long launchedAt) throws InterruptedException {
+  boolean waitForEmulator(@NonNull JobDescriptor jobDescriptor, @NonNull Game game, @Nullable VpxStartupLog startupLog) throws InterruptedException {
     int secondToWait = EMULATOR_WAITING_TIMEOUT_SECONDS;
     while (!SystemService.isPinballEmulatorRunning() && secondToWait > 0) {
       if (isStopped(jobDescriptor)) {
@@ -205,7 +206,7 @@ public class FrontendRecorderJob implements Job {
       failedLaunches.add(game.getGameDisplayName());
       return false;
     }
-    if (!recorderService.waitForTableLoaded(game, launchedAt, () -> isStopped(jobDescriptor))) {
+    if (!recorderService.waitForTableLoaded(game, startupLog, () -> isStopped(jobDescriptor))) {
       if (!isStopped(jobDescriptor)) {
         LOG.error("Skipped recording of \"{}\", the emulator was closed while the table was loading.", game.getGameDisplayName());
         failedLaunches.add(game.getGameDisplayName());
