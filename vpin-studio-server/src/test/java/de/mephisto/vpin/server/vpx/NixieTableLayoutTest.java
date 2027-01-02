@@ -125,6 +125,19 @@ public class NixieTableLayoutTest {
   }
 
   @Test
+  void pathOfTheInfoFile() throws Exception {
+    assertThat(game.getInfoPath()).isNull();
+    game.setEmulator(emulator);
+    assertThat(game.getInfoPath()).isNull();
+    File folderFile = write("tables/Godzilla/Godzilla.info", "{}");
+    assertThat(game.getInfoPath()).isEqualTo(folderFile.getAbsolutePath());
+    File tableFile = write("tables/Godzilla/G.info", "{}");
+    assertThat(game.getInfoPath()).isEqualTo(tableFile.getAbsolutePath());
+    lenient().when(emulator.getEmulatorVersion()).thenReturn("10.8.0.2052");
+    assertThat(game.getInfoPath()).isNull();
+  }
+
+  @Test
   void pathOfTheLayoutFile() throws Exception {
     assertThat(game.getNixPath()).isNull();
     game.setEmulator(emulator);

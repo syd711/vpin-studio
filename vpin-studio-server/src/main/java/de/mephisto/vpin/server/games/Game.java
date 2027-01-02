@@ -10,6 +10,7 @@ import de.mephisto.vpin.restclient.dmd.DMDPackageTypes;
 import de.mephisto.vpin.restclient.highscores.HighscoreType;
 import de.mephisto.vpin.restclient.validation.ValidationState;
 import de.mephisto.vpin.server.vpx.VideoDisplays;
+import de.mephisto.vpin.server.vpx.VpxTableInfoFile;
 import de.mephisto.vpin.server.vr.VRTableIniSwapper;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -1059,6 +1060,19 @@ public class Game {
     }
     File nixFile = VideoDisplays.findLayoutFile(this);
     return nixFile != null ? nixFile.getAbsolutePath() : null;
+  }
+
+  /**
+   * @return the table information file of VPX 10.9: the file named after the table, or the one named after its folder.
+   * Null if there is none or if the VPX version does not read it.
+   */
+  @Nullable
+  public String getInfoPath() {
+    if (emulator == null || !emulator.isVpxEmulator() || !isIniFallbackSupported() || getGameFile() == null) {
+      return null;
+    }
+    File infoFile = VpxTableInfoFile.find(getGameFile());
+    return infoFile != null ? infoFile.getAbsolutePath() : null;
   }
 
   public String getDirectB2SPath() {

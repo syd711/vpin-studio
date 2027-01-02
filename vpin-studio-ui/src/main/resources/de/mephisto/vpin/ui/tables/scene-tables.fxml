@@ -95,7 +95,7 @@
                 <!-- the VPS sidebar has its own header with the hide button -->
                 <HBox fx:id="sidebarHeader" alignment="CENTER_LEFT" spacing="8.0" styleClass="sm-divider">
                     <children>
-                        <VBox minWidth="0.0" spacing="4.0" HBox.hgrow="ALWAYS">
+                        <VBox minWidth="0.0" prefWidth="0.0" spacing="4.0" HBox.hgrow="ALWAYS">
                             <children>
                                 <Label styleClass="sm-caption" text="%vps.vps_tables_sidebar.caption_details" />
                                 <Label fx:id="sidebarTitleLabel" styleClass="sm-title" text="-" />

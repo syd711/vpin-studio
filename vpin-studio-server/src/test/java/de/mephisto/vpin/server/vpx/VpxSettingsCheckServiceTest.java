@@ -491,6 +491,46 @@ public class VpxSettingsCheckServiceTest {
   }
 
   @Test
+  void setPluginFolder_keepsRelativeFolders() throws Exception {
+    File ini = writeIni("appdata/VPinballX/10.9/VPinballX.ini", "[Plugin.PinMAME]\nPinMAMEPath = ./VPinMAME\n");
+    GameEmulator emulator = emulator("10.9.0.7565", "");
+    File other = new File(vpx, "sub/mame");
+    mkdirs(other, pinup);
+
+    // the same folder keeps its text
+    service.setPluginFolder(emulator, FolderKind.PINMAME, mame.getAbsolutePath());
+    assertThat(Files.readString(ini.toPath())).isEqualTo("[Plugin.PinMAME]\nPinMAMEPath = ./VPinMAME\n");
+    service.setPluginFolder(emulator, FolderKind.PINMAME, other.getAbsolutePath());
+    assertThat(Files.readString(ini.toPath())).contains("PinMAMEPath = " + Path.of("sub", "mame"));
+    service.setPluginFolder(emulator, FolderKind.PINMAME, pinup.getAbsolutePath());
+    assertThat(Files.readString(ini.toPath())).contains("PinMAMEPath = " + Path.of("..", "PinUPSystem"));
+    assertThat(folder(service.check(emulator), FolderKind.PINMAME).getFolder()).isEqualTo(pinup.getAbsolutePath());
+
+    // no portable installation, no relative value
+    service.setPluginFolder(emulator, FolderKind.SERUM, other.getAbsolutePath());
+    assertThat(Files.readString(ini.toPath())).contains("SerumPath = " + other.getAbsolutePath());
+
+    // older builds resolve relative folders against the current folder
+    service.setPluginFolder(emulator("10.9.0.7546", ""), FolderKind.PINMAME, mame.getAbsolutePath());
+    assertThat(Files.readString(ini.toPath())).contains("PinMAMEPath = " + mame.getAbsolutePath());
+  }
+
+  @Test
+  void setPluginFolder_relativeForPortableInstallations() throws Exception {
+    File ini = new File(vpx, "VPinballX.ini");
+    Files.writeString(ini.toPath(), "");
+    GameEmulator emulator = emulator("10.9.0.7565", "");
+    mkdirs(pinup, new File(vpx, "pupvideos"));
+
+    service.setPluginFolder(emulator, FolderKind.PINMAME, mame.getAbsolutePath());
+    service.setPluginFolder(emulator, FolderKind.PUP, new File(vpx, "pupvideos").getAbsolutePath());
+    service.setPluginFolder(emulator, FolderKind.SERUM, pinup.getAbsolutePath());
+    assertThat(Files.readString(ini.toPath())).contains("PinMAMEPath = VPinMAME").contains("PUPFolder = .\n")
+        .contains("SerumPath = " + pinup.getAbsolutePath());
+    assertThat(folder(service.check(emulator), FolderKind.PUP).getFolder()).isEqualTo(vpx.getAbsolutePath());
+  }
+
+  @Test
   void setPluginFolder_invalidFoldersWriteNothing() throws Exception {
     String text = "[Plugin.PUP]\nEnable = 1\n";
     File ini = writeIni("appdata/VPinballX/10.9/VPinballX.ini", text);

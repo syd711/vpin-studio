@@ -6,7 +6,7 @@
   },
   {
     "area": "settings",
-    "paths": ["src/core/Settings_properties.inl", "src/core/Settings.cpp", "src/core/Settings.h", "src/core/LayeredINIPropertyStore.cpp", "src/core/LayeredINIPropertyStore.h", "src/core/PropertyDef.h", "docs/VR.md", "docs/View Setup.md"],
+    "paths": ["src/core/Settings_properties.inl", "src/core/Settings.cpp", "src/core/Settings.h", "src/core/LayeredINIPropertyStore.cpp", "src/core/LayeredINIPropertyStore.h", "src/core/PropertyDef.h", "src/core/VPXPluginPagedUI.cpp", "docs/VR.md", "docs/View Setup.md"],
     "studio": "ini keys, sections, defaults, enum values and file format: server/achievements/scoreserver/VpxIni, server/vr (VRIniSettings, VRIniOverrides, VRTableIniSwapper), server/vpx (VpxSettingsCheckService, VpxSettingsService, VpxPluginSettingsService, VpxInputService, VpxTableIniWindows, POVParser, POVSerializer), server/directb2s/B2SPluginSettings"
   },
   {

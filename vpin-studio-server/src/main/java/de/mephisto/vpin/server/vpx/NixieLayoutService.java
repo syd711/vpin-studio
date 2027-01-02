@@ -446,7 +446,7 @@ public class NixieLayoutService {
       write(file, NixieLayoutFile.apply(read(file), layout, layout.getGlassImage() != null ? "./" + layout.getGlassImage() : null));
     }
     if (ini != null) {
-      VpxIni.setValues(ini, SECTION, Map.of(LAYOUT_FOLDER, target.getAbsolutePath()));
+      VpxIni.setValues(ini, SECTION, Map.of(LAYOUT_FOLDER, vpxSettingsService.toFolderValue(emulator, ini, SECTION, LAYOUT_FOLDER, target)));
     }
     LOG.info("Saved the Nixie layouts of \"{}\" to {}", emulator.getName(), target.getAbsolutePath());
   }

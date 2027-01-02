@@ -270,6 +270,20 @@
                                     </Button>
                                  </children>
                               </HBox>
+                              <Label fx:id="infoFileTitleLabel" styleClass="sm-hint" text="%tables.tables_sidebar_tabledata.info_file" GridPane.rowIndex="6" />
+                              <Label fx:id="infoFileLabel" styleClass="sm-text, sm-mono" text="-" GridPane.columnIndex="1" GridPane.rowIndex="6" />
+                              <HBox fx:id="infoFileButtons" alignment="CENTER_RIGHT" spacing="6.0" GridPane.columnIndex="2" GridPane.rowIndex="6">
+                                 <children>
+                                    <Button mnemonicParsing="false" onAction="#onInfoEdit" styleClass="sm-button, sm-button-icon">
+                                       <graphic>
+                                          <FontIcon iconLiteral="mdi2l-lead-pencil" iconSize="16" styleClass="c-icon-white" />
+                                       </graphic>
+                                       <tooltip>
+                                          <Tooltip text="%competitions.competitions_discord.edit" />
+                                       </tooltip>
+                                    </Button>
+                                 </children>
+                              </HBox>
                            </children>
                         </GridPane>
                      </children>

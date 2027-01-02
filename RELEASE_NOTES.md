@@ -24,6 +24,15 @@
   machine has no layout for the ScoreView, and if the script still uses the old start of VPMU. All of them can be fixed from there.
 - **Disk Space**: The large ROMs of VPMU do not need additional space if a table is copied or moved on the same drive.
 
+### Improvements
+
+- **Table Data**: The `.info` file of VPX 10.9 tables is listed in the "Table Files" of the sidebar and can be edited there, like the
+  `.ini` file. The entries in the "Maintenance" context menu have been removed.
+- **Portable VPX Folders**: Folders selected in the VPX settings of the System Manager stay relative to the VPX folder, so the
+  installation can be moved to another drive. This needs VPX 10.9 build 7565 or newer.
+- **Component Updates**: "Simulate" and "Install" list the new, overwritten and kept files in groups that can be filtered, like the
+  comparison.
+
 ### Fixes
 
 - **VPMU**: The Super Limited Edition of Batman 66 is played from the ROM of the Limited Edition and is no longer reported as
@@ -34,6 +43,10 @@
 - **Backglass Manager**: Activating another version of a backglass could fail with a "Cannot rename" error on Windows, because
   the highscore monitor was checking the temporary file at the same time.
 - **VPX Settings**: Changes had no effect if the `VPinballX.ini` contained a setting more than once.
+- **VPX Folders**: Folders with special characters, e.g. umlauts, could be reported as missing if the `VPinballX.ini` has been
+  written by different builds of VPX 10.9.
+- **Portable VPX**: A new `VPinballX.ini` next to the executable is used right away for VPX 10.9 build 7565 and newer, VPX does
+  not have to be started first.
 
 ---
 

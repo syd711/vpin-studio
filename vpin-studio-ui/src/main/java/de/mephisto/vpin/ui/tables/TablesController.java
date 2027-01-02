@@ -40,6 +40,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
+import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
@@ -484,6 +485,8 @@ public class TablesController implements Initializable, StudioFXController, Stud
     };
     String title = sidebarController != null ? sidebarTitles.get(sidebarController) : null;
     sidebarTitleLabel.setText(StringUtils.defaultIfBlank(title, "-"));
+    // long names are cut off
+    sidebarTitleLabel.setTooltip(StringUtils.isBlank(title) ? null : new Tooltip(title));
   }
 
   private void refreshTabSelection(Number oldValue, Number newValue) {

@@ -6,16 +6,20 @@ import de.mephisto.vpin.server.vpx.VpxLaunchOptions;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.Charset;
-import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -36,6 +40,7 @@ public class VpxIni {
       StandardCharsets.UTF_8, new byte[]{(byte) 0xEF, (byte) 0xBB, (byte) 0xBF},
       StandardCharsets.UTF_16BE, new byte[]{(byte) 0xFE, (byte) 0xFF},
       StandardCharsets.UTF_16LE, new byte[]{(byte) 0xFF, (byte) 0xFE});
+  private static final Charset WINDOWS_1252 = Charset.forName("windows-1252");
   private static final Pattern SPACED_KEY = Pattern.compile("^\\s*[\\w.]+\\s+=", Pattern.MULTILINE);
   private static final Pattern COMPACT_KEY = Pattern.compile("^\\s*[\\w.]+=", Pattern.MULTILINE);
 
@@ -403,7 +408,7 @@ public class VpxIni {
     if (!backup.exists()) {
       Files.copy(ini.toPath(), backup.toPath());
     }
-    byte[] body = updated.getBytes(content.charset);
+    byte[] body = content.rawLines.isEmpty() ? updated.getBytes(content.charset) : encodeLines(updated, content);
     byte[] data = body;
     if (content.bom) {
       byte[] bom = BOMS.get(content.charset);
@@ -548,7 +553,14 @@ public class VpxIni {
     return sections;
   }
 
-  private record Content(String text, Charset charset, boolean bom) {
+  /**
+   * @param charset  the charset of new and changed lines
+   * @param rawLines the original bytes by decoded line (without line break), only set if the lines are decoded one by one
+   */
+  private record Content(String text, Charset charset, boolean bom, Map<String, Deque<byte[]>> rawLines) {
+    private Content(String text, Charset charset, boolean bom) {
+      this(text, charset, bom, Map.of());
+    }
   }
 
   private static Content read(File ini) throws IOException {
@@ -567,17 +579,79 @@ public class VpxIni {
     byte[] utf8 = BOMS.get(StandardCharsets.UTF_8);
     boolean bom = raw.length >= 3 && Arrays.equals(raw, 0, 3, utf8, 0, 3);
     byte[] body = bom ? Arrays.copyOfRange(raw, 3, raw.length) : raw;
-    for (Charset cs : bom ? List.of(StandardCharsets.UTF_8) : List.of(StandardCharsets.UTF_8, Charset.forName("windows-1252"))) {
-      try {
-        CharsetDecoder decoder = cs.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT);
-        return new Content(decoder.decode(java.nio.ByteBuffer.wrap(body)).toString(), cs, bom);
+    String text = decode(body, StandardCharsets.UTF_8);
+    return text != null ? new Content(text, StandardCharsets.UTF_8, bom) : decodeLines(body, bom);
+  }
+
+  /**
+   * VPX 10.9 stores picked folders as UTF-8 and keeps the values of older builds, which used the Windows code page, so one
+   * ini can contain both encodings. VPX decodes every value separately ({@code PathFromUTF8OrString}).
+   */
+  @NonNull
+  private static Content decodeLines(byte @NonNull [] body, boolean bom) {
+    List<String> lines = new ArrayList<>();
+    Map<String, Deque<byte[]>> rawLines = new HashMap<>();
+    boolean utf8 = bom;
+    int start = 0;
+    for (int i = 0; i <= body.length; i++) {
+      if (i < body.length && body[i] != '\n') {
+        continue;
       }
-      catch (Exception e) {
-        // next charset
+      boolean cr = i > start && body[i - 1] == '\r';
+      byte[] raw = Arrays.copyOfRange(body, start, cr ? i - 1 : i);
+      String line = decode(raw, StandardCharsets.UTF_8);
+      if (line == null) {
+        line = decode(raw, WINDOWS_1252);
+      }
+      else if (line.length() != raw.length) {
+        utf8 = true;
+      }
+      if (line == null) {
+        // maps all bytes
+        line = new String(raw, StandardCharsets.ISO_8859_1);
+      }
+      rawLines.computeIfAbsent(line, l -> new ArrayDeque<>()).add(raw);
+      lines.add(cr ? line + "\r" : line);
+      start = i + 1;
+    }
+    return new Content(String.join("\n", lines), utf8 ? StandardCharsets.UTF_8 : WINDOWS_1252, bom, rawLines);
+  }
+
+  /**
+   * Unchanged lines keep their original bytes.
+   */
+  private static byte @NonNull [] encodeLines(@NonNull String text, @NonNull Content content) {
+    Map<String, Deque<byte[]>> rawLines = new HashMap<>();
+    content.rawLines.forEach((line, raw) -> rawLines.put(line, new ArrayDeque<>(raw)));
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    String[] lines = text.split("\n", -1);
+    for (int i = 0; i < lines.length; i++) {
+      boolean cr = lines[i].endsWith("\r");
+      String line = cr ? lines[i].substring(0, lines[i].length() - 1) : lines[i];
+      Deque<byte[]> raw = rawLines.get(line);
+      out.writeBytes(raw != null && !raw.isEmpty() ? raw.poll() : line.getBytes(content.charset));
+      if (cr) {
+        out.write('\r');
+      }
+      if (i < lines.length - 1) {
+        out.write('\n');
       }
     }
-    // keeps all bytes, including the BOM
-    return new Content(new String(raw, StandardCharsets.ISO_8859_1), StandardCharsets.ISO_8859_1, false);
+    return out.toByteArray();
+  }
+
+  /**
+   * @return null if the bytes are not valid in the charset
+   */
+  @Nullable
+  private static String decode(byte @NonNull [] bytes, @NonNull Charset charset) {
+    try {
+      return charset.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT)
+          .decode(ByteBuffer.wrap(bytes)).toString();
+    }
+    catch (CharacterCodingException e) {
+      return null;
+    }
   }
 
   /**

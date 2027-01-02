@@ -1,7 +1,7 @@
 package de.mephisto.vpin.restclient.components;
 
 /**
- * A single file of a component comparison: an installed file compared with the one of a release artifact.
+ * A single file of a component comparison, simulation or installation: an installed file and the one of a release artifact.
  */
 public class ComponentDiffEntryRepresentation {
   public static final String FILE_MATCH = "FILE_MATCH";
@@ -9,6 +9,11 @@ public class ComponentDiffEntryRepresentation {
   public static final String TARGET_FOLDER_NOT_EXIST = "TARGET_FOLDER_NOT_EXIST";
   public static final String TARGET_FILE_NOT_EXIST = "TARGET_FILE_NOT_EXIST";
   public static final String SKIPPED = "SKIPPED";
+
+  /** the results of an installation or its simulation */
+  public static final String NEW = "NEW";
+  public static final String OVERWRITTEN = "OVERWRITTEN";
+  public static final String KEPT = "KEPT";
 
   private String file;
   private String state;

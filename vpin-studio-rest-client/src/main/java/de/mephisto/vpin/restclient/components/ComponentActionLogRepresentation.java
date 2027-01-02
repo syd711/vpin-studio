@@ -16,7 +16,7 @@ public class ComponentActionLogRepresentation {
 
   private String summary;
 
-  /** the compared files, only filled for comparisons */
+  /** the compared files, or the new, overwritten and kept files of an installation or its simulation */
   private List<ComponentDiffEntryRepresentation> diffEntries = new ArrayList<>();
   /** true if the comparison found a difference in one of the version relevant files */
   private boolean differing;

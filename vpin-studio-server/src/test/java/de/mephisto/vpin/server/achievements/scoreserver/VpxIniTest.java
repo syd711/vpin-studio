@@ -214,4 +214,39 @@ public class VpxIniTest {
 
     assertThat(result).isEqualTo("[Player]\nX = 1\n\n[Topper]\nPriority.PUP = 20\n");
   }
+
+  /** VPX 10.9 stores picked folders as UTF-8 and keeps the ANSI values of older builds */
+  @Test
+  void mixedEncodings_areDecodedByLineAndUnchangedLinesKeepTheirBytes(@TempDir Path tempDir) throws Exception {
+    java.nio.charset.Charset ansi = java.nio.charset.Charset.forName("windows-1252");
+    byte[] ansiLine = "PinMAMEPath = C:\\Flipper\\T\u00f6ne\r\n".getBytes(ansi);
+    byte[] utf8Line = "PUPFolder = C:\\Flipper\\T\u00f6ne\r\n".getBytes(StandardCharsets.UTF_8);
+    File ini = tempDir.resolve("VPinballX.ini").toFile();
+    Files.write(ini.toPath(), concat("[Plugin.PinMAME]\r\n".getBytes(), ansiLine, "[Plugin.PUP]\r\n".getBytes(), utf8Line));
+
+    assertThat(VpxIni.readValues(ini).get("plugin.pinmame")).containsEntry("pinmamepath", "C:\\Flipper\\T\u00f6ne");
+    assertThat(VpxIni.readValues(ini).get("plugin.pup")).containsEntry("pupfolder", "C:\\Flipper\\T\u00f6ne");
+
+    assertThat(VpxIni.setValues(ini, "Plugin.PUP", java.util.Map.of("Other", "\u00fc"))).isTrue();
+    assertThat(Files.readAllBytes(ini.toPath())).isEqualTo(concat("[Plugin.PinMAME]\r\n".getBytes(), ansiLine,
+        "[Plugin.PUP]\r\n".getBytes(), utf8Line, "Other = \u00fc\r\n".getBytes(StandardCharsets.UTF_8)));
+  }
+
+  @Test
+  void ansiFile_staysAnsi(@TempDir Path tempDir) throws Exception {
+    java.nio.charset.Charset ansi = java.nio.charset.Charset.forName("windows-1252");
+    File ini = tempDir.resolve("PinballX.ini").toFile();
+    Files.write(ini.toPath(), "[A]\nPath=T\u00f6ne\nX=1".getBytes(ansi));
+
+    VpxIni.setValues(ini, "A", java.util.Map.of("X", "\u00fc"));
+    assertThat(Files.readAllBytes(ini.toPath())).isEqualTo("[A]\nPath=T\u00f6ne\nX=\u00fc".getBytes(ansi));
+  }
+
+  private static byte[] concat(byte[]... parts) {
+    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+    for (byte[] part : parts) {
+      out.writeBytes(part);
+    }
+    return out.toByteArray();
+  }
 }

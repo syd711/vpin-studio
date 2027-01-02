@@ -89,6 +89,29 @@ public class VpxSettingsServiceTest {
     assertThat(service.isIniCreated(emulator)).isTrue();
   }
 
+  /** since build 7565 an ini without a version next to the executable selects the portable layout */
+  @Test
+  void iniCreated_portableIniWithoutVersion() throws Exception {
+    GameEmulator emulator = emulator("START VPinballX64.exe -play \"[GAMEFULLNAME]\"");
+    File installFolder = tempDir.resolve("vPinball").toFile();
+    installFolder.mkdirs();
+    Path ini = new File(installFolder, "VPinballX.ini").toPath();
+    Files.writeString(ini, "");
+
+    lenient().when(emulator.getEmulatorVersion()).thenReturn("10.9.0.7546");
+    assertThat(service.isIniCreated(emulator)).isFalse();
+    lenient().when(emulator.getEmulatorVersion()).thenReturn("10.9.0.7565");
+    assertThat(service.isIniCreated(emulator)).isTrue();
+
+    Files.writeString(ini, "[Version]\nOther = 1\n[Player]\n");
+    assertThat(service.isIniCreated(emulator)).isTrue();
+    // written by an older version or with an empty version: imported into the preference folder
+    Files.writeString(ini, "[version]\nvpinball = 10 8 0\n");
+    assertThat(service.isIniCreated(emulator)).isFalse();
+    Files.writeString(ini, "[Version]\nVPinball =\n");
+    assertThat(service.isIniCreated(emulator)).isFalse();
+  }
+
   @Test
   void enablePlugins_onlyTheDisabledTablePlugins() throws Exception {
     GameEmulator emulator = emulator("START VPinballX64.exe -play \"[GAMEFULLNAME]\"");

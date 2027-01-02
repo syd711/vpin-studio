@@ -295,8 +295,21 @@ public class HeaderResizeableController implements Initializable, StudioEventLis
         });
   }
 
+  /**
+   * Only polls while the window is used, gaining the focus checks the active player anyway.
+   */
   private void pollActivePlayer() {
-    if (!playerSwitchBtn.isVisible() || playersLoading || getStage() == null || getStage().isIconified()) {
+    Stage stage = getStage();
+    if (stage != null && stage.isFocused() && playerSwitchBtn.isVisible()) {
+      checkActivePlayer();
+    }
+  }
+
+  /**
+   * Reloads the switcher only if the active player has changed.
+   */
+  private void checkActivePlayer() {
+    if (playersLoading) {
       return;
     }
     JFXFuture.supplyAsync(() -> {
@@ -306,7 +319,7 @@ public class HeaderResizeableController implements Initializable, StudioEventLis
       if (id != shownActivePlayerId) {
         refreshPlayers(true);
       }
-    }).onErrorLater(e -> LOG.debug("Active player poll failed: {}", e.getMessage()));
+    }).onErrorLater(e -> LOG.debug("Active player check failed: {}", e.getMessage()));
   }
 
   private Image loadAvatar(PlayerRepresentation player) {
@@ -411,7 +424,13 @@ public class HeaderResizeableController implements Initializable, StudioEventLis
         // a switch on the cabinet is shown as soon as the Studio window is used again
         stage.focusedProperty().addListener((obs, o, focused) -> {
           if (focused) {
-            refreshPlayers(true);
+            if (playerSwitchBtn.isVisible()) {
+              checkActivePlayer();
+            }
+            else {
+              // not loaded yet or less than two players: another client may have added one
+              refreshPlayers(true);
+            }
           }
         });
 

@@ -62,8 +62,11 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
   private static final String[] BANNER_STYLES = {"sm-banner-ok", "sm-banner-warn", "sm-banner-error", "sm-banner-info"};
   private static final Pattern SHORT_VERSION_PATTERN = Pattern.compile("^(v?\\d+(?:\\.\\d+)+).*");
 
-  /** display order, label and color of the diff states */
+  /** display order, label and color of the file states: the first ones are results of (simulated) installations, the others of comparisons */
   enum DiffKind {
+    NEW(ComponentDiffEntryRepresentation.NEW, "components.tab.diff_new", ThemeColors.OK),
+    OVERWRITTEN(ComponentDiffEntryRepresentation.OVERWRITTEN, "components.tab.diff_overwritten", ThemeColors.WARN),
+    KEPT(ComponentDiffEntryRepresentation.KEPT, "components.tab.diff_kept", ThemeColors.LINK),
     SIZE_DIFF(ComponentDiffEntryRepresentation.SIZE_DIFF, "components.tab.diff_size", ThemeColors.WARN),
     TARGET_FILE_NOT_EXIST(ComponentDiffEntryRepresentation.TARGET_FILE_NOT_EXIST, "components.tab.diff_missing", ThemeColors.LINK),
     TARGET_FOLDER_NOT_EXIST(ComponentDiffEntryRepresentation.TARGET_FOLDER_NOT_EXIST, "components.tab.diff_folder_missing", ThemeColors.ERROR),
@@ -843,7 +846,9 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
 
     refreshBanner();
 
-    boolean structured = log.isDiff() && log.getDiffEntries() != null && !log.getDiffEntries().isEmpty();
+    // older servers only send the skipped files of an installation
+    boolean structured = !getDiffEntries().isEmpty()
+        && (log.isDiff() || getDiffEntries().stream().noneMatch(e -> DiffKind.of(e.getState()) == DiffKind.SKIPPED));
     if (structured) {
       refreshFilters();
       refreshDiffList();
@@ -1071,7 +1076,11 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
       sizes.setAlignment(Pos.CENTER_RIGHT);
       sizes.setMinWidth(Region.USE_PREF_SIZE);
       switch (kind) {
-        case SIZE_DIFF -> {
+        case SIZE_DIFF, OVERWRITTEN -> {
+          if (entry.getReleaseSize() == entry.getInstalledSize()) {
+            sizes.getChildren().add(small(formatSize(entry.getReleaseSize()), ThemeColors.SUBTLE));
+            break;
+          }
           long delta = entry.getReleaseSize() - entry.getInstalledSize();
           Label from = small(formatSize(entry.getInstalledSize()), ThemeColors.SUBTLE);
           Label arrow = small("→", ThemeColors.DISABLED);
@@ -1082,7 +1091,8 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
           sizes.getChildren().addAll(from, arrow, to, diff);
         }
         case TARGET_FILE_NOT_EXIST, TARGET_FOLDER_NOT_EXIST -> sizes.getChildren().add(small(Messages.get("components.tab.diff_will_be_added"), kind.color));
-        case FILE_MATCH -> sizes.getChildren().add(small(formatSize(entry.getInstalledSize()), ThemeColors.SUBTLE));
+        case NEW -> sizes.getChildren().add(small(formatSize(entry.getReleaseSize()), kind.color));
+        case FILE_MATCH, KEPT -> sizes.getChildren().add(small(formatSize(entry.getInstalledSize()), ThemeColors.SUBTLE));
         default -> {
         }
       }

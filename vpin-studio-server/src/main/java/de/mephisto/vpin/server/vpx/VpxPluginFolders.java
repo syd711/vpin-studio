@@ -10,6 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
+import java.nio.file.InvalidPathException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -173,6 +174,16 @@ public record VpxPluginFolders(@Nullable File pinMamePath,
       return null;
     }
     File file = new File(value.strip());
-    return file.isAbsolute() ? file : new File(installationFolder, value.strip());
+    if (file.isAbsolute()) {
+      return file;
+    }
+    File resolved = new File(installationFolder, value.strip());
+    try {
+      // e.g. "." or "../VPinMAME"
+      return resolved.toPath().normalize().toFile();
+    }
+    catch (InvalidPathException e) {
+      return resolved;
+    }
   }
 }

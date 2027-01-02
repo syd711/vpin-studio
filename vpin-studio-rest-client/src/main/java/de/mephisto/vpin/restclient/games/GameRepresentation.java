@@ -108,6 +108,8 @@ public class GameRepresentation {
   private String resPath;
   /** the display layout of the Nixie plugin (VPX 10.9), may be named after the table folder */
   private String nixPath;
+  /** the table information file (VPX 10.9), may be named after the table folder */
+  private String infoPath;
   private String vbsPath;
   private boolean altSoundAvailable;
   private boolean musicScripted;
@@ -350,6 +352,14 @@ public class GameRepresentation {
 
   public void setNixPath(String nixPath) {
     this.nixPath = nixPath;
+  }
+
+  public String getInfoPath() {
+    return infoPath;
+  }
+
+  public void setInfoPath(String infoPath) {
+    this.infoPath = infoPath;
   }
 
   public String getVbsPath() {

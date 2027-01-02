@@ -24,6 +24,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -42,6 +43,12 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 public class VpxSettingsService implements org.springframework.beans.factory.InitializingBean {
   private final static Logger LOG = LoggerFactory.getLogger(VpxSettingsService.class);
+
+  /**
+   * The first release that uses an ini without a version next to the executable directly and resolves relative folders
+   * against the installation folder (vpinball commit 36d0ac1ab).
+   */
+  private static final String PORTABLE_INI_VERSION = "10.9.0.7565";
 
   @Autowired
   @Lazy
@@ -240,7 +247,8 @@ public class VpxSettingsService implements org.springframework.beans.factory.Ini
   /**
    * VPX 10.9+ creates its VPinballX.ini with the first start, by copying the one of an older version (vpinball
    * {@code FileLocator::SetupPrefPath}). Until then {@link #findIniFile(GameEmulator)} may return the ini of the older
-   * version: changes in it would affect that version instead.
+   * version: changes in it would affect that version instead. Since build 7565, an ini without a version next to the
+   * executable (e.g. an empty one) selects the portable layout and is used from the first start on.
    *
    * @return true if the ini VPX really uses for this emulator exists
    */
@@ -256,12 +264,29 @@ public class VpxSettingsService implements org.springframework.beans.factory.Ini
     return switch (location.source()) {
       case APPDATA_LEGACY -> false;
       case EXE_FOLDER -> {
-        // only used if the preference folder exists without an ini, otherwise it is copied into the new folder
+        // used if the preference folder exists without an ini, otherwise it is copied into the new folder by older builds or
+        // if another version wrote it
         File prefFolder = getPrefFolder(emulator);
-        yield prefFolder != null && prefFolder.isDirectory();
+        yield (prefFolder != null && prefFolder.isDirectory()) || isPortableIni(emulator, location.file());
       }
       default -> true;
     };
+  }
+
+  private static boolean isPortableIni(@NonNull GameEmulator emulator, @NonNull File ini) {
+    if (VpxIni.compareVersion(emulator.getEmulatorVersion(), PORTABLE_INI_VERSION) < 0) {
+      return false;
+    }
+    try {
+      // an empty version counts as one for VPX
+      return VpxIni.readSections(ini).entrySet().stream()
+          .filter(section -> section.getKey().equalsIgnoreCase("Version"))
+          .noneMatch(section -> section.getValue().keySet().stream().anyMatch("VPinball"::equalsIgnoreCase));
+    }
+    catch (IOException e) {
+      LOG.warn("Failed to read {}: {}", ini.getAbsolutePath(), e.getMessage());
+      return false;
+    }
   }
 
   /**
@@ -679,6 +704,39 @@ public class VpxSettingsService implements org.springframework.beans.factory.Ini
    */
   public void setIniValue(@NonNull GameEmulator emulator, @NonNull String section, @NonNull String key, @NonNull String value) throws IOException {
     setIniValues(emulator, section, Map.of(key, value));
+  }
+
+  /**
+   * The text to store for a folder of the VPinballX.ini, so that portable installations can be moved. Like VPX, the current
+   * text is kept as long as it is the same folder. Another folder is stored relative to the installation folder if the
+   * current value is relative, or if it is part of an installation that has its ini in the installation folder. All other
+   * folders are absolute, also for builds that don't resolve relative ones against the installation folder.
+   */
+  @NonNull
+  public String toFolderValue(@NonNull GameEmulator emulator, @NonNull File ini, @NonNull String section, @NonNull String key, @NonNull File folder) throws IOException {
+    File installationFolder = emulator.getInstallationFolder();
+    if (installationFolder == null || VpxIni.compareVersion(emulator.getEmulatorVersion(), PORTABLE_INI_VERSION) < 0) {
+      return folder.getAbsolutePath();
+    }
+    Map<String, Map<String, String>> values = VpxIni.readValues(ini);
+    String stored = values.getOrDefault(section.toLowerCase(Locale.ROOT), Map.of()).get(key.toLowerCase(Locale.ROOT));
+    boolean storedRelative = stored != null && !new File(stored).isAbsolute();
+    Path root = installationFolder.getAbsoluteFile().toPath().normalize();
+    Path target = folder.getAbsoluteFile().toPath().normalize();
+    if (storedRelative) {
+      File current = VpxPluginFolders.folderValue(values, section, key, installationFolder);
+      if (current != null && current.getAbsoluteFile().toPath().normalize().equals(target)) {
+        return stored;
+      }
+    }
+    boolean portable = ini.getAbsoluteFile().toPath().normalize().startsWith(root);
+    // there is no relative path to another drive
+    if ((storedRelative && Objects.equals(root.getRoot(), target.getRoot())) || (portable && target.startsWith(root))) {
+      String relative = root.relativize(target).toString();
+      // an empty value means that no folder is set
+      return relative.isEmpty() ? "." : relative;
+    }
+    return folder.getAbsolutePath();
   }
 
   /**

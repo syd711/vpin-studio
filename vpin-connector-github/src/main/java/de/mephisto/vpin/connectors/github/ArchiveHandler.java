@@ -10,6 +10,7 @@ import java.io.FileOutputStream;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.lang.invoke.MethodHandles;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -111,13 +112,19 @@ public class ArchiveHandler {
       else {
         // fix for Windows-created archives
         File parent = newFile.getParentFile();
-        if (!simulate && !parent.exists() && !newFile.mkdirs()) {
+        if (!simulate && !parent.exists() && !parent.mkdirs()) {
           installLog.setStatus("Failed to create directory " + parent.getAbsolutePath());
           throw new IOException("Failed to create directory " + parent.getAbsolutePath());
         }
 
+        boolean exists = newFile.exists();
+        long installedSize = exists ? newFile.length() : -1;
         if (checkFile(entry, reader.stream(), newFile)) {
           unzipFile(newFile, reader.stream(), buffer);
+          if (!diff) {
+            long releaseSize = simulate ? getSize(entry, reader.stream()) : newFile.length();
+            installLog.addDiffEntry(newFile.getAbsolutePath(), exists ? DiffState.OVERWRITTEN : DiffState.NEW, installedSize, releaseSize);
+          }
           if (!simulate && entry.executable() && !newFile.setExecutable(true, false)) {
             LOG.warn("Failed to make {} executable", newFile.getAbsolutePath());
           }
@@ -160,9 +167,15 @@ public class ArchiveHandler {
 
   private boolean checkFile(ArchiveReader.Entry entry, InputStream in, File newFile) throws IOException {
     if (isExcluded(entry.name())) {
-      if (simulate || newFile.exists() || diff) {
+      // excluded files are only installed if they don't exist yet
+      if (diff || newFile.exists()) {
         installLog.log("Skipped excluded file " + entry.name());
-        installLog.addDiffEntry(newFile.getAbsolutePath(), DiffState.SKIPPED, -1, -1);
+        if (diff) {
+          installLog.addDiffEntry(newFile.getAbsolutePath(), DiffState.SKIPPED, -1, -1);
+        }
+        else {
+          installLog.addDiffEntry(newFile.getAbsolutePath(), DiffState.KEPT, newFile.length(), -1);
+        }
         return false;
       }
     }
@@ -246,6 +259,13 @@ public class ArchiveHandler {
       }
     }
     return false;
+  }
+
+  /**
+   * Zip files may not contain the size of an entry, it is only known after reading it then.
+   */
+  private static long getSize(ArchiveReader.Entry entry, InputStream in) throws IOException {
+    return entry.size() != -1 ? entry.size() : in.transferTo(OutputStream.nullOutputStream());
   }
 
   private void unzipFile(File newFile, InputStream in, byte[] buffer) throws IOException {

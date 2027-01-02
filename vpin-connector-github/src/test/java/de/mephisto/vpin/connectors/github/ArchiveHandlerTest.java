@@ -89,6 +89,40 @@ public class ArchiveHandlerTest {
   }
 
   @Test
+  void reportsNewOverwrittenAndKeptFiles() throws Exception {
+    // the zip stream has no sizes and no entries for the folders
+    Path archive = folder.resolve("release.zip");
+    try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(archive))) {
+      for (String name : List.of("sub/new.txt", "old.txt", "user.ini", "other/default.ini")) {
+        out.putNextEntry(new ZipEntry(name));
+        out.write("release".getBytes(StandardCharsets.UTF_8));
+        out.closeEntry();
+      }
+    }
+    Path target = Files.createDirectory(folder.resolve("target"));
+    Files.writeString(target.resolve("old.txt"), "old");
+    Files.writeString(target.resolve("user.ini"), "user");
+
+    List<String> expected = List.of(
+        new DiffEntry(target.resolve("sub/new.txt").toFile().getAbsolutePath(), DiffState.NEW, -1, 7).toString(),
+        new DiffEntry(target.resolve("old.txt").toFile().getAbsolutePath(), DiffState.OVERWRITTEN, 3, 7).toString(),
+        new DiffEntry(target.resolve("user.ini").toFile().getAbsolutePath(), DiffState.KEPT, 4, -1).toString(),
+        new DiffEntry(target.resolve("other/default.ini").toFile().getAbsolutePath(), DiffState.NEW, -1, 7).toString());
+
+    ReleaseArtifactActionLog simulation = new ReleaseArtifactActionLog(true, false);
+    new ArchiveHandler(archive.toFile(), simulation, List.of(), List.of(".ini"), List.of()).simulate(target.toFile());
+    assertEquals(expected, simulation.getDiffEntries().stream().map(DiffEntry::toString).toList());
+    assertEquals("old", Files.readString(target.resolve("old.txt")));
+
+    ReleaseArtifactActionLog installation = new ReleaseArtifactActionLog(false, false);
+    new ArchiveHandler(archive.toFile(), installation, List.of(), List.of(".ini"), List.of()).unzip(target.toFile());
+    assertEquals(expected, installation.getDiffEntries().stream().map(DiffEntry::toString).toList());
+    assertEquals("release", Files.readString(target.resolve("old.txt")));
+    assertEquals("user", Files.readString(target.resolve("user.ini")));
+    assertEquals("release", Files.readString(target.resolve("other/default.ini")));
+  }
+
+  @Test
   void rejectsPathsOutsideOfTheTarget() throws Exception {
     Path archive = tar("../evil.txt");
     assertThrows(UnsupportedOperationException.class,

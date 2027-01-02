@@ -11,6 +11,8 @@ import de.mephisto.vpin.restclient.frontend.TableDetails;
 import de.mephisto.vpin.restclient.frontend.VPinScreen;
 import de.mephisto.vpin.restclient.games.GameRepresentation;
 import de.mephisto.vpin.restclient.preferences.VRSettings;
+import de.mephisto.vpin.restclient.textedit.TextEditorFile;
+import de.mephisto.vpin.restclient.textedit.TextEditorFileTypes;
 import de.mephisto.vpin.restclient.vpx.NixieSettings;
 import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.backglassmanager.dialogs.BackglassManagerDialogs;
@@ -19,6 +21,7 @@ import de.mephisto.vpin.ui.tables.dialogs.TableDataController;
 import de.mephisto.vpin.ui.tables.models.TableStatus;
 import de.mephisto.vpin.ui.tables.panels.BaseFilterController;
 import de.mephisto.vpin.ui.tables.panels.UploadsButtonController;
+import de.mephisto.vpin.ui.util.Dialogs;
 import de.mephisto.vpin.ui.util.FlowToolbar;
 import de.mephisto.vpin.ui.util.FrontendUtil;
 import de.mephisto.vpin.ui.util.tags.TagButton;
@@ -296,6 +299,12 @@ public class TablesSidebarTableDetailsController implements Initializable {
   private Button nixFileEditBtn;
   @FXML
   private Button nixFileDeleteBtn;
+  @FXML
+  private Label infoFileTitleLabel;
+  @FXML
+  private Label infoFileLabel;
+  @FXML
+  private HBox infoFileButtons;
 
   private Optional<GameRepresentation> game = Optional.empty();
 
@@ -398,6 +407,28 @@ public class TablesSidebarTableDetailsController implements Initializable {
     nixFileConfigureBtn.setDisable(game == null);
     nixFileEditBtn.setDisable(path == null);
     nixFileDeleteBtn.setDisable(path == null || shared);
+  }
+
+  /** Always uses the Studio editor: the server resolves the file, creates a missing one on save and checks the JSON. */
+  @FXML
+  private void onInfoEdit() {
+    if (game.isEmpty()) {
+      return;
+    }
+    GameRepresentation g = game.get();
+    TextEditorFile file = new TextEditorFile(TextEditorFileTypes.TableInfo);
+    file.setFileId(String.valueOf(g.getId()));
+    if (Dialogs.openTextEditor(file, getBaseName(g.getGameFileName()) + " - .info")) {
+      EventManager.getInstance().notifyTableChange(g.getId(), g.getRom());
+    }
+  }
+
+  /** The table information file is only used by VPX 10.9. */
+  private void refreshInfoRow(@Nullable GameRepresentation game, boolean vpx109) {
+    infoFileTitleLabel.setVisible(vpx109);
+    infoFileLabel.setVisible(vpx109);
+    infoFileButtons.setVisible(vpx109);
+    infoFileLabel.setText(StringUtils.defaultIfEmpty(game != null ? game.getInfoPath() : null, "-"));
   }
 
   @FXML
@@ -713,6 +744,7 @@ public class TablesSidebarTableDetailsController implements Initializable {
       this.povFileDeleteBtn.setDisable(game.getPovPath() == null);
       refreshPovRow(game, vpx109);
       refreshNixRow(game, vpx109);
+      refreshInfoRow(game, vpx109);
       this.povFileEditBtn.setDisable(game.getPovPath() == null);
       VRSettings vrSettings = client.getPreferenceService().getJsonPreference(PreferenceNames.VR_SETTINGS, VRSettings.class);
       setVrIniRowVisible(vrSettings.isEnabled());
@@ -765,6 +797,7 @@ public class TablesSidebarTableDetailsController implements Initializable {
       this.vrIniFileLabel.setText("-");
       setActiveIniRowVisible(false);
       refreshNixRow(null, false);
+      refreshInfoRow(null, false);
     }
 
     JFXFuture.supplyAsync(() -> {
@@ -979,14 +1012,16 @@ public class TablesSidebarTableDetailsController implements Initializable {
   @Override
   public void initialize(URL url, ResourceBundle resourceBundle) {
     for (Node node : List.of(resFileTitleLabel, resFileLabel, resFileButtons, resUnusedPill, resFileUploadBtn, resFileEditBtn,
-        iniPill, povFileTitleLabel, povFileLabel, povFileButtons, povUnusedPill, nixFileTitleLabel, nixFileLabel, nixFileButtons, nixSharedPill)) {
+        iniPill, povFileTitleLabel, povFileLabel, povFileButtons, povUnusedPill, nixFileTitleLabel, nixFileLabel, nixFileButtons, nixSharedPill,
+        infoFileTitleLabel, infoFileLabel, infoFileButtons)) {
       node.managedProperty().bind(node.visibleProperty());
     }
-    List.of(iniFileLabel, resFileLabel, povFileLabel, vrIniFileLabel, nixFileLabel).forEach(TablesSidebarTableDetailsController::showPathTooltip);
+    List.of(iniFileLabel, resFileLabel, povFileLabel, vrIniFileLabel, nixFileLabel, infoFileLabel).forEach(TablesSidebarTableDetailsController::showPathTooltip);
     iniPill.setVisible(false);
     resUnusedPill.setVisible(false);
     resUnusedPill.setTooltip(createHint("validation.vpx109.res_file"));
     nixFileTitleLabel.setTooltip(createHint("tables.tables_sidebar_tabledata.nix_file_hint"));
+    infoFileTitleLabel.setTooltip(createHint("tables.tables_sidebar_tabledata.info_file_hint"));
     nixSharedPill.setVisible(false);
     nixSharedPill.setTooltip(createHint("tables.tables_sidebar_tabledata.nix_shared_hint"));
     povUnusedPill.setVisible(false);

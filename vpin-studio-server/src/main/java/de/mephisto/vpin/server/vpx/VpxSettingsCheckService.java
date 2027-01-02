@@ -800,12 +800,12 @@ public class VpxSettingsCheckService {
       return false;
     }
     List<String> args = folder.getArgs();
-    Map<String, String> values = switch (code) {
-      case PUP_FOLDER_UNSET, PUP_FOLDER_MISMATCH -> Map.of("PUPFolder", args.getLast());
-      case PINMAME_PATH_MISSING -> args.size() > 1 ? Map.of("PinMAMEPath", args.getLast()) : Map.of();
-      default -> Map.of();
+    String key = switch (code) {
+      case PUP_FOLDER_UNSET, PUP_FOLDER_MISMATCH -> "PUPFolder";
+      case PINMAME_PATH_MISSING -> args.size() > 1 ? "PinMAMEPath" : null;
+      default -> null;
     };
-    if (values.isEmpty()) {
+    if (key == null) {
       throw new IllegalStateException("There is no automatic fix for this issue.");
     }
     File ini = vpxSettingsService.findIniFile(emulator);
@@ -814,6 +814,7 @@ public class VpxSettingsCheckService {
     }
     vpxSettingsService.checkIniCreated(emulator);
     String section = folder.getKind() == FolderKind.PUP ? "Plugin.PUP" : "Plugin.PinMAME";
+    Map<String, String> values = Map.of(key, vpxSettingsService.toFolderValue(emulator, ini, section, key, new File(args.getLast())));
     VpxIni.setValues(ini, section, values);
     LOG.info("Fixed {}: set [{}] {} in {}", code, section, values, ini.getAbsolutePath());
     return true;
@@ -877,8 +878,9 @@ public class VpxSettingsCheckService {
     }
     vpxSettingsService.checkIniCreated(emulator);
     checkVpxNotRunning();
-    VpxIni.setValues(ini, section, Map.of(key, folder.getAbsolutePath()));
-    LOG.info("Set [{}] {} = {} in {}", section, key, folder.getAbsolutePath(), ini.getAbsolutePath());
+    String value = vpxSettingsService.toFolderValue(emulator, ini, section, key, folder);
+    VpxIni.setValues(ini, section, Map.of(key, value));
+    LOG.info("Set [{}] {} = {} in {}", section, key, value, ini.getAbsolutePath());
     return folder;
   }
 

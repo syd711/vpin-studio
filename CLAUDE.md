@@ -364,7 +364,7 @@ and achievements are credited to it. It depends only on `PlayerService` + `Prefe
 chain, no cycles); notification + frontend start reset live in `ActivePlayerStatusListener`.
 
 - Switching (≥ 2 players, order by name, wraps): window header switcher (`HeaderResizeableController`, polls every
-  10 s / on focus, no push channel), key `PauseMenuSettings.playerSwitchButton` (`InputEventService`), pause menu entry
+  10 s while focused / on focus, no push channel), key `PauseMenuSettings.playerSwitchButton` (`InputEventService`), pause menu entry
   after "Continue" (`PauseMenuItemTypes.playerSwitch`, setting `showPlayerSwitcher`), Players view context menu, MCP
   `set_active_player`, REST `GET /players/active`, `PUT /players/active/{id}` (Studio UI, no cabinet
   notification), `POST /players/active/next`. The cabinet notification is only shown for switches on the cabinet
