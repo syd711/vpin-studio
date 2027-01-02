@@ -4,16 +4,12 @@ import de.mephisto.vpin.commons.utils.i18n.Messages;
 import javafx.scene.control.Label;
 import javafx.scene.media.MediaException;
 import javafx.scene.media.MediaPlayer;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
-import java.lang.invoke.MethodHandles;
+import javafx.scene.media.MediaView;
 import java.util.ArrayList;
 
 abstract public class AssetMediaPlayer extends MediaViewPane {
-  private final static Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
-
   protected MediaPlayer mediaPlayer;
+  protected MediaView mediaView;
 
   /**
    * Set once the media has been disposed, async callbacks (ready, error, retries) must then stop.
@@ -65,35 +61,14 @@ abstract public class AssetMediaPlayer extends MediaViewPane {
     }
     this.listeners.clear();
 
-    if (mediaPlayer != null) {
-      try {
-        mediaPlayer.stop();
-      } catch (Exception e) {
-        LOG.info("Stopping media view: " + e.getMessage());
-      }
-
-      try {
-        // final ExecutorService executor = Executors.newFixedThreadPool(1);
-        // final Future<?> future = executor.submit(() -> {
-        mediaPlayer.dispose();
-        // });
-
-        // future.get(500, TimeUnit.MILLISECONDS);
-        // executor.shutdownNow();
-      }
-      catch (Exception e) {
-        LOG.info("Disposing media view: " + e.getMessage());
-      }
-    }
+    releasePlayer();
   }
 
-  protected static void disposeQuietly(MediaPlayer player) {
-    try {
-      player.dispose();
-    }
-    catch (Exception e) {
-      LOG.info("Disposing failed media player: {}", e.getMessage());
-    }
+  /**
+   * The native resources are released in the background, see {@link MediaPlayerDisposer}.
+   */
+  protected void releasePlayer() {
+    MediaPlayerDisposer.dispose(mediaPlayer, mediaView);
   }
 
   public void play() {
@@ -110,10 +85,7 @@ abstract public class AssetMediaPlayer extends MediaViewPane {
 
   public void stopAndDispose() {
     disposed = true;
-    if (mediaPlayer != null) {
-      mediaPlayer.stop();
-      mediaPlayer.dispose();
-    }
+    releasePlayer();
   }
 
 }

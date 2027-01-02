@@ -15,6 +15,7 @@ public class B2SDmdDisplay {
   private int y;
   private int width;
   private int height;
+  private boolean estimated;
 
   public B2SDmdDisplay() {
   }
@@ -80,6 +81,18 @@ public class B2SDmdDisplay {
 
   public void setHeight(int height) {
     this.height = height;
+  }
+
+  /**
+   * @return true if the DMD area was not detected and the DMD has only been centered on the image, until the position is
+   * saved by the user
+   */
+  public boolean isEstimated() {
+    return estimated;
+  }
+
+  public void setEstimated(boolean estimated) {
+    this.estimated = estimated;
   }
 
   @Override

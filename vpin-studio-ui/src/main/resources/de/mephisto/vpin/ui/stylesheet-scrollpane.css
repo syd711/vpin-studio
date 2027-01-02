@@ -52,6 +52,13 @@
     -fx-background-color: -c-disabled;
 }
 
+/* see OverlayScrollBar. The min length of the thumb is 1.5 x the width of the (invisible) buttons, without it the thumb
+   of long lists is not visible */
+.sm-overlay-scroll-bar > .increment-button,
+.sm-overlay-scroll-bar > .decrement-button {
+    -fx-padding: 0 20 0 0;
+}
+
 .scroll-pane > .corner,
 .virtual-flow > .corner {
     -fx-background-color: transparent;

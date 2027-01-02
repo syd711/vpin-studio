@@ -27,6 +27,7 @@ import de.mephisto.vpin.ui.Studio;
 import de.mephisto.vpin.ui.events.EventManager;
 import de.mephisto.vpin.ui.tables.UploadFinalizer;
 import de.mephisto.vpin.ui.tables.TableDialogs;
+import de.mephisto.vpin.ui.tables.TablesController;
 import de.mephisto.vpin.ui.tables.UploadAnalysisDispatcher;
 import de.mephisto.vpin.ui.tables.vps.VpsTableVersionCell;
 import de.mephisto.vpin.ui.util.*;
@@ -417,6 +418,7 @@ public class TableUploadController implements Initializable, DialogController {
       Boolean copyRomFiles = getCopySharedRomFilesBlocker() == null ? copySharedRomFiles : null;
       List<String> enablePlugins = pluginsBlocker == null && isEnablePlugins() ? disabledPlugins : List.of();
       String newFolderName = getNewFolderName();
+      saveDefaultEmulator();
 
       uploadBtn.setDisable(true);
       Platform.runLater(() -> {
@@ -454,6 +456,28 @@ public class TableUploadController implements Initializable, DialogController {
           EventManager.getInstance().notifyTableUploaded(result.get());
         }
       }
+    }
+  }
+
+  /**
+   * The emulator of the last upload is preselected, if none is selected in the table overview.
+   */
+  private void saveDefaultEmulator() {
+    if (emulatorRepresentation.isVpxEmulator() && emulatorRepresentation.getId() != uiSettings.getDefaultUploadVpxEmulatorId()) {
+      uiSettings.setDefaultUploadVpxEmulatorId(emulatorRepresentation.getId());
+      client.getPreferenceService().setJsonPreference(uiSettings);
+    }
+  }
+
+  /**
+   * Without a selected table, the new one belongs to the emulator the table overview is filtered by.
+   */
+  private void selectOverviewEmulator() {
+    TablesController tablesController = TablesController.INSTANCE;
+    GameEmulatorRepresentation selected = tablesController != null && tablesController.getTableOverviewController() != null
+        ? tablesController.getTableOverviewController().getEmulatorSelection() : null;
+    if (selected != null) {
+      emulatorCombo.getItems().stream().filter(e -> e.getId() == selected.getId()).findFirst().ifPresent(emulatorCombo::setValue);
     }
   }
 
@@ -1508,6 +1532,7 @@ public class TableUploadController implements Initializable, DialogController {
       loadRenameFolderSupported(game);
     }
     else {
+      selectOverviewEmulator();
       this.selectedTableCaption.setVisible(false);
       this.selectedTableLabel.setText(Messages.get("tables.table_upload.no_table_selected"));
       setTableOptionsEnabled(false);

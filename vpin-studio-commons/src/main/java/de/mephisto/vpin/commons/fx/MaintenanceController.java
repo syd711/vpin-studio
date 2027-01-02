@@ -2,6 +2,7 @@ package de.mephisto.vpin.commons.fx;
 
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.media.HlsVideoStream;
+import de.mephisto.vpin.commons.utils.media.MediaPlayerDisposer;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.media.Media;
@@ -51,8 +52,7 @@ public class MaintenanceController implements Initializable {
 
     mediaPlayer.setOnError(() -> {
       LOG.warn("Maintenance video failed, attempt {}/{}: {}", attempt, MAX_ATTEMPTS, mediaPlayer.getError());
-      mediaPlayer.dispose();
-      mediaView.setMediaPlayer(null);
+      MediaPlayerDisposer.dispose(mediaPlayer, mediaView);
       if (!disposed && attempt < MAX_ATTEMPTS) {
         playVideo(maintenanceUrl, attempt + 1);
       }
@@ -81,16 +81,6 @@ public class MaintenanceController implements Initializable {
 
   public void dispose() {
     disposed = true;
-    MediaPlayer mediaPlayer = mediaView.getMediaPlayer();
-    if (mediaPlayer != null) {
-      try {
-        mediaPlayer.stop();
-        mediaPlayer.dispose();
-      }
-      catch (Exception e) {
-        LOG.error("Failed to dispose maintenance media player: {}", e.getMessage());
-      }
-      mediaView.setMediaPlayer(null);
-    }
+    MediaPlayerDisposer.dispose(mediaView.getMediaPlayer(), mediaView);
   }
 }

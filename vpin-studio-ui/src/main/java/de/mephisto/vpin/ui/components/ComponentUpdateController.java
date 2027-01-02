@@ -1,6 +1,7 @@
 package de.mephisto.vpin.ui.components;
 
 import de.mephisto.vpin.ui.util.FilterPills;
+import de.mephisto.vpin.ui.util.OverlayScrollBar;
 import de.mephisto.vpin.ui.util.ThemeColors;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
@@ -33,6 +34,7 @@ import javafx.scene.input.ClipboardContent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 import org.apache.commons.lang3.StringUtils;
@@ -206,6 +208,9 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
 
   @FXML
   private ListView<Object> diffList;
+
+  @FXML
+  private StackPane diffListBox;
 
   @FXML
   private Label emptyLabel;
@@ -711,6 +716,7 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
 
     diffList.setCellFactory(list -> new DiffCell());
     diffList.setFocusTraversable(false);
+    OverlayScrollBar.install(diffList, diffListBox);
     searchField.textProperty().addListener((obs, o, n) -> refreshDiffList());
     groupToggle.selectedProperty().addListener((obs, o, n) -> refreshDiffList());
 
@@ -1101,9 +1107,8 @@ public class ComponentUpdateController implements Initializable, ChangeListener<
       row.setAlignment(Pos.CENTER_LEFT);
       row.setPadding(new Insets(8, 14, 8, 14));
       row.getStyleClass().add("sm-log-row");
-      // keep the row inside the list, otherwise long paths add a horizontal scrollbar
+      // less than the list, otherwise long paths add a horizontal scrollbar: the cell stretches the row to its full width
       row.prefWidthProperty().bind(diffList.widthProperty().subtract(18));
-      row.setMaxWidth(Region.USE_PREF_SIZE);
       return row;
     }
 

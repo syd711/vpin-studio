@@ -111,6 +111,15 @@ public class BackglassValidationService implements InitializingBean, PreferenceC
       }
     }
 
+    if (isValidationEnabled(directb2s, CODE_DMD_POSITION_ESTIMATED)) {
+      if (directb2s.isDmdPositionEstimated()) {
+        result.add(ValidationStateFactory.create(CODE_DMD_POSITION_ESTIMATED));
+        if (findFirst) {
+          return result;
+        }
+      }
+    }
+
     // the DMD image is only shown on the score view
     if (isValidationEnabled(directb2s, CODE_NO_FULLDMD) && !directb2s.isDmdImageUnused()) {
       if (!directb2s.isDmdImageAvailable()) {

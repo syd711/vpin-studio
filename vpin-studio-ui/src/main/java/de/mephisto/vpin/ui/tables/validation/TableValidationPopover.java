@@ -25,6 +25,9 @@ import de.mephisto.vpin.ui.tables.TablesSidebarController.Section;
 import de.mephisto.vpin.ui.tables.vbsedit.VBSManager;
 import de.mephisto.vpin.ui.util.DismissalUtil;
 import de.mephisto.vpin.ui.util.LocalizedValidation;
+import javafx.animation.FadeTransition;
+import javafx.animation.Interpolator;
+import javafx.animation.Transition;
 import javafx.scene.Cursor;
 import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
@@ -42,7 +45,9 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.shape.Rectangle;
 import javafx.stage.Screen;
+import javafx.util.Duration;
 import org.controlsfx.control.PopOver;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
@@ -80,6 +85,9 @@ public class TableValidationPopover {
    */
   private static final double CHROME_HEIGHT = 130;
   private static final double SCREEN_MARGIN = 24;
+  private static final double ENTRY_SPACING = 8;
+  private static final Duration FADE_DURATION = Duration.millis(150);
+  private static final Duration COLLAPSE_DURATION = Duration.millis(200);
 
   /**
    * Only one popover is open at a time
@@ -90,6 +98,7 @@ public class TableValidationPopover {
   private final TableOverviewController overviewController;
   private final GameRepresentation game;
   private final PopOver popOver;
+  private final VBox content;
   private final VBox entries;
   private final ScrollPane scrollPane;
   /**
@@ -97,6 +106,14 @@ public class TableValidationPopover {
    */
   private List<VPinScreen> recordingScreens = List.of();
   private final Label countLabel;
+  /**
+   * The popover sits above its owner or ends at it: its bottom edge must not move if its height changes
+   */
+  private boolean growsUpwards;
+  /**
+   * Height of the content the popover is currently positioned for
+   */
+  private double contentHeight;
 
   private TableValidationPopover(@NonNull TableOverviewController overviewController, @NonNull GameRepresentation game) {
     this.overviewController = overviewController;
@@ -126,7 +143,7 @@ public class TableValidationPopover {
     HBox header = new HBox(12, titleBox, dismissAllBtn);
     header.setAlignment(Pos.TOP_LEFT);
 
-    entries = new VBox(8);
+    entries = new VBox(ENTRY_SPACING);
 
     // the horizontal padding of sm-popover-content (16 + 16)
     double listWidth = width - 32;
@@ -145,12 +162,12 @@ public class TableValidationPopover {
     scrollPane.setFitToWidth(true);
     scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
 
-    VBox root = new VBox(header, scrollPane);
-    root.getStyleClass().add("sm-popover-content");
-    root.setPrefWidth(width);
-    root.setMaxWidth(width);
+    content = new VBox(header, scrollPane);
+    content.getStyleClass().add("sm-popover-content");
+    content.setPrefWidth(width);
+    content.setMaxWidth(width);
 
-    popOver = new PopOver(root);
+    popOver = new PopOver(content);
     popOver.setDetachable(false);
     popOver.setAutoHide(true);
     popOver.setHideOnEscape(true);
@@ -229,6 +246,10 @@ public class TableValidationPopover {
     if (bounds != null) {
       fitToAvailableHeight(bounds, screen, location);
     }
+    growsUpwards = switch (location) {
+      case LEFT_BOTTOM, RIGHT_BOTTOM, BOTTOM_LEFT, BOTTOM_CENTER, BOTTOM_RIGHT -> true;
+      default -> false;
+    };
     popOver.setArrowLocation(location);
     popOver.show(owner);
   }
@@ -446,17 +467,88 @@ public class TableValidationPopover {
     alert.setUserData(codes.size());
 
     dismissBtn.setOnAction(e -> {
-      if (DismissalUtil.dismissValidations(game, codes)) {
-        entries.getChildren().remove(alert);
-        if (entries.getChildren().isEmpty()) {
-          hide();
-        }
-        else {
-          refreshCount();
-        }
+      if (dismiss(codes)) {
+        removeEntry(alert);
       }
     });
     return alert;
+  }
+
+  /**
+   * The confirmation dialog takes the focus, which would close the auto-hiding popover.
+   */
+  private boolean dismiss(List<Integer> codes) {
+    popOver.setAutoHide(false);
+    content.setMouseTransparent(true);
+    try {
+      return DismissalUtil.dismissValidations(game, codes);
+    }
+    finally {
+      content.setMouseTransparent(false);
+      popOver.setAutoHide(true);
+    }
+  }
+
+  /**
+   * Fades the entry out, then collapses it, so that the popover shrinks with it. Closes the popover with the last entry.
+   */
+  private void removeEntry(Region entry) {
+    // not counted anymore and no second click while it fades out
+    entry.setUserData(null);
+    entry.setMouseTransparent(true);
+    if (entries.getChildren().stream().noneMatch(n -> n.getUserData() instanceof Integer)) {
+      hide();
+      return;
+    }
+    refreshCount();
+
+    FadeTransition fade = new FadeTransition(FADE_DURATION, entry);
+    fade.setToValue(0);
+    fade.setOnFinished(e -> collapseEntry(entry));
+    fade.play();
+  }
+
+  private void collapseEntry(Region entry) {
+    double height = entry.getHeight();
+    contentHeight = content.prefHeight(content.getWidth());
+
+    // the content keeps its height and would be painted over the next entry
+    Rectangle clip = new Rectangle();
+    clip.widthProperty().bind(entry.widthProperty());
+    clip.heightProperty().bind(entry.heightProperty());
+    entry.setClip(clip);
+    entry.setMinHeight(0);
+
+    Transition collapse = new Transition() {
+      {
+        setCycleDuration(COLLAPSE_DURATION);
+        setInterpolator(Interpolator.EASE_BOTH);
+      }
+
+      @Override
+      protected void interpolate(double frac) {
+        entry.setPrefHeight(height * (1 - frac));
+        entry.setMaxHeight(height * (1 - frac));
+        // the spacing to the next entry disappears too
+        VBox.setMargin(entry, new Insets(0, 0, -ENTRY_SPACING * frac, 0));
+        keepBottomEdge();
+      }
+    };
+    collapse.setOnFinished(e -> entries.getChildren().remove(entry));
+    collapse.play();
+  }
+
+  /**
+   * Moves a popover that grows upwards by the height its content is about to lose. Must be called before the layout
+   * pass: moving the popover from a height listener or with PopupWindow#setAnchorLocation ends in an endless loop
+   * between the popup window and the PopOverSkin, which paints its border again for every position.
+   */
+  private void keepBottomEdge() {
+    double newHeight = content.prefHeight(content.getWidth());
+    if (growsUpwards && popOver.isShowing()) {
+      popOver.setAnchorY(popOver.getAnchorY() + contentHeight - newHeight);
+    }
+    contentHeight = newHeight;
   }
 
   private static Label createAlertText(String text) {

@@ -447,8 +447,20 @@ public class B2SDmdPositionController extends BasePrevNextController {
       warningTitle.setText(Messages.get("tables.b2s_dmd.nixie"));
       warningText.setText(Messages.get(layout.isTablePriorities() ? "tables.b2s_dmd.nixie_text_table" : "tables.b2s_dmd.nixie_text"));
     }
+    boolean estimated = relevant && !hiddenForTable && !disabled && !hidden && isEstimated();
+    if (estimated) {
+      warningTitle.setText(Messages.get("tables.b2s_dmd.estimated"));
+      warningText.setText(Messages.get("tables.b2s_dmd.estimated_text"));
+    }
     setVisible(priorityBtn, hidden);
-    setVisible(warningBox, hiddenForTable || noDmd || disabled || hidden);
+    setVisible(warningBox, hiddenForTable || noDmd || disabled || hidden || estimated);
+  }
+
+  /**
+   * The position of a DMD was not detected and has not been saved by the user yet
+   */
+  private boolean isEstimated() {
+    return layout != null && layout.getDisplays().stream().anyMatch(B2SDmdDisplay::isEstimated);
   }
 
   private static void setVisible(Node node, boolean visible) {
@@ -721,7 +733,13 @@ public class B2SDmdPositionController extends BasePrevNextController {
 
   @FXML
   private void onSaveCloseClick() {
-    autosave(() -> headerController.getStage().close());
+    if (isEstimated()) {
+      // confirms the position, even if it has not been changed
+      save(() -> headerController.getStage().close());
+    }
+    else {
+      autosave(() -> headerController.getStage().close());
+    }
   }
 
   @FXML

@@ -58,6 +58,12 @@
     -fx-padding: 0;
 }
 
+/* takes no space, replaced by an OverlayScrollBar: the rows use the full width */
+.sm-log > .virtual-flow > .scroll-bar:vertical {
+    -fx-pref-width: 0;
+    -fx-opacity: 0;
+}
+
 .sm-log .list-cell {
     -fx-background-color: transparent;
     -fx-padding: 0;

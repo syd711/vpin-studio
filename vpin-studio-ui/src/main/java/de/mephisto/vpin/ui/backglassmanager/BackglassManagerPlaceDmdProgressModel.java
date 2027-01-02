@@ -26,6 +26,8 @@ public class BackglassManagerPlaceDmdProgressModel extends ProgressModel<DirectB
   private final Iterator<DirectB2S> iterator;
 
   private final AtomicInteger placed = new AtomicInteger();
+  /** placed, but the DMD area was not detected */
+  private final List<DirectB2S> centered = new CopyOnWriteArrayList<>();
   private final List<DirectB2S> failed = new CopyOnWriteArrayList<>();
   private volatile DirectB2S current;
 
@@ -37,6 +39,10 @@ public class BackglassManagerPlaceDmdProgressModel extends ProgressModel<DirectB
 
   public int getPlaced() {
     return placed.get();
+  }
+
+  public List<DirectB2S> getCentered() {
+    return centered;
   }
 
   public List<DirectB2S> getFailed() {
@@ -91,8 +97,11 @@ public class BackglassManagerPlaceDmdProgressModel extends ProgressModel<DirectB
       result = ScoreViewDmdResult.FAILED;
     }
     progressResultModel.addProcessed();
-    if (result == ScoreViewDmdResult.PLACED) {
+    if (result != null && result.isPlaced()) {
       placed.incrementAndGet();
+      if (result == ScoreViewDmdResult.PLACED_CENTERED) {
+        centered.add(b);
+      }
     }
     else if (result != ScoreViewDmdResult.SKIPPED) {
       failed.add(b);

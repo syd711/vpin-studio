@@ -28,7 +28,6 @@ public class AudioMediaPlayer extends AssetMediaPlayer {
 
   private ProgressBar progressBar;
   private DoubleBinding binding;
-  private MediaView mediaView;
   private FontIcon fontIcon;
 
   public AudioMediaPlayer() {
@@ -46,7 +45,7 @@ public class AudioMediaPlayer extends AssetMediaPlayer {
       LOG.warn("Media player error: " + player.getError() + ", URL: " + player.getMedia().getSource());
       boolean retry = retryCounter < 1 && !isNonRecoverable(player.getError());
       // release the native resources of the failed player
-      disposeQuietly(player);
+      releasePlayer();
       if (disposed) {
         return;
       }
@@ -69,7 +68,7 @@ public class AudioMediaPlayer extends AssetMediaPlayer {
 
     player.setOnReady(() -> {
       if (disposed) {
-        disposeQuietly(player);
+        releasePlayer();
         return;
       }
       for (MediaPlayerListener listener : this.listeners) {
@@ -141,6 +140,18 @@ public class AudioMediaPlayer extends AssetMediaPlayer {
 
       bindProgress(mediaPlayer, progressBar);
     });
+  }
+
+  @Override
+  protected void releasePlayer() {
+    // the progress and the other players must not access the player while it is disposed, they would wait for it
+    if (progressBar != null) {
+      progressBar.progressProperty().unbind();
+    }
+    if (activePlayer == this) {
+      activePlayer = null;
+    }
+    super.releasePlayer();
   }
 
   private void bindProgress(MediaPlayer player, ProgressBar bar) {

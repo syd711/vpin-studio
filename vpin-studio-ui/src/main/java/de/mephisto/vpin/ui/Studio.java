@@ -37,6 +37,7 @@ import de.mephisto.vpin.ui.tables.TableReloadProgressModel;
 import de.mephisto.vpin.ui.tables.vbsedit.VBSManager;
 import de.mephisto.vpin.ui.util.Dialogs;
 import de.mephisto.vpin.ui.util.FileMonitoringService;
+import de.mephisto.vpin.ui.util.FxThreadWatchdog;
 import de.mephisto.vpin.ui.util.ProgressDialog;
 import de.mephisto.vpin.ui.util.WindowsFileAssociations;
 import javafx.application.Application;
@@ -143,6 +144,8 @@ public class Studio extends Application {
 
     // Set OS-specific system properties (e.g. MAC_WRITE_PATH) BEFORE anything that might rely on them, such as logging
     runOperatingSystemChecks();
+
+    FxThreadWatchdog.start();
 
     // the client only updates its own runtime if it does not share it with the server, see RuntimeUpdater
     RuntimeUpdater.markAsClient();

@@ -27,7 +27,6 @@ public class VideoMediaPlayer extends AssetMediaPlayer {
   private final String mimeType;
 
   private ImageView imageView;
-  private MediaView mediaView;
 
   private boolean modeVideo = false;
   private Button playBtn;
@@ -140,7 +139,7 @@ public class VideoMediaPlayer extends AssetMediaPlayer {
         player.setOnError(() -> {
           LOG.warn("Media player error: " + player.getError() + ", URL: " + player.getMedia().getSource());
           // release the native resources of the failed player before retrying
-          disposeQuietly(player);
+          MediaPlayerDisposer.dispose(player, mediaView);
           if (disposed) {
             return;
           }
@@ -158,7 +157,7 @@ public class VideoMediaPlayer extends AssetMediaPlayer {
 
         player.setOnReady(() -> {
           if (disposed) {
-            disposeQuietly(player);
+            MediaPlayerDisposer.dispose(player, mediaView);
             return;
           }
           installMediaView(screen, media);
@@ -252,14 +251,6 @@ public class VideoMediaPlayer extends AssetMediaPlayer {
       double width = getWidth();
       double height = getHeight();
       super.layoutInArea(playBtn, 0, 0, width, height, 0, HPos.CENTER, VPos.CENTER);
-    }
-  }
-
-  @Override
-  public void disposeMedia() {
-    super.disposeMedia();
-    if (mediaView != null) {
-      this.mediaView.setMediaPlayer(null);
     }
   }
 }

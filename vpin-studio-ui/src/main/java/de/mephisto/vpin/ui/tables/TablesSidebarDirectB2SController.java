@@ -632,6 +632,9 @@ public class TablesSidebarDirectB2SController implements Initializable, StudioEv
     if (!detail.isB2sScoreView()) {
       return "tables.tables_sidebar_directb2s.scoreview_disabled";
     }
+    if (detail.isDmdPositionEstimated()) {
+      return "tables.tables_sidebar_directb2s.scoreview_dmd_estimated";
+    }
     if (data.getDmdDisplayList().stream().anyMatch(B2SDmdDisplay::isScoreView)) {
       return "tables.tables_sidebar_directb2s.scoreview_dmd";
     }

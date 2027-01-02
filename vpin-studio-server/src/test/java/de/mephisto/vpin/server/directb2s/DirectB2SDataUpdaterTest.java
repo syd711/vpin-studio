@@ -189,7 +189,7 @@ public class DirectB2SDataUpdaterTest {
         </DirectB2SData>
         """, StandardCharsets.UTF_8);
 
-    new DirectB2SDataUpdater().addScoreViewDmdDisplay(file, new java.awt.Rectangle(10, 20, 400, 100), false);
+    new DirectB2SDataUpdater().addScoreViewDmdDisplay(file, new java.awt.Rectangle(10, 20, 400, 100), false, false);
 
     Element root = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).getDocumentElement();
     NodeList displays = root.getElementsByTagName("Displays");
@@ -214,7 +214,7 @@ public class DirectB2SDataUpdaterTest {
     Files.writeString(file.toPath(), original, StandardCharsets.UTF_8);
     Files.writeString(backup.toPath(), "older backup", StandardCharsets.UTF_8);
 
-    new DirectB2SDataUpdater().addScoreViewDmdDisplay(file, new java.awt.Rectangle(0, 0, 128, 32), true);
+    new DirectB2SDataUpdater().addScoreViewDmdDisplay(file, new java.awt.Rectangle(0, 0, 128, 32), false, true);
 
     assertThat(Files.readString(backup.toPath())).isEqualTo(original);
     assertThat(new DirectB2SDataExtractor().extractData(file, 1, file.getName()).getDmdDisplays()).isEqualTo(1);
@@ -230,7 +230,7 @@ public class DirectB2SDataUpdaterTest {
         </DirectB2SData>
         """, StandardCharsets.UTF_8);
 
-    new DirectB2SDataUpdater().addScoreViewDmdDisplay(file, new java.awt.Rectangle(0, 0, 128, 32), false);
+    new DirectB2SDataUpdater().addScoreViewDmdDisplay(file, new java.awt.Rectangle(0, 0, 128, 32), false, false);
 
     Element root = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).getDocumentElement();
     assertThat(root.getElementsByTagName("Displays").getLength()).isEqualTo(1);

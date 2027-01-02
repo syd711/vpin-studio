@@ -47,6 +47,12 @@ public class BackglassValidationTexts {
         text = Messages.get("tables.b2s_dmd.no_visible_dmd_text");
         break;
       }
+      case CODE_DMD_POSITION_ESTIMATED: {
+        // same texts as in the DMD position dialog
+        label = Messages.get("tables.b2s_dmd.estimated");
+        text = Messages.get("tables.b2s_dmd.estimated_text");
+        break;
+      }
       case CODE_NO_FULLDMD: {
         label = Messages.get("validation.backglass.no_fulldmd.label");
         text = Messages.get("validation.backglass.no_fulldmd.text");

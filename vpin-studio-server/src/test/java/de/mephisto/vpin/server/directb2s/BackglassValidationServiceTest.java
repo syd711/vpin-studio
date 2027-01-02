@@ -299,6 +299,21 @@ public class BackglassValidationServiceTest {
   }
 
   @Test
+  void validate_reportsEstimatedDmdPosition() {
+    when(emulatorService.getGameEmulator(1)).thenReturn(vpxEmulator);
+    DirectB2SDetail d = detail(1, "game.directb2s");
+    d.setDmdImageAvailable(true);
+    d.setB2sScoreView(true);
+    d.setDmdDisplays(1);
+    assertThat(backglassValidationService.validate(d, null, null, new DirectB2ServerSettings(), false))
+        .noneMatch(v -> v.getCode() == CODE_DMD_POSITION_ESTIMATED);
+
+    d.setDmdPositionEstimated(true);
+    assertThat(backglassValidationService.validate(d, null, null, new DirectB2ServerSettings(), false))
+        .anyMatch(v -> v.getCode() == CODE_DMD_POSITION_ESTIMATED);
+  }
+
+  @Test
   void validate_noNoScoreViewDmd_whenPlacedOrNotNeeded() {
     DirectB2SDetail d = detail(1, "game.directb2s");
     d.setDmdImageAvailable(true);

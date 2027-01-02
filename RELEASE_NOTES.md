@@ -1,4 +1,4 @@
-## Release Notes 6.5.1
+## Release Notes 6.6.0
 
 ### Moving Tables to VPX 10.9
 
@@ -30,8 +30,12 @@
   `.ini` file. The entries in the "Maintenance" context menu have been removed.
 - **Portable VPX Folders**: Folders selected in the VPX settings of the System Manager stay relative to the VPX folder, so the
   installation can be moved to another drive. This needs VPX 10.9 build 7565 or newer.
+- **DMD Position**: If the DMD area can't be detected on the DMD image of a VPX 10.9 backglass, e.g. after an upload, the DMD is
+  centered on the image and the backglass manager asks you to check the position.
 - **Component Updates**: "Simulate" and "Install" list the new, overwritten and kept files in groups that can be filtered, like the
   comparison.
+- **Table Issues**: The popover of the status icon stays open if an issue is dismissed. The issue fades out and the popover gets
+  smaller.
 
 ### Fixes
 
@@ -40,8 +44,15 @@
 - **VPMU Highscores**: Creating the first ROM of a table could hide its existing highscores and PinMAME settings.
 - **VPMU Plugin**: The plugin of an own VPMU 1.4.8 installation is recognized and no longer replaced.
 
+- **Table Upload**: The dialog ignored the emulator selected in the table overview if no table was selected, so a new table could
+  end up in the folder of another emulator, e.g. VPX 10.8 instead of 10.9. It also remembers the emulator of the last upload now.
+- **Table Filter**: The table list could show all tables after a table upload, although a playlist was still selected.
 - **Backglass Manager**: Activating another version of a backglass could fail with a "Cannot rename" error on Windows, because
   the highscore monitor was checking the temporary file at the same time.
+- **Video Previews**: VPin Studio could freeze when a video preview was closed while the video was still loading and the server had
+  stopped sending it.
+- **Frozen UI**: If VPin Studio does not respond for more than 10 seconds, the reason is written into the log file, so that it is part
+  of a problem report.
 - **VPX Settings**: Changes had no effect if the `VPinballX.ini` contained a setting more than once.
 - **VPX Folders**: Folders with special characters, e.g. umlauts, could be reported as missing if the `VPinballX.ini` has been
   written by different builds of VPX 10.9.

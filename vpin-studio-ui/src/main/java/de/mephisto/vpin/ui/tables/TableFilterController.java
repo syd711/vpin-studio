@@ -34,6 +34,7 @@ import javafx.util.StringConverter;
 
 import java.net.URL;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
@@ -164,6 +165,11 @@ public class TableFilterController extends BaseFilterController<GameRepresentati
    */
   private volatile Set<Integer> matchingIds;
 
+  /**
+   * Number of the latest filter request: responses may arrive in another order than they have been requested.
+   */
+  private final AtomicLong latestRequest = new AtomicLong();
+
   public void applyFilters() {
     // as we do not call filterGames() anymore, manually call saveFilterSettings to persist the reset
     JFXFuture.runAsync(() -> {
@@ -193,6 +199,8 @@ public class TableFilterController extends BaseFilterController<GameRepresentati
   /**
    * Asynchronously resolves the ids matching the current filter criteria on the server,
    * then reconciles the table (fetching only the ids not yet loaded) once resolved.
+   * Outdated responses are ignored: reloading the playlists clears and restores the selected playlist, the
+   * unfiltered result of the first change must not replace the filtered one.
    */
   private void refreshMatchingIds(String searchTerm, PlaylistRepresentation playlist) {
     GameEmulatorRepresentation emulatorSelection = getEmulatorSelection();
@@ -203,8 +211,12 @@ public class TableFilterController extends BaseFilterController<GameRepresentati
     request.setEmulatorId(emulatorSelection != null ? emulatorSelection.getId() : GameFilterRequest.ALL_VPX_ID);
     request.setPlaylistId(playlist != null ? playlist.getId() : null);
 
+    long requestNumber = latestRequest.incrementAndGet();
     JFXFuture.supplyAsync(() -> client.getGameService().filterGameIds(request))
         .thenAcceptLater(ids -> {
+          if (requestNumber != latestRequest.get()) {
+            return;
+          }
           matchingIds = new HashSet<>(ids);
           tableController.applyFilteredIds(matchingIds, GameRepresentationModel::getGameId, missingIds -> client.getGameService().getGamesByIds(missingIds));
         });

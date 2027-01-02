@@ -478,8 +478,10 @@ public class BackglassService implements InitializingBean, EmulatorChangeListene
       double height = display.getHeight() * scale;
       double centerX = (display.getX() + display.getWidth() / 2.0) * scaleX;
       double centerY = (display.getY() + display.getHeight() / 2.0) * scaleY;
-      displays.add(new B2SDmdDisplay(display.getIndex(), true, (int) Math.round(centerX - width / 2), (int) Math.round(centerY - height / 2),
-          Math.max(1, (int) Math.round(width)), Math.max(1, (int) Math.round(height))));
+      B2SDmdDisplay moved = new B2SDmdDisplay(display.getIndex(), true, (int) Math.round(centerX - width / 2), (int) Math.round(centerY - height / 2),
+          Math.max(1, (int) Math.round(width)), Math.max(1, (int) Math.round(height)));
+      moved.setEstimated(display.isEstimated());
+      displays.add(moved);
     }
     LOG.info("Moved the DMDs of {} for the new DMD image: {}", data.getFilename(), displays);
     return displays;
@@ -504,6 +506,8 @@ public class BackglassService implements InitializingBean, EmulatorChangeListene
     if (tableOutput != null ? !SCORE_VIEW_DISABLED.equals(tableOutput) : scoreView.isEnabled()) {
       detail.setB2sScoreView(scoreView.hasB2SBeforeNixie());
       detail.setB2sScoreViewHidden(!scoreView.hasB2SBeforeNixie());
+      detail.setDmdPositionEstimated(detail.isB2sScoreView()
+          && data.getDmdDisplayList().stream().anyMatch(display -> display.isScoreView() && display.isEstimated()));
     }
     else {
       boolean hiddenForTable = tableOutput != null;
@@ -524,7 +528,7 @@ public class BackglassService implements InitializingBean, EmulatorChangeListene
   /**
    * Places a DMD on the DMD image of the backglass for the B2S plugin of VPX 10.9, like "Detect position" of the
    * in-game editor of the plugin does. If no DMD area is found, an area with the aspect
-   * ratio of the score display (usually 4:1) is centered on the image.
+   * ratio of the score display (usually 4:1) is centered on the image and marked, so that the user is asked to check it.
    * Nothing is changed if a DMD has been placed already, for .B2SPro files, for backglasses without DMD image and for
    * backglasses with score displays (games without DMD). The original file is kept as ".backup".
    * Tables whose ScoreView is or should be drawn by the Nixie plugin are skipped too: tables with their own layout, and
@@ -562,14 +566,15 @@ public class BackglassService implements InitializingBean, EmulatorChangeListene
         return ScoreViewDmdResult.FAILED;
       }
       Rectangle area = B2SDmdAreaDetector.detect(image, aspectRatio);
-      if (area == null) {
+      boolean estimated = area == null;
+      if (estimated) {
         area = B2SDmdAreaDetector.centered(image.getWidth(), image.getHeight(), aspectRatio);
         LOG.info("No DMD area found on the DMD image of {}, centered on the image", b2sFile.getAbsolutePath());
       }
-      new DirectB2SDataUpdater().addScoreViewDmdDisplay(b2sFile, area, true);
+      new DirectB2SDataUpdater().addScoreViewDmdDisplay(b2sFile, area, estimated, true);
       cacheRemove(emuId, b2sFile);
       LOG.info("Placed the score view DMD of {} at {},{} {}x{}", b2sFile.getAbsolutePath(), area.x, area.y, area.width, area.height);
-      return ScoreViewDmdResult.PLACED;
+      return estimated ? ScoreViewDmdResult.PLACED_CENTERED : ScoreViewDmdResult.PLACED;
     }
     catch (Exception e) {
       LOG.error("Failed to place the score view DMD of {}: {}", b2sFile.getAbsolutePath(), e.getMessage(), e);
@@ -741,7 +746,7 @@ public class BackglassService implements InitializingBean, EmulatorChangeListene
 
   /**
    * Writes the DMDs into the backglass. The file without any DMD of the plugin is kept as ".backup", further changes
-   * do not overwrite this backup.
+   * do not overwrite this backup. Saving confirms estimated positions, even if they have not been changed.
    *
    * @throws VPinStudioException if the file can't be edited or has been changed since the layout was read
    */
@@ -756,7 +761,9 @@ public class BackglassService implements InitializingBean, EmulatorChangeListene
     }
     try {
       DirectB2SData data = getDirectB2SData(b2sFile, layout.getEmulatorId(), layout.getFileName());
-      if (!data.getDmdDisplayList().toString().equals(layout.getDisplays().toString())) {
+      boolean estimated = data.getDmdDisplayList().stream().anyMatch(B2SDmdDisplay::isEstimated);
+      layout.getDisplays().forEach(display -> display.setEstimated(false));
+      if (estimated || !data.getDmdDisplayList().toString().equals(layout.getDisplays().toString())) {
         boolean backup = data.getDmdDisplays() == 0 || !DirectB2SDataUpdater.getBackupFile(b2sFile).exists();
         new DirectB2SDataUpdater().updateDmdDisplays(b2sFile, layout.getDisplays(), backup);
         cacheRemove(layout.getEmulatorId(), b2sFile);

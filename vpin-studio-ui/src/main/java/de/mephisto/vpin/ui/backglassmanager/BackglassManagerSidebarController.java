@@ -630,7 +630,7 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
           return alreadyPlaced ? ScoreViewDmdResult.SKIPPED : client.getBackglassServiceClient().placeScoreViewDmd(emulatorId, selectedVersion);
         })
         .thenAcceptLater(placeResult -> {
-          boolean placed = placeResult == ScoreViewDmdResult.PLACED;
+          boolean placed = placeResult != null && placeResult.isPlaced();
           if (!alreadyPlaced && placeResult == ScoreViewDmdResult.SKIPPED) {
             WidgetFactory.showInformation(Studio.stage, Messages.get("backglass.sidebar.place_dmd"), Messages.get("backglass.place_dmd.nixie"));
           }
@@ -648,8 +648,28 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
           else if (placed || changePriority) {
             BackglassManagerControllerUtils.notifyChange(emulatorId, selectedVersion, targetGame);
           }
+
+          if (placeResult == ScoreViewDmdResult.PLACED_CENTERED) {
+            showDmdNotDetected(targetGame);
+          }
         })
         .onErrorLater(ex -> WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), ex.getMessage()));
+  }
+
+  /**
+   * The DMD is only centered on the image: offers to correct its position. The dialog edits the backglass of a table.
+   */
+  private void showDmdNotDetected(@Nullable GameRepresentation targetGame) {
+    String title = Messages.get("tables.b2s_dmd.estimated");
+    String text = Messages.get("tables.b2s_dmd.estimated_text");
+    if (targetGame == null) {
+      WidgetFactory.showInformation(Studio.stage, title, text);
+      return;
+    }
+    Optional<ButtonType> result = WidgetFactory.showConfirmation(Studio.stage, title, text, null, Messages.get("backglass.directb2s_admin.dmd_position"));
+    if (result.isPresent() && result.get().equals(ButtonType.OK)) {
+      TableDialogs.openDMDPositionDialog(targetGame, getBackglassManagerController());
+    }
   }
 
   private void placeAllScoreViewDmds(int emulatorId, int gameId, boolean changePriority) {
@@ -672,17 +692,21 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
           if (model.getPlaced() > 0) {
             summary.append("\n").append(Messages.get("backglass.place_dmd.backup"));
           }
-          List<DirectB2S> failed = model.getFailed();
-          String failures = null;
-          if (!failed.isEmpty()) {
-            failures = "\n" + Messages.get("backglass.place_dmd.failed_files", String.valueOf(failed.size())) + "\n"
-                + failed.stream().limit(MAX_FAILED_FILES).map(b -> "- " + b.getName()).collect(Collectors.joining("\n"))
-                + (failed.size() > MAX_FAILED_FILES ? "\n…" : "");
-          }
-          WidgetFactory.showInformation(Studio.stage, Messages.get("backglass.sidebar.place_dmd"), summary.toString(), failures);
+          String details = formatFiles("backglass.place_dmd.centered_files", model.getCentered())
+              + formatFiles("backglass.place_dmd.failed_files", model.getFailed());
+          WidgetFactory.showInformation(Studio.stage, Messages.get("backglass.sidebar.place_dmd"), summary.toString(), details.isEmpty() ? null : details);
           getBackglassManagerController().doReload();
         })
         .onErrorLater(ex -> WidgetFactory.showAlert(Studio.stage, Messages.get("common.error"), ex.getMessage()));
+  }
+
+  private static String formatFiles(@NonNull String messageKey, @NonNull List<DirectB2S> files) {
+    if (files.isEmpty()) {
+      return "";
+    }
+    return "\n" + Messages.get(messageKey, String.valueOf(files.size())) + "\n"
+        + files.stream().limit(MAX_FAILED_FILES).map(b -> "- " + b.getName()).collect(Collectors.joining("\n"))
+        + (files.size() > MAX_FAILED_FILES ? "\n…" : "") + "\n";
   }
 
   @FXML
@@ -2018,7 +2042,8 @@ public class BackglassManagerSidebarController extends BaseSideBarController<Dir
       boolean noScoreViewDmd = validationCode == BackglassValidationCode.CODE_NO_SCOREVIEW_DMD;
       validationPlaceDmdBtn.setVisible(noScoreViewDmd && !model.isNixieLayout());
       validationNixieBtn.setVisible(noScoreViewDmd && model.isNixieLayoutHidden());
-      validationDmdPositionBtn.setVisible(validationCode == BackglassValidationCode.CODE_NO_VISIBLE_DMD);
+      validationDmdPositionBtn.setVisible(validationCode == BackglassValidationCode.CODE_NO_VISIBLE_DMD
+          || validationCode == BackglassValidationCode.CODE_DMD_POSITION_ESTIMATED);
       validationError.setVisible(true);
     }
     else {

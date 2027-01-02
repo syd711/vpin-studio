@@ -469,6 +469,8 @@ Every `Accordion` / `TitledPane` gets this look automatically:
   table overview above the box (`BOTTOM_LEFT`, pointing to its icon; opened by the icon, title and "Show Issues").
   The list uses the free screen height in the opening direction (`TableValidationPopover#fitToAvailableHeight`),
   scrolling only when the issues do not fit.
+- A dismissed entry fades out and collapses, the popover stays open and shrinks with it (bottom edge fixed if it opens
+  upwards); it closes with the last entry. Turn `autoHide` off while a dialog is open on top of a popover that should stay.
 - A summary box whose issues have a popover offers only that one entry point (no dismiss / settings buttons of its
   own: they are per issue in the popover). The table overview footer shows "Show Issues" for a single table and
   only "Dismiss All …" (bulk dismissal) for a multi selection.

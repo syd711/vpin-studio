@@ -339,7 +339,7 @@
         <dependency>
             <groupId>net.nvrams</groupId>
             <artifactId>java-pinmame-nvmaps</artifactId>
-            <version>1.0.4</version>
+            <version>1.0.5</version>
         </dependency>
 
         <dependency>

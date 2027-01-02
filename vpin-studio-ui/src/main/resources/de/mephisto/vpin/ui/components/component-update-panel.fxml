@@ -196,7 +196,7 @@
                      </children>
                   </HBox>
 
-                  <StackPane VBox.vgrow="ALWAYS">
+                  <StackPane fx:id="diffListBox" VBox.vgrow="ALWAYS">
                      <children>
                         <ListView fx:id="diffList" styleClass="sm-log" />
                         <TextArea fx:id="textArea" editable="false" styleClass="sm-log-text" wrapText="false" />

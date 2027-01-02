@@ -2,6 +2,7 @@ package de.mephisto.vpin.ui.tables.editors;
 
 import de.mephisto.vpin.ui.util.ThemeColors;
 import de.mephisto.vpin.commons.utils.WidgetFactory;
+import de.mephisto.vpin.commons.utils.media.MediaPlayerDisposer;
 import de.mephisto.vpin.restclient.altsound.AltSound;
 import de.mephisto.vpin.restclient.altsound.AltSound2DuckingProfile;
 import de.mephisto.vpin.restclient.altsound.AltSound2SampleType;
@@ -711,8 +712,7 @@ public class AltSound2EditorController implements Initializable {
 
   private void stopPlayback() {
     if (mediaPlayer != null) {
-      mediaPlayer.stop();
-      mediaPlayer.dispose();
+      MediaPlayerDisposer.dispose(mediaPlayer, null);
       mediaPlayer = null;
     }
     playingFilename = null;

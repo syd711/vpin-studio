@@ -4,6 +4,7 @@ import de.mephisto.vpin.commons.fx.pausemenu.model.FrontendScreenAsset;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.PropertiesStore;
 import de.mephisto.vpin.commons.utils.media.HlsVideoStream;
+import de.mephisto.vpin.commons.utils.media.MediaPlayerDisposer;
 import de.mephisto.vpin.restclient.frontend.FrontendPlayerDisplay;
 import de.mephisto.vpin.restclient.util.SystemCommandExecutor;
 import org.jspecify.annotations.NonNull;
@@ -37,6 +38,7 @@ public class StudioMediaPlayer {
   private final static int MAX_ATTEMPTS = 20;
 
   private MediaPlayer jfxMediaPlayer;
+  private MediaView jfxMediaView;
   private volatile boolean disposed = false;
   private SystemCommandExecutor executor;
   private Process vlcProcess;
@@ -151,6 +153,7 @@ public class StudioMediaPlayer {
 
   private Node renderJfxMediaPlayer(String mediaUrl) {
     MediaView mediaView = new MediaView();
+    jfxMediaView = mediaView;
     renderJfxMediaPlayerWithAttempts(mediaView, mediaUrl, 1);
     return mediaView;
   }
@@ -168,8 +171,7 @@ public class StudioMediaPlayer {
           player.setAutoPlay(true);
           player.setOnError(() -> {
             LOG.warn("Media player error: {}, attempt {}/{}, URL: {}", player.getError(), attempt, MAX_ATTEMPTS, playerUrl);
-            player.dispose();
-            mediaView.setMediaPlayer(null);
+            MediaPlayerDisposer.dispose(player, mediaView);
             if (!disposed && attempt < MAX_ATTEMPTS) {
               renderJfxMediaPlayerWithAttempts(mediaView, mediaUrl, attempt + 1);
             }
@@ -190,10 +192,7 @@ public class StudioMediaPlayer {
       executor.killProcess();
     }
 
-    if (jfxMediaPlayer != null) {
-      jfxMediaPlayer.stop();
-      jfxMediaPlayer.dispose();
-    }
+    MediaPlayerDisposer.dispose(jfxMediaPlayer, jfxMediaView);
   }
 
   public static void main(String[] args) {

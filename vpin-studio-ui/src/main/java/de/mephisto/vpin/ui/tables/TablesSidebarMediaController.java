@@ -298,6 +298,9 @@ public class TablesSidebarMediaController implements Initializable {
         List<MediaView> mediaViews = JFXHelper.getMediaPlayers(mediaRootPane);
         for (MediaView mediaView : mediaViews) {
           MediaPlayer mediaPlayer = mediaView.getMediaPlayer();
+          if (mediaPlayer == null) {
+            continue;
+          }
           if (newValue) {
             if (mediaPlayer.getStatus().equals(MediaPlayer.Status.PAUSED)) {
               mediaPlayer.play();

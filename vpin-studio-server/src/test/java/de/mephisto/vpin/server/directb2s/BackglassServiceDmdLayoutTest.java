@@ -368,6 +368,33 @@ class BackglassServiceDmdLayoutTest {
   }
 
   @Test
+  void anUndetectedPositionIsMarkedUntilItIsSaved() throws Exception {
+    // no dark area
+    BufferedImage image = new BufferedImage(400, 200, BufferedImage.TYPE_INT_RGB);
+    for (int y = 0; y < image.getHeight(); y++) {
+      for (int x = 0; x < image.getWidth(); x++) {
+        image.setRGB(x, y, 0xFFFFFF);
+      }
+    }
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    ImageIO.write(image, "png", out);
+    Files.writeString(file.toPath(), "<DirectB2SData Version=\"1.27\"><Name Value=\"Test\"/><Images><DMDImage Value=\""
+        + Base64.getEncoder().encodeToString(out.toByteArray()) + "\"/></Images></DirectB2SData>", StandardCharsets.UTF_8);
+
+    assertThat(service.placeScoreViewDmd(1, NAME, null)).isEqualTo(ScoreViewDmdResult.PLACED_CENTERED);
+    B2SDmdDisplay display = service.getDirectB2SData(1, NAME).getDmdDisplayList().getFirst();
+    assertThat(display.isEstimated()).isTrue();
+    assertThat(display).hasToString("ScoreView[0: 0,50 400x100]");
+
+    // saved without a change: confirmed
+    service.saveDmdLayout(layout(display));
+    display = service.getDirectB2SData(1, NAME).getDmdDisplayList().getFirst();
+    assertThat(display.isEstimated()).isFalse();
+    assertThat(display).hasToString("ScoreView[0: 0,50 400x100]");
+    assertThat(Files.readString(file.toPath())).doesNotContain("StudioEstimated");
+  }
+
+  @Test
   void theDmdIsPlacedWithTheShapeOfTheDisplay() throws Exception {
     writeDmdImage(400, 400);
     Game game = nixieTable(false, "30", "20");

@@ -38,6 +38,12 @@ import org.xml.sax.helpers.XMLFilterImpl;
 
 public class DirectB2SDataUpdater extends DefaultHandler {
 
+  /**
+   * Marks a DMD whose position was not detected, see {@link B2SDmdDisplay#isEstimated()}. VPX ignores the attribute, its
+   * editor removes it when the DMDs are saved there.
+   */
+  static final String ATTRIBUTE_ESTIMATED = "StudioEstimated";
+
   public void updateDmdImage(File directB2SFile, String filename, String dmdBase64, boolean backupOrigin) throws Exception {
     updateDmdImage(directB2SFile, filename, dmdBase64, null, backupOrigin);
   }
@@ -124,7 +130,7 @@ public class DirectB2SDataUpdater extends DefaultHandler {
    *
    * @param area the DMD area on the DMD image, in image pixels from the top left
    */
-  public void addScoreViewDmdDisplay(File directB2SFile, Rectangle area, boolean backupOrigin) throws Exception {
+  public void addScoreViewDmdDisplay(File directB2SFile, Rectangle area, boolean estimated, boolean backupOrigin) throws Exception {
     XMLFilterImpl filter = new XMLFilterImpl() {
       private int depth = 0;
       private boolean displaysFound = false;
@@ -161,6 +167,9 @@ public class DirectB2SDataUpdater extends DefaultHandler {
         setAttribute(atts, "H", String.valueOf(area.height));
         // the default of a DMD added in the plugin editor
         setAttribute(atts, "GlassRoughness", "0.1");
+        if (estimated) {
+          setAttribute(atts, ATTRIBUTE_ESTIMATED, "1");
+        }
         super.startElement("", "DMD", "DMD", atts);
         super.endElement("", "DMD", "DMD");
       }
@@ -271,6 +280,12 @@ public class DirectB2SDataUpdater extends DefaultHandler {
         setAttribute(atts, "Y", String.valueOf(display.getY()));
         setAttribute(atts, "W", String.valueOf(display.getWidth()));
         setAttribute(atts, "H", String.valueOf(display.getHeight()));
+        if (display.isEstimated()) {
+          setAttribute(atts, ATTRIBUTE_ESTIMATED, "1");
+        }
+        else if (atts.getIndex(ATTRIBUTE_ESTIMATED) >= 0) {
+          atts.removeAttribute(atts.getIndex(ATTRIBUTE_ESTIMATED));
+        }
       }
     };
   }

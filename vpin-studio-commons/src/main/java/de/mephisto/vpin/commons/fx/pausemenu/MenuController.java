@@ -11,6 +11,7 @@ import de.mephisto.vpin.commons.fx.pausemenu.states.StateMananger;
 import de.mephisto.vpin.commons.utils.FXUtil;
 import de.mephisto.vpin.commons.utils.JFXFuture;
 import de.mephisto.vpin.commons.utils.media.HlsVideoStream;
+import de.mephisto.vpin.commons.utils.media.MediaPlayerDisposer;
 import de.mephisto.vpin.connectors.vps.model.VpsTable;
 import de.mephisto.vpin.restclient.PreferenceNames;
 import de.mephisto.vpin.restclient.cards.CardResolution;
@@ -366,13 +367,7 @@ public class MenuController implements Initializable {
   private void updateSelection(Node oldNode, Node node) {
     if (oldNode != null) {
       if (activeSelection.getVideoUrl() != null && mediaView != null && mediaView.getMediaPlayer() != null) {
-        try {
-          mediaView.getMediaPlayer().stop();
-          mediaView.getMediaPlayer().dispose();
-        }
-        catch (Exception e) {
-          throw new RuntimeException(e);
-        }
+        MediaPlayerDisposer.dispose(mediaView.getMediaPlayer(), mediaView);
       }
     }
 
@@ -549,12 +544,12 @@ public class MenuController implements Initializable {
     });
     mediaPlayer.setOnError(() -> {
       LOG.warn("Pause menu video failed, attempt {}/{}: {}, URL: {}", attempt, MAX_VIDEO_ATTEMPTS, mediaPlayer.getError(), playerUrl);
-      mediaPlayer.dispose();
+      boolean active = mediaView.getMediaPlayer() == mediaPlayer;
+      MediaPlayerDisposer.dispose(mediaPlayer, mediaView);
       //the selection has changed or the menu has been closed in the meantime
-      if (mediaView.getMediaPlayer() != mediaPlayer) {
+      if (!active) {
         return;
       }
-      mediaView.setMediaPlayer(null);
       if (attempt < MAX_VIDEO_ATTEMPTS && activeSelection == item && StateMananger.getInstance().isRunning()) {
         JFXFuture.supplyAsync(() -> HlsVideoStream.getPlayerUrl(videoUrl, attempt + 1))
             .thenAcceptLater(url -> {
@@ -604,8 +599,7 @@ public class MenuController implements Initializable {
     try {
       if (mediaView != null && mediaView.getMediaPlayer() != null) {
         LOG.info("Stopping active pause menu media player.");
-        mediaView.getMediaPlayer().stop();
-        mediaView.getMediaPlayer().dispose();
+        MediaPlayerDisposer.dispose(mediaView.getMediaPlayer(), mediaView);
       }
     }
     catch (Exception e) {
@@ -620,8 +614,7 @@ public class MenuController implements Initializable {
       try {
         if (mediaView != null && mediaView.getMediaPlayer() != null) {
           LOG.info("Stopping active pause menu media player.");
-          mediaView.getMediaPlayer().stop();
-          mediaView.getMediaPlayer().dispose();
+          MediaPlayerDisposer.dispose(mediaView.getMediaPlayer(), mediaView);
         }
       }
       catch (Exception e) {
